@@ -31,7 +31,6 @@ The amounts in the picture are sample figures.
 - **Zero Grid.** Keeps the meter as close to zero as possible: store solar and feed your house from the battery.
 - **Smart charging and discharging.** Makes a plan per quarter hour and deviates from Zero Grid when that earns more, after the loss of the battery.
 - **Learns your use.** Per hour of the day, and then keeps learning.
-- **Up to nine batteries.** One goes first, more join at higher demand, and they share the wear.
 - **Include wear.** With the measured values of Marstek Capacity Monitor, or with an amount per kWh you fill in yourself.
 - **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro keeps your monthly peak low (peak shaving) for the capacity tariff.
 - **Shows what it earns.** Per day, week, month, quarter and year, on top of Zero Grid.
