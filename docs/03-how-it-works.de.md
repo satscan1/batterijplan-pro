@@ -19,8 +19,6 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 ## Mehrere Speicher
 
-Pro arbeitet mit einem bis neun Speichern.
-
 - Bei wenig Bedarf arbeitet ein Speicher. Bei mehr Bedarf kommen Speicher dazu.
 - Welcher Speicher vorangeht, wechselt je Tag oder je Woche (Einstellungen, Experte, Verschleiß verteilen).
 - Kennt Pro die Zyklen aller Speicher und können sie gleich viel Leistung liefern, geht der Speicher mit den wenigsten Zyklen öfter voran.
