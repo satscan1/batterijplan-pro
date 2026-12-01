@@ -8,7 +8,7 @@
 
 *Versie 1.0.0*
 
-Batterijplan Pro maakt per kwartier een plan voor je thuisbatterij: de meter rond nul houden, en laden of ontladen wanneer dat meer oplevert. Voor huizen in Nederland, Duitsland en België (Vlaanderen).
+Batterijplan Pro maakt per kwartier een plan voor je thuisbatterij: de meter rond nul houden, en laden of ontladen wanneer dat meer oplevert.
 
 <p align="center"><img src="docs/screenshots/nl/01-main.webp" width="95%" alt="Batterijplan Pro: het hoofdscherm"></p>
 
@@ -33,7 +33,7 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 - **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
 - **Tot negen batterijen.** Eén gaat voor, bij meer vraag komen er bij, en ze verdelen de slijtage.
 - **Slijtage meerekenen.** Met de gemeten waarden van Marstek Capacity Monitor, of met een bedrag per kWh dat je zelf invult.
-- **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen let Pro op de kwartierpiek.
+- **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen houdt Pro je maandpiek laag (peak shaving) voor het capaciteitstarief.
 - **Laat zien wat het oplevert.** Per dag, week, maand, kwartaal en jaar, bovenop Nul op de Meter.
 - **Rapport en meldingen.** Een rapportpagina en meldingen op je telefoon als iets niet klopt.
 - **Begint veilig.** Eerst Schaduw; sturen doet Pro pas na jouw keuze en per batterij na jouw bevestiging.

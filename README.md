@@ -8,7 +8,7 @@
 
 *Version 1.0.0*
 
-Batterijplan Pro makes a plan for your home battery per quarter of an hour: keep the meter near zero, and charge or discharge when that earns more. It is made for homes in the Netherlands, Germany and Belgium (Flanders).
+Batterijplan Pro makes a plan for your home battery per quarter of an hour: keep the meter near zero, and charge or discharge when that earns more.
 
 <p align="center"><img src="docs/screenshots/en/01-main.webp" width="95%" alt="Batterijplan Pro: the main screen"></p>
 
@@ -33,7 +33,7 @@ The amounts in the picture are sample figures.
 - **Learns your use.** Per hour of the day, and then keeps learning.
 - **Up to nine batteries.** One goes first, more join at higher demand, and they share the wear.
 - **Include wear.** With the measured values of Marstek Capacity Monitor, or with an amount per kWh you fill in yourself.
-- **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro watches the quarter peak.
+- **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro keeps your monthly peak low (peak shaving) for the capacity tariff.
 - **Shows what it earns.** Per day, week, month, quarter and year, on top of Zero Grid.
 - **Report and notifications.** A report page and messages on your phone when something is wrong.
 - **Starts safely.** Shadow first; Pro steers only after your choice, and per battery after your confirmation.

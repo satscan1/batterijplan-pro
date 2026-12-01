@@ -8,7 +8,7 @@
 
 *Version 1.0.0*
 
-Batterijplan Pro plant deinen Heimspeicher je Viertelstunde: den Zähler nahe null halten, und laden oder entladen, wenn das mehr bringt. Für Haushalte in Deutschland, den Niederlanden und Belgien (Flandern).
+Batterijplan Pro plant deinen Heimspeicher je Viertelstunde: den Zähler nahe null halten, und laden oder entladen, wenn das mehr bringt.
 
 <p align="center"><img src="docs/screenshots/de/01-main.webp" width="95%" alt="Batterijplan Pro: die Hauptansicht"></p>
 
@@ -33,7 +33,7 @@ Die Beträge im Bild sind Beispielwerte.
 - **Lernt deinen Verbrauch.** Je Tagesstunde, und danach laufend weiter.
 - **Bis zu neun Speicher.** Einer geht voran, bei mehr Bedarf kommen weitere dazu, und sie teilen sich den Verschleiß.
 - **Verschleiß einrechnen.** Mit den gemessenen Werten von Marstek Capacity Monitor oder mit einem Betrag je kWh, den du selbst einträgst.
-- **Auto und Spitze.** Der Speicher entlädt nicht in dein Auto, solange es lädt; in Flandern achtet Pro auf die Viertelstundenspitze.
+- **Auto und Spitze.** Der Speicher entlädt nicht in dein Auto, solange es lädt; in Flandern hält Pro deine Monatsspitze niedrig (Peak Shaving) für den Kapazitätstarif.
 - **Zeigt, was es bringt.** Je Tag, Woche, Monat, Quartal und Jahr, zusätzlich zu Null am Zähler.
 - **Bericht und Meldungen.** Eine Berichtsseite und Meldungen auf dein Telefon, wenn etwas nicht stimmt.
 - **Beginnt sicher.** Zuerst Schatten; steuern tut Pro erst nach deiner Wahl und je Speicher nach deiner Bestätigung.
