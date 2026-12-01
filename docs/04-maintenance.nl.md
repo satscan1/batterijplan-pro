@@ -1,0 +1,34 @@
+# 04 · Onderhoud en bijwerken
+
+*[Terug naar de README](../README.nl.md) · English: [04-maintenance.md](04-maintenance.md) · Deutsch: [04-maintenance.de.md](04-maintenance.de.md)*
+
+## Wat je af en toe doet
+
+- Kijk af en toe in het **Rapport**, bij 'Doet Pro zijn kernwerk?'.
+- Controleer bij **Meters** of de metingen nog bij je huis passen.
+
+## Bijwerken
+
+Werk Pro bij in HACS en herstart daarna Home Assistant.
+
+## Wanneer moet ik herstarten?
+
+- Na het **installeren of bijwerken** van Pro: herstart Home Assistant.
+- Zie je **"Nieuwe versie — tik om te verversen"**: tik erop; de pagina laadt dan opnieuw.
+- Na een wijziging van **instellingen** is geen herstart nodig. Bij een andere bron of batterij laadt Pro zichzelf opnieuw.
+
+Na een herstart onthoudt Pro Schaduw of Sturen. Bij Sturen wacht hij tot Home Assistant gestart is en de controles kloppen. Was Pro uitgestapt en wachtte hij op de schakelaar, dan begint hij in Schaduw. De grafiek van de laatste minuten begint opnieuw.
+
+## Back-up
+
+De tegel **Back-up** (Instellingen, Standaard) bewaart de instellingen van Pro en zet ze terug. Wat Pro mag sturen verandert een back-up nooit.
+
+## Een batterij erbij of eraf
+
+Herstart Home Assistant. Controleer daarna bij Instellingen, Batterijen de waarden en bevestig of Pro de batterij mag sturen.
+
+## Verwijderen
+
+Zet Pro eerst op **Schaduw**. Verwijder daarna de integratie bij Instellingen, Apparaten & diensten, en verwijder Pro in HACS. Herstart Home Assistant.
+
+Verder: [05 · Problemen oplossen](05-troubleshooting.nl.md)
