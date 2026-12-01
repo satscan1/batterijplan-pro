@@ -65,7 +65,7 @@ WISSEL_TEGEL = {"type": "tegel", "naam": "Slijtage verdelen", "som": "wissel", "
 
 APPARATEN_INFO = ("Per batterij die Pro vindt: welk profiel erbij hoort, hoe Pro hem aanstuurt (instelpunt, geforceerd laden of ontladen, werkmodus met grenzen, of alleen uitlezen), hoe snel hij reageert en of Nul op de Meter per seconde kan of alleen per kwartier. "
                   "Wat Pro niet weet, staat er als onbekend, vul in; Pro rekent nooit met een verzonnen getal. Een apparaat van een onbekend model beschrijf je hier zelf, een Anker op een eigen Modbus-verbinding krijgt hier zijn adres")
-APPARATEN_EXT = ", en onder Simulatie bootst Pro tot negen batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)"
+APPARATEN_EXT = ", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)"
 APPARATEN_INFO_PROEF = APPARATEN_INFO + APPARATEN_EXT
 APPARATEN_INFO_ECHT = APPARATEN_INFO + "."  # (21-11-2026) the simulation (imitation batteries) stays on the demo board only
 APPARATEN_TEGEL = {"type": "tegel", "naam": "Batterijprofielen", "som": "apparaten", "element": "apparaten", "info": APPARATEN_INFO_PROEF}
