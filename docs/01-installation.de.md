@@ -5,7 +5,7 @@
 ## Was du brauchst
 
 - Home Assistant 2026.10.1 oder neuer.
-- Ein bis neun Heimspeicher, die Pro in Home Assistant finden kann. Pro erkennt die gängigen Marken und zeigt, was er über dein Modell weiß; was fehlt, fragt er dich. Pro steuert einen Speicher erst nach deiner Bestätigung.
+- Heimspeicher, die Pro in Home Assistant finden kann. Pro erkennt die gängigen Marken und zeigt, was er über dein Modell weiß; was fehlt, fragt er dich. Pro steuert einen Speicher erst nach deiner Bestätigung.
 - Einen Sensor mit der Leistung deines Stromzählers (Plus = Bezug, Minus = Einspeisung).
 - Deinen Vertrag: dynamisch (mit Preissensor) oder fest. Eine Solarprognose kann dazu.
 - Nicht nötig, aber möglich: Marstek Capacity Monitor und HESC, siehe [07](07-ems.de.md).

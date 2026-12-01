@@ -34,7 +34,7 @@ Orange **Steering blocked** means something else is steering the battery or Pro 
 
 ## A battery is not on the screen
 
-Pro looks for the batteries when it starts, up to nine. Restart Home Assistant. If it is still missing, look under Settings, Standard, Battery profiles.
+Pro looks for the batteries when it starts. Restart Home Assistant. If it is still missing, look under Settings, Standard, Battery profiles.
 
 ## Reporting
 

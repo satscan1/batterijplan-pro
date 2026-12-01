@@ -19,8 +19,6 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 ## Several batteries
 
-Pro works with one to nine batteries.
-
 - At low demand one battery works. As the demand grows, more batteries join.
 - Which battery goes first changes per day or per week (Settings, Expert, Balance the wear).
 - If Pro knows the cycles of all batteries and they can deliver the same power, the battery with the fewest cycles goes first more often.

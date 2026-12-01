@@ -9,7 +9,6 @@
 
 | ⚡ **Zero Grid and smart trading** | Keeps the meter near zero and deviates only when that earns more after the losses of the battery. |
 |---|---|
-| 🔋 **Up to nine batteries** | One goes first, more join at higher demand, and they share the wear. |
 | 📈 **Learns your house** | Learns your use per hour of the day and keeps learning. |
 | 🛡️ **Starts safely** | Shadow first, little power, no feeding in, and your confirmation per battery. |
 | 🤝 **Works with other SatScan apps** | Optional, via the EMS, with HESC and Marstek Capacity Monitor. |
@@ -20,7 +19,7 @@
 - Flanders: the capacity tariff on the monthly peak.
 
 ### 🔋 Batteries and wear
-- One to nine batteries, each with its own lowest and highest charge level.
+- Each battery has its own lowest and highest charge level.
 - With the cycles known and equal power, the battery with the fewest cycles goes first more often.
 - Include wear: the measured values of Marstek Capacity Monitor, or your own amount per kWh.
 

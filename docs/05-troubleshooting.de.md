@@ -34,7 +34,7 @@ Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert o
 
 ## Ein Speicher steht nicht in der Ansicht
 
-Pro sucht die Speicher beim Start, bis zu neun. Starte Home Assistant neu. Fehlt er danach noch, schau unter Einstellungen, Standard, Batterieprofile.
+Pro sucht die Speicher beim Start. Starte Home Assistant neu. Fehlt er danach noch, schau unter Einstellungen, Standard, Batterieprofile.
 
 ## Melden
 

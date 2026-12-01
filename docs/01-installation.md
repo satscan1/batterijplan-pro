@@ -5,7 +5,7 @@
 ## What you need
 
 - Home Assistant 2026.10.1 or newer.
-- One to nine home batteries that Pro can find in Home Assistant. Pro recognises the common brands and shows what it knows of your model; what is missing, it asks you. Pro steers a battery only after you confirmed it.
+- Home batteries that Pro can find in Home Assistant. Pro recognises the common brands and shows what it knows of your model; what is missing, it asks you. Pro steers a battery only after you confirmed it.
 - A sensor with the power of your grid meter (plus = import, minus = feed-in).
 - Your contract: dynamic (with a price sensor) or fixed. A solar forecast may be added.
 - Not required, but possible: Marstek Capacity Monitor and HESC, see [07](07-ems.md).

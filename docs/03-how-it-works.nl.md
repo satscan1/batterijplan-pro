@@ -19,8 +19,6 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 ## Meer batterijen
 
-Pro werkt met één tot negen batterijen.
-
 - Bij weinig vraag werkt één batterij. Bij meer vraag komen er batterijen bij.
 - Welke batterij voorgaat, wisselt per dag of per week (Instellingen, Expert, Slijtage verdelen).
 - Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop.

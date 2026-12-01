@@ -34,7 +34,7 @@ Oranje **Sturen geblokkeerd** betekent dat iets anders de batterij stuurt of dat
 
 ## Een batterij staat niet op het scherm
 
-Pro zoekt de batterijen bij het starten, tot negen. Herstart Home Assistant. Ontbreekt hij daarna nog, kijk dan bij Instellingen, Standaard, Batterijprofielen.
+Pro zoekt de batterijen bij het starten. Herstart Home Assistant. Ontbreekt hij daarna nog, kijk dan bij Instellingen, Standaard, Batterijprofielen.
 
 ## Melden
 
