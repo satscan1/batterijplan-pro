@@ -31,7 +31,6 @@ Die Beträge im Bild sind Beispielwerte.
 - **Null am Zähler.** Hält den Zähler so nah wie möglich bei null: Sonne speichern und das Haus aus dem Speicher versorgen.
 - **Klug laden und entladen.** Macht je Viertelstunde einen Plan und weicht von Null am Zähler ab, wenn das nach dem Verlust des Speichers mehr bringt.
 - **Lernt deinen Verbrauch.** Je Tagesstunde, und danach laufend weiter.
-- **Bis zu neun Speicher.** Einer geht voran, bei mehr Bedarf kommen weitere dazu, und sie teilen sich den Verschleiß.
 - **Verschleiß einrechnen.** Mit den gemessenen Werten von Marstek Capacity Monitor oder mit einem Betrag je kWh, den du selbst einträgst.
 - **Auto und Spitze.** Der Speicher entlädt nicht in dein Auto, solange es lädt; in Flandern hält Pro deine Monatsspitze niedrig (Peak Shaving) für den Kapazitätstarif.
 - **Zeigt, was es bringt.** Je Tag, Woche, Monat, Quartal und Jahr, zusätzlich zu Null am Zähler.
