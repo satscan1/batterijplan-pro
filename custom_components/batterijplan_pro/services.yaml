@@ -1,0 +1,31 @@
+apparaten:
+  fields:
+    actie:
+      required: true
+      selector:
+        select:
+          options:
+            - eigen_toevoegen
+            - eigen_verwijderen
+            - teken
+            - modbus_instellen
+            - modbus_verwijderen
+            - simulatie
+    gegevens:
+      required: false
+      selector:
+        object:
+
+meldingen:
+  fields:
+    actie:
+      required: true
+      selector:
+        select:
+          options:
+            - instellen
+            - test
+    gegevens:
+      required: false
+      selector:
+        object:

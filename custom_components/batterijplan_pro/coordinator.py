@@ -1,0 +1,1779 @@
+"""Coordinator of Batterijplan Pro: reads Home Assistant, calls the engine, stores the results. It controls nothing.
+
+All reading goes through ``hass.states.get``; there is no service call, no event firing and no state writing of other
+entities anywhere in Pro (the safety test in tests/test_pro_security.py proves that on the syntax tree).
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+from homeassistant.components import persistent_notification
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import event as ha_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from datetime import timedelta
+
+from .const import (
+    CENTRAL_PRICE_SENSOR,
+    SPREAD_LEARNING, CONF_EMS_AANSLUITEN, CONF_EMS_GEVRAAGD, CONF_PRICE_SENSOR, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, DEFAULTS, DOMAIN,
+    CONF_STEER_MODE, PROFILE_ENTITY_2X, SOLCAST_FALLBACK, STEER_ACTIVE,
+    STEER_SHADOW, STEER_UNIT_KEYS, STORAGE_VERSION, UNIT_KEYS, CONFIRM_UNIT_KEYS, VERSION, effective_country, unit_opt,
+)
+
+ECHO_S = 60.0  # (doc 26) after Pro stepped back: a late report (no user, no automation) of a value Pro itself wrote is no command of someone else
+BACK_GRACE_S = 60.0  # after a battery is back: for this long the values it restores itself are no conflict
+from .engine import Engine
+from . import actuator, aansturing, ander, apparaten, backup, batteries, battery, capacity, contract, ems_koppeling, fasegrens, forecast, pricefetch, prices, pricesrc, suite, takeover
+from . import ems_status, meldingen, modbus, nomhist, nomleer, nomopslag, nomregeling, opslag, profielen, pushmelding, simulatie
+from . import sources as shared_source
+from . import tijd
+from . import settings as pro_settings
+
+_LOGGER = logging.getLogger(__name__)
+MIGRATED_KEY = "bevestiging_gemigreerd"  # in Pro's own storage: the one-time confirmation of the found batteries of an existing installation has been done
+PUSH_EVERY_S = 30.0
+FAST_MIN_S = 1.0  # tight Nul op de Meter: at most one fast control step per second (the meter gives one reading a second at best; the battery needs about 3 s to follow a jump)
+def _ts(state: Any) -> float:
+    """(25-11-2026) The time of a state itself (``last_updated``), else now."""
+    lu = getattr(state, "last_updated", None)
+    return lu.timestamp() if lu is not None else time.time()
+
+
+FAST_PUSH_S = 5.0  # a fast step rebuilds the data for the screen only when the last time was this long ago
+SLOW_EVERY_S = 3300.0  # data-audit punt 3 : the slow data (the learned profile, wear, the learned real power) is written about once an hour; the quarter timer that finds it due runs at a quarter, so this is a bit under an hour. Plan, execution (action log) and the sessions of the quarter stay per quarter
+MELD_START_S = 90.0  # after a start the messages wait this long: the sources and batteries must have been looked at once before Pro can say that something is gone
+STURING_VERS_S = 120.0  # a failed command counts as a problem while it failed within this time
+
+ProConfigEntry = ConfigEntry["ProCoordinator"]
+
+# the three units Pro publishes under the EMS Compute Unit Contract: key -> (section in the data, what it calculates)
+CU_KEYS = ("plan", "verschil_vandaag", "verschil_totaal")
+CU_SECTION = {"plan": "plan", "verschil_vandaag": "shadow", "verschil_totaal": "total"}
+CU_TEXT = {"plan": "Het optimale batterijplan van Batterijplan Pro voor de komende uren op prijs, zon en geleerd verbruik: welke actie per kwartier.",
+           "verschil_vandaag": "Voordeel van Batterijplan Pro vandaag: de netkosten van Nul op de Meter (een batterij die alleen zonoverschot opslaat en een tekort dekt, door Pro zelf berekend) min de kosten van Pro, op dezelfde gemeten stromen en prijzen (positief = Pro was goedkoper).",
+           "verschil_totaal": "Voordeel van Batterijplan Pro over alle bewaarde dagen tegenover Nul op de Meter (de opbrengst van Pro)."}
+CU_CADANS = (900, "elk kwartier, plus bij een wijziging van prijzen of instellingen")
+CU_OWNER = "batterijplan_pro"
+CU_DOMAIN = "batterij"
+
+
+def _same(want: Any, got: Any) -> bool:
+    """Is the value a control shows the value that was written? A number with a tolerance of 1."""
+    try:
+        return abs(float(want) - float(got)) < 1.0
+    except (TypeError, ValueError):
+        return str(want) == str(got)
+
+
+FASE_SENSOR = re.compile(r"_(?:power|vermogen|leistung)_(?:phase|fase)_?([123])$|_active_power_l([123])(?:_w)?$")  # signed power per phase, not "consumption" / "production" halves
+
+
+class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """One coordinator, push-driven (timers and state changes)."""
+
+    config_entry: ProConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: ProConfigEntry) -> None:
+        super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=None)
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+        self._sstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.shadow")  # the OLD single file of the shadow comparison: since 21-11-2026 only read (once, for the move), never written again
+        self._nstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.nom")  # the state of the shadow comparison and NOM, with the marker of the new layout
+        self._ndays: dict[int, Store[dict[str, Any]]] = {}  # the day files ("slots") of the shadow comparison and NOM (see nomopslag.py), made when they are needed
+        self._pstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.peaks")
+        self._wstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.wear")
+        self.report_made: str | None = None  # when the report page was last opened (set by the view in __init__.py); shown in the window Rapport en back-up
+        self._xstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.vermogen")  # the learned real power per battery unit
+        self._astore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.acties")
+        self._cstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.capaciteit")
+        self._vstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.prijsverschil")
+        self._kstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.teruglevering")  # the kWh fed in per day (limits in kWh of the contract model)
+        self._bstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.backup")  # no entry id in the name: the back-up is still there when Pro is removed and added again
+        self.backup_meta: dict[str, Any] = {}  # what the sensor shows about the latest back-up
+        self._bk_busy = False
+        self._saver = opslag.Saver()  # what was handed to each store the last time: only what really changed is written (data-audit 21-11-2026)
+        self._slow_at = 0.0  # when the slow data was handed over the last time
+        self._profile_snap: dict[str, Any] | None = None  # the learned profile as of the last slow write (the main file carries it, and is written more often for other reasons)
+        self._cap_busy = False
+        self._spr_busy = False
+        self.engine: Engine | None = None
+        self._unsub: list[Any] = []
+        self._ctl_unsub: Any = None  # the listener for writes of another system to the control entities (``_sync_control_listener``)
+        self._ctl_watch: list[str] = []
+        self._busy = False
+        self._rerun = False  # (23-11-2026, C-04) a recalculation was asked while one ran (e.g. the prices of tomorrow came in): run once more when it is done, instead of waiting for the next quarter
+        self._recalc_pending = False
+        self._last_push = 0.0
+        self._fast_busy, self._fast_last = False, 0.0  # tight Nul op de Meter: a fast control step runs (never two at once) and when the last one started
+        self._price_id = ""
+        self._pf: list[dict[str, Any]] = []  # the price sources found (see price_found)
+        self._pf_at = 0.0
+        self._fetch_busy = False
+        self._fetched: dict[str, Any] = {"sleutel": "", "rijen": [], "deler": 1.0, "om": 0.0, "poging": 0.0}  # the rows of the last answer of a price action (see pricefetch.py): source, rows, divisor, when it worked, when it was tried
+        self.book = apparaten.DeviceBook()  # the devices the user added, the choices for found batteries, the Modbus addresses and the simulation (klus G); Pro's own storage
+        self._dstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.apparaten")
+        self.mld = meldingen.Meldingen()  # messages to the mobile app (klus H): the choices of the user and what was told; Pro's own storage
+        self._mstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.meldingen")
+        self._hstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.nomhist")  # hour history NOM quality 
+        self._demping = meldingen.Demping()
+        self._meld_info: dict[str, dict[str, Any]] = {}  # per problem: what was known about it the last time it was seen (for the words of the message that it is over)
+        self._sturing_fail: dict[str, float] = {}  # unit key -> when a command to it failed last (cleared when a command to it arrives)
+        self._mb_busy: dict[str, float] = {}  # Modbus link id -> when it was found busy (cleared at the next poll that is not busy)
+        self._started_mono = time.monotonic()
+        self._test_at = 0.0
+        self._test_res: dict[str, Any] | None = None
+        self._links: dict[str, modbus.AnkerLink] = {}  # an own Modbus connection per battery (Anker)
+        self._sim_cache: tuple[Any, Any] = (None, None)  # (list, scenario) -> the result of the simulation
+        self._vstates: dict[str, str] = {}  # the values read over those connections, as virtual entities "pro_modbus.<id>.<field>" (never real entities)
+        self._vseen: dict[str, float] = {}
+        self._mb_next: dict[str, float] = {}  # per link: not before this moment (monotonic) is it polled again
+        self._bf: list[batteries.Found] = []  # the batteries found (see found_batteries)
+        self._bf_at = 0.0
+        self._confirm_migrated = False
+        self._signature: tuple[Any, ...] = ()
+        self.steer_requested = STEER_SHADOW  # the main switch now; every start begins in shadow and the stored choice is applied once Home Assistant has started
+        self._mode_saved = STEER_SHADOW  # the choice of the user (Shadow / Steer), kept in Pro's own storage and restored after a restart 
+        self._steering = False  # Pro really steers now (requested and no other controller active)
+        self._commanded = False  # Pro has written to the batteries since it started steering (so a release is due when it stops)
+        self.blockers: list[str] = []
+        self.started_on = dt_util.now().date().isoformat()  # the day Pro first started (kept in Pro's own storage)
+        self.takeover: dict[str, Any] | None = None  # what was taken over once from 2.x (None = not decided yet)
+        self.source_2x: tuple[str, str] | None = None  # (storage folder, entry id) of the learned data to read once; set by async_setup_entry, None = no 2.x
+        self._lock = asyncio.Lock()  # one control cycle at a time (a tick, a change of a control and the main switch can arrive together)
+        self._own_ctx: dict[str, None] = {}  # context ids of Pro's own writes, the newest last (see ``_own``)
+        self._intended: dict[str, Any] = {}  # control entity -> the value Pro last wrote
+        self._written_units: set[str] = set()  # units Pro wrote to since it started steering (only those get a release)
+        self.watch = shared_source.SourceWatch()  # when to tell a failed source in Home Assistant and when to take the message away
+        self._echo: tuple[float, dict[str, Any]] = (0.0, {})  # (until, what Pro had written) for ``ECHO_S``
+        self.ander = ander.Ander()  # (doc 26) is something else steering the battery? A take-over while steering, Pro's own last forced action per unit
+        self._ander_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.ander")  # written only when that changes
+        self._fstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.fasegrens")  # only read
+        self._ander_saved: tuple[Any, ...] | None = None
+        self._ander_zaai = False  # the first run with this memory for an installation that was steering: what the batteries stand on now is Pro's own
+        self._away: dict[str, float] = {}  # unit key -> when it dropped out (a battery that is away for a moment, e.g. an ESPHome update: Pro waits, it does not stop)
+        self._back_until: dict[str, float] = {}  # unit key -> until when the values a returning battery restores are no conflict
+        self._suite_at = 0.0
+        self._estore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.ems")  # koppeling v1.1: the last value of each shared datum (passed on after a restart)
+        self._ems = {k: ems_koppeling.Eenheid(k) for k in ems_koppeling.KEYS}  # the shared data (only used while connected to the EMS)
+        self._ems_info: dict[str, Any] = {"gevonden": False, "apps": [], "ems_namen": 0}  # is there something to connect to (looked at once a minute, also while not connected)
+        self._ems_map: dict[str, str] = {}  # ems_naam -> entity id of the units of other apps (only built while connected)
+        self._ems_scan_at = 0.0
+        self._ems_at = 0.0  # when the shared data was calculated the last time
+        self._ems_plan_seen: Any = None
+        self._ems_ok_ts: dict[str, float] = {}
+        self._cu: dict[str, dict[str, Any]] = {k: {"uitvoering": None, "succes": None, "duur": "n.v.t.", "status": "overgeslagen", "fout": "geen", "aantal": 0, "gebeurtenis": "herstel", "trigger": None}
+                                               for k in CU_KEYS}  # runtime figures of the three published units (the health records)
+        self.data = self._build_data()
+
+    # ---- settings and sources (read only)
+    @property
+    def settings(self) -> dict[str, Any]:
+        return {**DEFAULTS, **dict(self.config_entry.data), **dict(self.config_entry.options)}
+
+    def setting_value(self, definition: Any) -> Any:
+        """What a setting entity shows now."""
+        if definition.runtime:
+            return self._mode_saved  # the choice of the user: only the user changes it (a start, a reload or a dropped battery never shows Shadow)
+        return pro_settings.entity_value(definition, self.settings)
+
+    def clamp_setting(self, key: str, value: float) -> float:
+        """The lowest level of a battery (the field in its pop-up) is never set lower than the battery itself keeps (read from the battery); 0 stays 0 = automatic."""
+        m = re.fullmatch(r"(mt\d+)_soc_min", key)
+        eng = self.engine
+        if m is None or eng is None or eng.reading is None or not value or float(value) <= 0:
+            return value
+        held = next((u.cutoff_batt for u in eng.reading.units if u.key.lower() == m.group(1)), None)
+        return max(float(value), float(held)) if held is not None else value
+
+    def country(self) -> str:
+        """The country the prices and the off-peak hours follow: the one chosen in the settings, else the country of Home Assistant."""
+        return effective_country(self.settings, self.hass.config.country)
+
+    def reload_signature(self) -> tuple[Any, ...]:
+        """The settings that need a reload when they change (sources, battery adapter); everything else is applied live."""
+        return tuple(self.settings.get(k) for k in pro_settings.RELOAD_KEYS)
+
+    @callback
+    def apply_settings(self) -> None:
+        """Settings changed (dashboard, form): use them at once, recalculate, refresh every entity."""
+        self.note_settings()
+        if self.engine is not None:
+            self.engine.pro = self.settings
+        self._push()
+        self.request_recalculate()
+
+    def note_settings(self, fallback: str = "onbekend") -> None:
+        """Every change of the contract or a rule as a row in the action log: old, new, time and who (noted by the writer; else ``fallback``).
+        The first time (no known values yet) only the values are noted. The log is written at once, so the known values survive a restart."""
+        eng = self.engine
+        if eng is None:
+            return
+        writers = pro_settings.take_writers(self.hass, self.config_entry.entry_id)
+        new = self.settings
+        if not eng.actions.stand:
+            eng.actions.stand = {k: new.get(k) for k in pro_settings.CONTRACT_LOG_KEYS if k in new}
+            changed = []
+        else:
+            ents = {d.opt: f"{d.platform}.{DOMAIN}_{d.key}" for d in pro_settings.SETTING_DEFS}
+            changed = eng.actions.setting_changes(time.time(), eng.actions.stand, new, pro_settings.CONTRACT_LOG_KEYS, writers, fallback, ents.get)
+        self._log_save()
+        if changed:
+            _LOGGER.info("Batterijplan Pro: contract or rules changed: %s", ", ".join(changed))
+
+    def _log_save(self) -> None:
+        eng = self.engine
+        if eng is not None:
+            self.hass.async_create_task(self._astore.async_save(eng.actions.to_dict()))
+
+    # ---- the main switch (Shadow / Steer) and the control cycle
+    # ---- is something else steering the battery? 
+    def _forced(self, eng: Engine) -> dict[str, str | None]:
+        """Per steered unit that can be read: the forced charge or discharge the battery stands on now (None = at rest)."""
+        out: dict[str, str | None] = {}
+        for key, ctl in eng.control_map().items():
+            action = ctl.get("action") or ctl.get("ctl_action")
+            if not action or not self._steered_unit(key) or self._state(action) in (None, "unavailable", "unknown"):
+                continue
+            out[key] = ander.forced_action(ctl, self._state)
+        return out
+
+    def _blockers(self, eng: Engine, now: float) -> list[str]:
+        """Why Pro does not steer now. Also: begin again by itself after the quiet time of a take-over (at most once a day)."""
+        a = self.ander
+        forced: dict[str, str | None] = {} if self._steering else self._forced(eng)
+        if self._ander_zaai and forced:
+            for key, action in forced.items():
+                a.zaai(key, action)
+            self._ander_zaai = any(self._steered_unit(k) and k not in a.eigen for k, c in eng.control_map().items() if c.get("action") or c.get("ctl_action"))
+        for key, action in forced.items():
+            if action is None:
+                a.rust(key)
+        if not self._steering and a.mag_hervatten(now, forced):
+            a.hervat(dt_util.now().date().isoformat())
+            self._log_note(lambda: eng.actions.add(now, "modus", "weer vanzelf na 30 rustige minuten"))
+        reason = a.blokkade(now, self._steering, forced)
+        self._ander_save()
+        return [reason] if reason else []
+
+    def _ander_save(self) -> None:
+        """Write the memory of ``ander`` only when it changed (own actions, a take-over): a few dozen small writes a day at most."""
+        key = self.ander.stored_key()
+        if key != self._ander_saved:
+            self._ander_saved = key
+            self._ander_store.async_delay_save(self.ander.to_dict, 1)
+
+    def _own(self, ctx_id: str) -> None:
+        self._own_ctx[ctx_id] = None
+        while len(self._own_ctx) > 400:
+            del self._own_ctx[next(iter(self._own_ctx))]
+
+    def _own_actions(self, eng: Engine, cmds: list[Any]) -> None:
+        """Remember the forced actions Pro writes, per unit (so a battery that stands on Pro's own command after a restart is not taken for someone else's)."""
+        actions = {c.get("action") or c.get("ctl_action"): k for k, c in eng.control_map().items() if c.get("action") or c.get("ctl_action")}
+        for c in cmds:
+            unit = actions.get(c.entity_id)
+            if unit is not None:
+                self.ander.eigen_commando(unit, c.data.get("option", c.data.get("value")))
+        self._ander_save()
+
+    def _ander_log(self, eng: Engine, now: float, context: Any, why: str) -> None:
+        """A line in the action log (Report): which value someone else changed, from what to what, and who."""
+        w = self.ander.wat
+        if w is None:
+            return
+        door = pro_settings.door_from_context(self.hass, context, ems=self.ems_aan)
+        w["door"] = door
+        self._log_note(lambda: eng.actions.add(now, "blokkade", "iets anders stuurt", entity=w["entiteit"], value=f"{w['oud']} naar {w['nieuw']}", why=f"door {door}; {why}", unit=w["eenheid"]))
+        uid = getattr(context, "user_id", None)
+        row = eng.actions.rows[-1] if eng.actions.rows else None
+
+        async def naam() -> None:  # the name of the user, only for the log
+            try:
+                user = await self.hass.auth.async_get_user(uid)
+            except Exception:  # noqa: BLE001
+                return
+            if user is None or not user.name or row is None:
+                return
+            w["door"] = f"gebruiker: {user.name}"
+            row["waarom"] = f"door {w['door']}; {why}"
+
+        if uid and door == "gebruiker":
+            self.hass.async_create_task(naam())
+
+    @property
+    def steer_active(self) -> str:
+        return STEER_ACTIVE if self._steering else STEER_SHADOW
+
+    async def async_set_runtime(self, key: str, value: Any) -> None:
+        if key != CONF_STEER_MODE or value not in (STEER_SHADOW, STEER_ACTIVE):
+            raise ValueError(f"{key}={value} is not a runtime setting")
+        self.steer_requested = value
+        self._mode_saved = value
+        self._save_now(urgent=True)  # the choice is kept
+        self.ander.schakelaar()  # using the switch is a fresh start after a take-over
+        self._ander_save()
+        await self._control()  # a change takes effect at once; leaving Steer hands the batteries back immediately
+
+    # ---- back-up of Pro's own settings (the buttons Back-up, Restore and Standard values): only Pro's own entry and Pro's own storage
+    async def async_button(self, key: str) -> None:
+        if self._bk_busy:
+            return
+        self._bk_busy = True
+        try:
+            if key == "backup_maken":
+                await self.async_backup("handmatig")
+            elif key == "backup_terugzetten":
+                await self.async_restore()
+            elif key == "afstelling_standaard":
+                await self.async_reset_tuning()
+            elif key == "nom_leren_reset":
+                await self.async_reset_nom_leren()
+        finally:
+            self._bk_busy = False
+
+    async def async_backup(self, reason: str, latest: bool = True) -> None:
+        body = backup.make(backup.collect(self.settings), dt_util.now().isoformat(timespec="seconds"), reason)
+        data = backup.add(await self._bstore.async_load(), body, latest)
+        await self._bstore.async_save(data)
+        self.backup_meta = backup.meta(data)
+        self.async_update_listeners()
+
+    async def async_restore(self) -> None:
+        items = backup.clean((await self._bstore.async_load() or {}).get("laatste"))
+        if items is None:
+            _LOGGER.warning("Batterijplan Pro: restore not possible, there is no back-up yet")
+            return
+        await self.async_backup("voor terugzetten", latest=False)  # a copy of what is now in use, the latest back-up stays what it was
+        await pro_settings.async_set_settings(self.hass, self.config_entry, backup.changes(self.settings, items), "Pro zelf (Back-up terugzetten)", couple=False)  # the back-up puts back its own rules
+        _LOGGER.info("Batterijplan Pro: settings put back from the back-up of %s", self.backup_meta.get("gemaakt"))
+
+    async def async_reset_nom_leren(self) -> None:
+        """Terug naar standaard for the self-learning regulation: the standard values, learning from the beginning (a line in the log of the report)."""
+        if self.engine is not None:
+            self.engine.reset_tuner(time.time())
+            self._save_now()
+        _LOGGER.info("Batterijplan Pro: the learned regulation values are back to standard")
+
+    async def async_reset_tuning(self) -> None:
+        await self.async_backup("voor standaardwaarden")  # first a back-up, so this can be undone with Restore
+        await pro_settings.async_set_settings(self.hass, self.config_entry, backup.changes(self.settings, backup.clean({"items": backup.standard()}) or {}), "Pro zelf (standaardwaarden)")
+        if self.engine is not None:
+            self.engine.reset_tuner(time.time())
+        _LOGGER.info("Batterijplan Pro: tuning back to the standard values")
+
+    async def _control(self, fast: bool = False) -> None:
+        """One control cycle: compute what the batteries should do and show it; send it only when Pro really steers. Never two at once. ``fast``: started by a new reading of the grid meter:
+        the same computation and the same writes, but the screen data is only rebuilt when it is a few seconds old (the ten second tick does that)."""
+        async with self._lock:
+            await self._control_locked(fast)
+
+    async def _control_locked(self, fast: bool = False) -> None:
+        eng = self.engine
+        if eng is None:
+            return
+        self._sync_control_listener()
+        prev_blockers = list(self.blockers)
+        self.blockers = self._blockers(eng, time.time())
+        self._log_note(lambda: eng.actions.add(time.time(), "blokkade", ",".join(self.blockers) or "geen", why="was: " + (",".join(prev_blockers) or "geen"))
+                       if sorted(prev_blockers) != sorted(self.blockers) and self.steer_requested == STEER_ACTIVE else None)
+        want = self.steer_requested == STEER_ACTIVE and not self.blockers
+        if self._steering and not want:  # fall back to doing nothing at once; hand back what Pro forced
+            await self._stop_steering()
+        elif want and not self._steering:
+            self._steering = True
+            eng.nom.reset()
+            self._log_note(lambda: eng.actions.add(time.time(), "modus", "sturen gestart"))
+        now = time.time()
+        self._track_away(eng, now)
+        _intent, cmds = eng.control_step(now, self._steering)
+        away = set(self._away) if self._steering else set()
+        cmds = [c for c in cmds if c.unit not in away  # a battery that is away gets nothing written (it is not there; it is written again as soon as it is back) ...
+                or (c.unit in eng.uit and self._state(c.entity_id) not in (None, "unavailable", "unknown"))]  # ... except (29-11-2026) the stop of a battery that is left out and whose controls still answer
+        if self._steering and cmds:
+            ctx = Context()
+            self._own(ctx.id)
+            for c in cmds:  # what Pro expects to find afterwards: a different value from someone else is a conflict
+                self._intended[c.entity_id] = c.data.get("value", c.data.get("option"))
+            self._own_actions(eng, cmds)
+            sent: list[Any] = []
+            n_sent = await actuator.async_send(self.hass, cmds, self._allowed_control(), steering=True, context=ctx, modbus=self._modbus_write, done=sent)
+            self._note_failed(cmds, sent, now)
+            if n_sent:
+                eng.commit_sent(sent, now)  # the pace of the writes counts from what was really sent
+                self._log_note(lambda: [eng.actions.command(time.time(), c.entity_id, f"{c.domain}.{c.service}", c.data.get("value", c.data.get("option")), c.why, c.unit) for c in cmds])
+                self._commanded = True
+                self._written_units |= {c.unit for c in cmds if c.unit}
+        if not fast or time.time() - self._last_push >= FAST_PUSH_S:
+            self._push()
+
+    def _start_pending(self) -> list[str]:
+        """The saved choice is Steer, but Pro is not up yet (right after a start): shown as 'starting', not as Shadow."""
+        return ["start"] if self._mode_saved == STEER_ACTIVE and self.steer_requested != STEER_ACTIVE and self.ander.conflict is None else []
+
+    def _waiting(self) -> list[dict[str, Any]]:
+        """The batteries Pro waits for now (away, e.g. during an update), with the time they dropped out. Only while Pro steers."""
+        return [{"id": k, "sinds": int(t0)} for k, t0 in sorted(self._away.items())] if self._steering else []
+
+    def _unit_entities(self, eng: Engine) -> dict[str, list[str]]:
+        """Per unit key the entities that tell whether the battery is there: its control entities and its state of charge."""
+        return {u.key: [e for e in (u.ctl_mode, u.ctl_action, u.ctl_charge_w, u.ctl_discharge_w, u.soc, *(u.ext.ctl.values() if u.ext is not None else ())) if e and ":" not in e] for u in eng.adapter.units}  # (not "device:<id>" or "pro_modbus:<id>": those are no entities and would count as "away" for ever)
+
+    def _unit_of(self, eng: Engine, entity_id: str) -> str | None:
+        for key, ents in self._unit_entities(eng).items():
+            if entity_id in ents:
+                return key
+        return None
+
+    def _steered_unit(self, key: str) -> bool:
+        opt = STEER_UNIT_KEYS.get(key)
+        on = bool(self.settings.get(opt, True)) if opt else True
+        return on and (self.engine is None or self.engine.can_steer(key))  # a found battery that is not confirmed is never steered
+
+    def _track_away(self, eng: Engine, now: float) -> None:
+        """A battery that drops out for a moment (an ESPHome update, a restart of the battery) is no conflict and no reason to leave Steer: Pro keeps the
+        choice, shows 'waiting for batteries', writes nothing to it and writes its values again when it is back. The times go in the action log."""
+        away = {k: [e for e in ents if self._state(e) in (None, "unavailable", "unknown")] for k, ents in self._unit_entities(eng).items()}
+        away = {k: v for k, v in away.items() if v and self._steered_unit(k)}
+        logging_on = self._steering and self.steer_requested == STEER_ACTIVE
+        hm = lambda t: datetime.fromtimestamp(t, dt_util.now().tzinfo).strftime("%H:%M:%S")  # noqa: E731
+        ents_of = self._unit_entities(eng)
+        for k in away:
+            if k not in self._away:
+                self._away[k] = now
+                for e in ents_of.get(k, []):
+                    self._intended.pop(e, None)
+                if logging_on:
+                    self._log_note(lambda k=k: eng.actions.add(now, "wacht", "batterij weg", why=f"weg {hm(now)}: Pro wacht, de schakelaar blijft op Sturen", unit=k))
+        for k in list(self._away):
+            if k not in away:
+                t0 = self._away.pop(k)
+                self._back_until[k] = now + BACK_GRACE_S
+                if logging_on:
+                    self._log_note(lambda k=k, t0=t0: (eng.actions.add(now, "wacht", "batterij terug", why=f"weg {hm(t0)}, terug {hm(now)} ({int(now - t0)} s): Pro schrijft zijn waarden opnieuw", unit=k), eng.actions.forget_values()))
+
+    @staticmethod
+    def _log_note(fn: Any) -> None:
+        """Write to the action log; a failing log never disturbs the control cycle (the log only writes things down)."""
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("action log failed", exc_info=True)
+
+    async def _stop_steering(self) -> None:
+        eng = self.engine
+        self._steering = False
+        others = set(self.ander.conflict["eenheden"]) if self.ander.conflict else set()  # (doc 26, 4b) a unit someone else changed is left alone: Pro does not overwrite it
+        if eng is not None:
+            why = f"niet geschreven naar {', '.join(sorted(others))}: daar stuurt iets anders" if others else ""
+            self._log_note(lambda: (eng.actions.add(time.time(), "vrijgave", "sturen gestopt" if self._commanded else "sturen gestopt, niets geschreven", why=why), eng.actions.forget_values()))
+        if self._commanded and eng is not None:
+            ctx = Context()
+            self._own(ctx.id)
+            done: list[Any] = []
+            await actuator.async_send(self.hass, eng.release_commands(self._written_units - others), self._allowed_control(), steering=False, release=True, context=ctx, modbus=self._modbus_write, done=done)
+            self._own_actions(eng, done)  # only what really went out: a release that failed leaves the stored action, so the battery still counts as Pro's own
+        elif eng is not None:
+            eng.nom.reset()
+        self._commanded = False
+        self._written_units = set()
+        self._echo = (time.time() + ECHO_S, dict(self._intended))
+        self._intended = {}
+
+    def _fase_sensoren(self) -> dict[int, str]:
+        """The power per phase beside the chosen grid meter (the same device): {1: entity, ...}; {} when there are none."""
+        try:
+            reg = er.async_get(self.hass)
+            net = reg.async_get(str(self.settings.get(CONF_SENSOR_NET) or ""))
+            if net is None or not net.device_id:
+                return {}
+            out: dict[int, str] = {}
+            for e in er.async_entries_for_device(reg, net.device_id):
+                m = FASE_SENSOR.search(e.entity_id)
+                if m and e.entity_id.startswith("sensor."):
+                    out[int(m.group(1) or m.group(2))] = e.entity_id
+            return out
+        except Exception:  # noqa: BLE001 - without a registry there is nothing to find
+            return {}
+
+    def _sync_control_listener(self) -> None:
+        """Listen to exactly the control entities Pro may write to now. The set changes while Pro runs: an Anker on the official integration joins it when its first hour of only reading is over (21-11-2026),
+        and its entities must be watched from that moment, or a write of another system would go unseen until the next reload."""
+        ctl = sorted(e for e in self._allowed_control() if ":" not in e)  # "device:<id>" is the device an action is called on and "pro_modbus:<id>" an own Modbus link: not entities
+        if ctl == self._ctl_watch:
+            return
+        if self._ctl_unsub is not None:
+            self._ctl_unsub()
+        self._ctl_unsub = async_track_state_change_event(self.hass, ctl, self._control_entity_changed) if ctl else None
+        self._ctl_watch = ctl
+
+    @callback
+    def _control_entity_changed(self, event: Event) -> None:
+        """A control entity changed. Not by Pro (another context): while Pro steers, a value it wrote that now says something else means someone else drives the battery too, and Pro steps out;
+        while Pro does not steer, a command to charge or discharge means something else steers, and Pro does not start for a while (``ander``, doc 26)."""
+        self._nom_ask_changed(event.data.get("entity_id"), _ts(event.data.get("new_state")))  # (25-11-2026) every new ask counts for the reaction time of the battery, whoever wrote it (also in shadow)
+        new, old = event.data.get("new_state"), event.data.get("old_state")
+        eid = event.data.get("entity_id")
+        if new is None:
+            return
+        if new.state in ("unavailable", "unknown") or (old is not None and old.state in ("unavailable", "unknown")):
+            if self._steering:
+                self.hass.async_create_task(self._control())  # a battery goes away or comes back (an update, a restart): never a conflict, the cycle notes it and waits or writes again
+            return
+        eng = self.engine
+        if eng is None or event.context.id in self._own_ctx:
+            return
+        if eng.uitval_nu:
+            return  # (23-11-2026) a power cut: the battery runs its own emergency power and may change its own values; that is no other system and no reason to stop steering
+        unit = self._unit_of(eng, eid)
+        now = time.time()
+        if unit is not None and now < self._back_until.get(unit, 0.0):
+            return  # a battery that has just come back restores its own values for a moment
+        before = "?" if old is None else old.state
+        if self._steering:
+            if eid not in self._intended:
+                return
+            want, got = self._intended[eid], new.state
+            if _same(want, got):
+                return
+            _LOGGER.warning("Batterijplan Pro: something else changed %s (%s, expected %s): Pro stops steering", eid, got, want)
+            self.ander.overname(now, dt_util.now().date().isoformat(), unit or "", eid, before if old is not None else want, got)
+            stays = bool(self.ander.conflict and self.ander.conflict["vast"])
+            self._ander_log(eng, now, event.context, "Pro stapt uit en wacht op de schakelaar" if stays else "Pro stapt uit")
+            self._ander_save()
+            self._save_now(urgent=True)  # the choice that is kept for a restart follows
+            self.hass.async_create_task(self._control())
+            return
+        if unit is None or old is None or not self._steered_unit(unit) or str(old.state) == str(new.state):
+            return  # (an entity that appears, e.g. after a restart, is no command: only the state it then stands on counts, see ``_forced``)
+        if now < self._echo[0] and not getattr(event.context, "user_id", None) and not getattr(event.context, "parent_id", None) and _same(self._echo[1].get(eid), new.state):
+            return
+        if not ander.is_command(eng.control_map().get(unit) or {}, eid, new.state, self._state):
+            return
+        if self.ander.vreemd(now, unit, eid, before, new.state):
+            self._ander_log(eng, now, event.context, "Pro begint nu niet")
+        self.hass.async_create_task(self._control())
+
+    async def _on_ha_stop(self, _event: Event) -> None:
+        """Home Assistant is stopping: hand the batteries back first (entries are not unloaded on a shutdown), then write everything that changed since it was last written: the slow
+        data (profile, wear, learned power) is not on a timer any more, so it is handed over now and Home Assistant writes it in its final write."""
+        try:
+            await self.async_prepare_stop()
+        finally:
+            self._save_now(urgent=True)
+
+    # ---- own Modbus connection (Anker; klus G): read quietly, write only through the actuator, fall back on a time-out
+    def _setup_modbus(self) -> None:
+        self._links = {}
+        for k, d in self.book.modbus.items():
+            p = profielen.by_key(d["profiel"])
+            if p is not None and p.modbus:
+                self._links[k] = modbus.AnkerLink(modbus.Client(d["host"], d["poort"]), p.modbus)
+
+    async def _modbus_tick(self, _now: Any = None) -> None:
+        mono = time.monotonic()
+        for k, link in self._links.items():
+            if mono >= self._mb_next.get(k, 0.0):
+                poll = float(link.m.get("poll_s", 10.0))
+                self._mb_next[k] = mono + max(poll, float(link.m.get("poll_min_s", 5.0)))
+                try:
+                    v = await link.poll(mono)
+                    self._mb_busy.pop(k, None)
+                    if not link.ctl_on:
+                        await link.c.close()  # not steering: do not keep the one Modbus connection of the battery occupied between two polls (other tools of the user can use it)
+                    for f, val in (("soc", v["soc"]), ("power", v["power_raw"]), ("energy_in", v["energy_in_kwh"]), ("energy_out", v["energy_out_kwh"])):
+                        self._vstates[f"{apparaten.VIRTUAL}.{k}.{f}"] = str(val)
+                        self._vseen[f"{apparaten.VIRTUAL}.{k}.{f}"] = mono
+                except modbus.ModbusBusy:
+                    self._mb_next[k] = mono + 30.0  # another program uses the one connection: do not try harder, look again in half a minute
+                    self._mb_busy[k] = time.time()
+                except modbus.ModbusError:
+                    self._mb_busy.pop(k, None)
+            if link.fb.since is not None:
+                await link.fallback(mono)
+
+    async def _modbus_write(self, dev_id: str, service: str, data: dict[str, Any]) -> None:
+        link = self._links.get(dev_id)
+        if link is None:
+            raise modbus.ModbusError("no link")
+        if service == "release":
+            await link.release()
+        else:
+            await link.set_power(str(data.get("action")), float(data.get("power_w") or 0))
+
+    def modbus_view(self) -> dict[str, Any]:
+        return {k: {**l.view(), "adres_bekend": True} for k, l in self._links.items()}
+
+    # ---- the devices the user added (service batterijplan_pro.apparaten)
+    async def async_devices(self, action: str, data: dict[str, Any]) -> list[str]:
+        """Change the record of devices. Returns the problems (empty = done). Changes of devices need a reload of Pro (the batteries are resolved at the start); the simulation only a refresh."""
+        b = self.book
+        problems: list[str] = []
+        reload_needed = True
+        if action == "eigen_toevoegen":
+            _id, problems = b.add_eigen(dict(data), data.get("id"))
+        elif action == "eigen_verwijderen":
+            problems = [] if b.remove_eigen(str(data.get("id"))) else ["id"]
+        elif action == "teken":
+            problems = b.set_teken(str(data.get("apparaat") or ""), data.get("teken_instelpunt"), data.get("teken_batterijvermogen"))
+        elif action == "modbus_instellen":
+            problems = b.set_modbus(str(data.get("id") or ""), str(data.get("host") or ""), int(data.get("poort") or 502), str(data.get("profiel") or "anker_solarbank_max_ac"))
+        elif action == "modbus_verwijderen":
+            problems = [] if b.remove_modbus(str(data.get("id"))) else ["id"]
+        elif action == "simulatie":
+            problems = b.set_simulatie(data.get("aan"), data.get("lijst"), data.get("scenario"))
+            reload_needed = False
+        else:
+            problems = ["actie"]
+        if problems:
+            return problems
+        await self._dstore.async_save(b.to_dict())
+        if reload_needed:
+            self.hass.async_create_task(self.hass.config_entries.async_reload(self.config_entry.entry_id))
+        else:
+            self._push()
+        return []
+
+    # ---- messages to the mobile app : what is wrong is told once to the phones the user chose, with a message when it is fine again; plus a daily update
+    def _note_failed(self, cmds: list[Any], sent: list[Any], now: float) -> None:
+        """A command that did not arrive is a problem of its unit (told after a minute of failing); a command that arrived clears it."""
+        done = {id(c) for c in sent}
+        bad = {c.unit for c in cmds if id(c) not in done and getattr(c, "unit", None)}
+        good = {c.unit for c in sent if getattr(c, "unit", None)} - bad
+        for u in bad:
+            self._sturing_fail[u] = now
+        for u in good:
+            self._sturing_fail.pop(u, None)
+
+    def _meld_present(self, eng: Engine, now: float) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
+        """The problems that exist now: key -> kind, and what is known about each. Built from signals Pro already has; nothing new is detected here."""
+        present: dict[str, str] = {}
+        info: dict[str, dict[str, Any]] = {}
+
+        def add(key: str, **kw: Any) -> None:
+            present[key] = meldingen.soort_van(key)
+            info[key] = kw
+
+        for a in eng.source_alerts():
+            if a["soort"] == "net" and a.get("veilig_standby"):
+                add("netmeter", alert=a)  # the grid meter is gone and nothing replaces it: the batteries wait
+            else:
+                add(f"bron:{a['soort']}", alert=a)
+        for unit, t0 in self._away.items():
+            add(f"batterij:{unit}", naam=unit, min=int((now - t0) // 60))
+        for unit, t in self._sturing_fail.items():
+            if now - t < STURING_VERS_S:
+                add(f"sturing:{unit}", naam=unit)
+        for link_id in self._mb_busy:
+            add(f"modbus:{link_id}", naam=link_id)
+        if self.mld.nom_onder is not None:
+            add("onder_nom", eur=self.mld.nom_onder)
+        return present, info
+
+    def _meld_save(self) -> None:
+        self.mld.told, self.mld.last = sorted(self._demping.told), dict(self._demping.last)
+        self._mstore.async_delay_save(self.mld.to_dict, 5)
+
+    async def _tick_meldingen(self) -> None:
+        eng = self.engine
+        if eng is None or time.monotonic() - self._started_mono < MELD_START_S:
+            return
+        m, now = self.mld, time.time()
+        lang = str(getattr(self.hass.config, "language", "nl") or "nl")
+        out: list[dict[str, Any]] = []
+        local = dt_util.now()
+        dag = local.date().isoformat()
+        at = int(m.dag_tijd[:2]) * 60 + int(m.dag_tijd[3:])
+        late = local.hour * 60 + local.minute - at
+        if late >= 0 and m.laatste_dag != dag:  # the time of the daily update has come, once a day
+            m.laatste_dag = dag
+            d = eng.melding_dag((local.date() - timedelta(days=1)).isoformat())
+            if d["voordeel"] is not None and d["vergeleken"] >= meldingen.MIN_KWARTIEREN:  # a day with too little compared says nothing: the state stays as it was
+                m.nom_onder = round(-d["voordeel"], 2) if -d["voordeel"] > meldingen.NOM_DREMPEL_EUR else None
+            if late <= meldingen.DAG_VENSTER_UREN * 60 and m.toestellen and m.dag_aan:
+                out.append(meldingen.dag_bericht(lang, d["voordeel"], d["vergeleken"], d["eenheden"], meldingen.plan_segmenten(d["punten"], dag, eng.tz)))
+            self._meld_save()
+        present, info = self._meld_present(eng, now)
+        self._meld_info.update(info)
+        for actie, key, _soort in self._demping.step(now, present, m.actief()):
+            out.append(meldingen.bericht(actie, key, self._meld_info.get(key, {}), lang))
+        if sorted(self._demping.told) != m.told:
+            self._meld_save()
+        if out and m.toestellen:
+            self.hass.async_create_task(self._meld_verstuur(out))
+
+    async def _meld_verstuur(self, berichten: list[dict[str, Any]]) -> None:
+        for b in berichten:
+            await pushmelding.async_verstuur(self.hass, self.mld.toestellen, b, self.mld.pad)
+
+    async def async_meldingen(self, action: str, data: dict[str, Any]) -> list[str]:
+        """Change the choices for the messages ("instellen") or send a test message ("test"). Returns the problems (empty = done). Only a refresh follows, no reload."""
+        if action == "instellen":
+            problems = self.mld.zet(data)
+            if not problems:
+                self._meld_save()
+                self._push()
+            return problems
+        if action == "test":
+            now = time.time()
+
+            def uitslag(reden: str, naar: list[dict[str, Any]] | None = None) -> list[str]:  # (21-11-2026) the button always gets an answer: sent to whom, or why not
+                n = sum(1 for r in (naar or []) if r["ok"])
+                self._test_res = {"ts": int(now), "verstuurd": n, "gekozen": len(self.mld.toestellen), "naar": naar or [], "reden": "" if n else reden}
+                self._meld_save()
+                self._push()
+                return [] if n else [reden]
+
+            if "pad" in data:
+                problems = self.mld.zet({"pad": data["pad"]})
+                if problems:
+                    return uitslag("pad")
+            if now - self._test_at < 5.0:
+                return ["te_snel"]  # a button tapped twice: the answer of the first tap stays
+            if not self.mld.toestellen:
+                return uitslag("geen_toestel")
+            self._test_at = now
+            naar = await pushmelding.async_verstuur_detail(self.hass, self.mld.toestellen, meldingen.test_bericht(getattr(self.hass.config, "language", "nl")), self.mld.pad)
+            fout = next((r["reden"] for r in naar if not r["ok"]), "niet_verstuurd")
+            return uitslag(fout, naar)
+        return ["actie"]
+
+    def _meld_namen(self) -> dict[str, str]:
+        """The names of the phones (the device name the user knows) per notify action; the action is ``mobile_app_`` + the name as a slug."""
+        out: dict[str, str] = {}
+        try:
+            for dev in dr.async_get(self.hass).devices:
+                if any(i[0] == "mobile_app" for i in dev.identifiers):
+                    name = dev.name_by_user or dev.name
+                    out["mobile_app_" + re.sub(r"[^a-z0-9]+", "_", str(dev.name).lower()).strip("_")] = str(name)
+        except Exception:  # noqa: BLE001 - no device registry: the action name is shown
+            return {}
+        return out
+
+    def meldingen_view(self) -> dict[str, Any]:
+        """What the tile Meldingen shows: the phones found (and a chosen one that is not found now), the switches, the daily update, the problems told and not over, the last test."""
+        m, found = self.mld, pushmelding.find(self.hass)
+        namen = self._meld_namen()
+        lijst = [{"dienst": d, "naam": namen.get(d) or d[len("mobile_app_"):].replace("_", " "), "gekozen": d in m.toestellen, "gevonden": d in found} for d in dict.fromkeys(found + m.toestellen)]
+        return {"toestellen": lijst, "aan": dict(m.aan), "dag_aan": m.dag_aan, "dag_tijd": m.dag_tijd, "laatste_dag": m.laatste_dag or None, "lopend": sorted(self._demping.told),
+                "test": self._test_res, "soorten": list(meldingen.SOORTEN)}
+
+    def _allowed_control(self) -> set[str]:
+        eng = self.engine
+        return {e for ctl in eng.control_map().values() for e in ctl.values() if e} if eng is not None else set()
+
+    def price_entity(self) -> str:
+        """The sensor with the prices: the shared price unit as soon as it is usable, else the chosen sensor, else the first readable price source found."""
+        if self.engine is not None:
+            ems = self.engine.sources.ems_price_id()  # the shared price unit (the layout of the Nord Pool sensor) as soon as it is usable
+            if ems:
+                return ems
+        return self._price_sensor()
+
+    def price_found(self) -> list[dict[str, Any]]:
+        """The price sources found in Home Assistant (see pricesrc.py), looked at once a minute; an empty result is looked at again at once."""
+        now = time.monotonic()
+        if self._pf and now - self._pf_at < 60:
+            return self._pf
+        reg = er.async_get(self.hass)
+        plats = {p for s in pricesrc.SOURCES for p in s.platforms}
+        items = [{"entity_id": e.entity_id, "platform": e.platform, "attrs": self._attrs(e.entity_id)} for e in reg.entities.values()
+                 if e.platform in plats and e.domain == "sensor" and not getattr(e, "disabled_by", None)]
+        self._pf, self._pf_at = pricesrc.detect(items), now
+        return self._pf
+
+    def found_batteries(self, force: bool = False) -> list[batteries.Found]:
+        """The batteries found in Home Assistant (see batteries.py), looked at once a minute. Nothing found, or a registry that cannot be read, gives an empty list."""
+        now = time.monotonic()
+        if not force and now - self._bf_at < 60:
+            return self._bf
+        try:
+            reg, devs = er.async_get(self.hass), dr.async_get(self.hass)
+            ents = [{"entity_id": e.entity_id, "device_id": e.device_id, "platform": e.platform, "translation_key": getattr(e, "translation_key", None), "unique_id": getattr(e, "unique_id", None),
+                     "original_name": getattr(e, "original_name", None)} for e in reg.entities.values()
+                    if e.domain in ("sensor", "number", "select", "switch") and not getattr(e, "disabled_by", None)  # entities without a device too: a package of template entities has none
+                    and (self.ems_aan or e.platform not in ems_koppeling.APPS)]  # not connected to the EMS: nothing of another app is looked at
+            info = {}
+            for d in {e["device_id"] for e in ents if e["device_id"]}:
+                dev = devs.async_get(d)
+                if dev is not None:
+                    info[d] = {"name": dev.name, "name_by_user": dev.name_by_user, "model": dev.model}
+            bad = ("unknown", "unavailable", "none", "None", "", "nan")
+            self._bf = [*batteries.find_all(ents, info, lambda eid: self._state(eid) not in bad and self._state(eid) is not None), *self.book.found()]
+        except (AttributeError, TypeError, KeyError):  # not a registry we can read: nothing found in it (the devices the user added stay)
+            self._bf = list(self.book.found())
+        self._bf_at = now
+        self._note_first_seen(self._bf)
+        return self._bf
+
+    def _note_first_seen(self, bats: list[batteries.Found]) -> None:
+        """An Anker SOLIX that Pro recognises for the first time is first only read for one hour : note the moment, once, and keep it in Pro's own storage."""
+        new = False
+        for f in bats:
+            if f.merk == "anker" and self.book.note_seen(f.device_id, time.time()):
+                new = True
+        if new:
+            self.hass.async_create_task(self._dstore.async_save(self.book.to_dict()))
+
+    def found_view(self) -> dict[str, Any]:
+        """What Pro found by itself, for the first start and the settings (shown only): the price sources, the batteries and the country."""
+        found, now = self.price_found(), self._price_id
+        used = [u.key for u in getattr(self.engine.adapter, "units", ()) if u.gevonden] if self.engine is not None else []  # the units that are batteries Pro found itself
+        bats = self.found_batteries()
+        akey = self.action_key()  # the price source that is read through an action (EnergyZero, EasyEnergy, Tibber, the official Nord Pool), if that is the one in use
+        return {"prijs": [{**{k: f[k] for k in ("key", "label", "leesbaar", "sensor")}, "via_actie": bool(f["actie"])} for f in found], "prijs_sensor": now, "prijs_actie": akey,
+                "prijs_rijen": len(self._fetched["rijen"]) if akey and self._fetched["sleutel"] == akey else 0, "prijs_basis_hint": pricesrc.BASIS_HINT.get(akey, ""), "prijs_bron": "ems" if shared_source.is_ems(now) else pricesrc.source_of(found, now),
+                "land": self.country(), "land_ha": str(self.hass.config.country or "").lower(), "batterijen": [b.as_dict() for b in bats], "batterijen_in_gebruik": used,
+                "batterijen_meer": max(len(bats) - len(UNIT_KEYS), 0), **self.profiles_view(bats)}
+
+    def profiles_view(self, bats: list[batteries.Found]) -> dict[str, Any]:
+        """What the screens need of the battery profiles (klus G): per battery found the profile with the source of every field, how Pro steers it and whether it can, the anonymous message for a new device,
+        the list of profiles to choose from, the devices the user added, the Modbus links and the simulation. Shown only; nothing here writes."""
+        all_units = list(getattr(self.engine.adapter, "units", ())) if self.engine is not None else []
+        units = {u.device_id: u for u in all_units if u.device_id}
+        unit_of = lambda f: batteries.unit_for(f, all_units, units)  # noqa: E731
+        per: list[dict[str, Any]] = []
+        for f in bats:
+            prof, herkend = batteries.display_profile(f)
+            u = unit_of(f)
+            row: dict[str, Any] = {"apparaat": f.device_id, "naam": f.naam, "profiel_info": prof.as_dict() if prof is not None else None, "herkend": herkend}
+            if u is not None:
+                row["unit"] = u.key
+                row["handmatig"] = not u.gevonden
+                row["stuurschakelaar"] = f"switch.{DOMAIN}_{STEER_UNIT_KEYS[u.key]}" if u.key in STEER_UNIT_KEYS else ""  # a unit is steered only when its own switch is on too
+                if u.key in UNIT_KEYS:  # "vul in": the numbers of this unit's own settings (0 = automatic), the same ones as in the settings per battery
+                    row["invul"] = {f_: f"number.{DOMAIN}_{unit_opt(u.key, o)}" for f_, o in (("capacity_kwh", "capaciteit_kwh"), ("max_charge_w", "max_laden_w"), ("max_discharge_w", "max_ontladen_w"))}
+            if u is not None and u.ext is not None:
+                row.update({"tempo": aansturing.pace_view(u.ext), "kan_sturen": aansturing.can_steer(u.ext), "reden_niet": aansturing.why_not(u.ext), "leverancier": u.ext.leverancier,
+                            "meelezen_s": int(self.engine.read_only_left_s(u.key)) if self.engine is not None else 0})  # > 0: a newly recognised Anker that is still only read (the first hour)
+            elif u is not None:  # Marstek: written as before
+                row.update({"tempo": {"soort": 1, "reactie_s": profielen.KINDS[1]["reactie_s"], "min_interval_s": profielen.KINDS[1]["min_interval_s"], "per_seconde": True, "bron": "ontwerp"}, "kan_sturen": True, "reden_niet": "", "leverancier": False})
+            if prof is not None and getattr(f, "profiel_obj", None) is not None:  # a device the user described: the anonymous message for "Nieuw apparaat"
+                row["delen"] = profielen.share_payload(prof, VERSION, {r: str(e) for r, e in f.entities.items() if e}, prof.opties)
+            per.append(row)
+        sim = self.book.sim
+        return {"batterij_profielen": per, "profielen": [{"key": p.key, "label": p.label(), "merk": p.merk, "soort": p.soort, "ronde": p.ronde, "kan_sturen": p.can_write, "leverancier": p.leverancier, "transport": p.transport, "merk_label": p.merk_label, "model": p.model, "variant": p.variant, "capacity_kwh": p.capacity_kwh, "max_charge_w": p.max_charge_w, "max_discharge_w": p.max_discharge_w,
+                                                "teken": p.teken_batterijvermogen, "opties": dict(p.opties)} for p in profielen.PROFILES],
+                "soorten": {str(k): {kk: vv for kk, vv in v.items()} for k, v in profielen.KINDS.items()},
+                "apparaten": {"eigen": self.book.eigen, "modbus": self.book.modbus, "teken": self.book.teken, "modbus_status": self.modbus_view()},
+                "simulatie": {"aan": bool(sim.get("aan")), "lijst": list(sim.get("lijst", [])), "scenario": sim.get("scenario", "wisselend"), "resultaat": self._sim_result(sim)}}
+
+    def _sim_result(self, sim: dict[str, Any]) -> dict[str, Any] | None:
+        """The result of the simulation, calculated once per list and scenario (it is deterministic; it would otherwise run on every refresh)."""
+        if not (sim.get("aan") and sim.get("lijst")):
+            return None
+        key = (tuple(sim["lijst"]), str(sim.get("scenario", "wisselend")))
+        if self._sim_cache[0] != key:
+            self._sim_cache = (key, simulatie.run(list(key[0]), key[1]))
+        return self._sim_cache[1]
+
+    def _price_sensor(self) -> str:
+        """The sensor Pro reads the prices from: the one you chose (any sensor with a price list; an EMS unit is not used for it), else the first readable source found."""
+        chosen = str(self.settings.get(CONF_PRICE_SENSOR) or "")
+        return pricesrc.best(self.price_found(), "" if shared_source.is_ems(chosen) and chosen != CENTRAL_PRICE_SENSOR else chosen)
+
+    def action_key(self) -> str:
+        """The key of the price source that is read through an action for the price sensor in use, "" when the prices stand in the sensor itself."""
+        eid = self._price_id or self._price_sensor()
+        if not eid or shared_source.is_ems(eid):
+            return ""
+        try:
+            ent = er.async_get(self.hass).entities.get(eid)
+        except (AttributeError, TypeError):
+            return ""
+        return pricesrc.action_source(self.price_found(), str(getattr(ent, "platform", "") or ""), self._attrs(eid)) if ent is not None else ""
+
+    def _price_attrs(self) -> dict[str, Any]:
+        """The attributes Pro reads the price list from: those of the price sensor, or the rows of the last price action (in the layout of the Nord Pool sensor)."""
+        key = self.action_key()
+        if key:
+            f = self._fetched
+            return {"raw_today": list(f["rijen"]), "unit_of_measurement": "EUR/MWh" if f["deler"] == 1000.0 else "EUR/kWh"} if f["sleutel"] == key else {}
+        return self._attrs(self._price_id)
+
+    async def async_fetch_prices(self, _now: Any = None) -> None:
+        """Read the prices of a source that only hands them out through an action (once after the start, every 30 minutes, and when the source changes). Nothing to do for any other source."""
+        key = self.action_key()
+        if not key or self.engine is None or self._fetch_busy:
+            return
+        self._fetch_busy = True
+        f = self._fetched
+        f["poging"] = time.monotonic()
+        try:
+            ent = er.async_get(self.hass).entities.get(self._price_id)
+            rows = await pricefetch.async_fetch_rows(self.hass, key, str(getattr(ent, "config_entry_id", "") or ""), dt_util.now(), self.hass.config.time_zone)
+        finally:
+            self._fetch_busy = False
+        if rows:  # a failed call keeps the rows of the last one
+            f.update({"sleutel": key, "rijen": rows, "deler": pricesrc.fetch_div(key), "om": time.monotonic()})
+            self._record_prices()
+            self.request_recalculate()
+
+    def _registered(self, entity_id: str) -> bool:
+        """Is this entity in the entity registry (it exists, also when it has no state yet right after a start)?"""
+        try:
+            return er.async_get(self.hass).async_get(entity_id) is not None
+        except (AttributeError, TypeError, KeyError):
+            return False
+
+    def _state(self, entity_id: str) -> str | None:
+        if entity_id.startswith(apparaten.VIRTUAL + "."):
+            return self._vstates.get(entity_id)  # a value read over an own Modbus connection
+        st = self.hass.states.get(entity_id)
+        return None if st is None else str(st.state)
+
+    def _age(self, entity_id: str) -> float | None:
+        """Seconds since the entity was last updated (None = not known): the source layer judges the grid meter on it."""
+        if entity_id.startswith(apparaten.VIRTUAL + "."):
+            t = self._vseen.get(entity_id)
+            return None if t is None else max(time.monotonic() - t, 0.0)
+        st = self.hass.states.get(entity_id)
+        # last_reported moves every time the sensor reports (also the same value again), last_updated only when the value changes: a grid meter that reports 0 W for a quarter of an hour is alive
+        lu = None if st is None else (getattr(st, "last_reported", None) or getattr(st, "last_updated", None))
+        if lu is None:
+            return None
+        try:
+            return max((datetime.now(timezone.utc) - lu).total_seconds(), 0.0)
+        except (TypeError, ValueError):
+            return None
+
+    def _watch_sources(self, now: float | None = None) -> None:
+        """A chosen source that fails for two minutes is told once in Home Assistant (Meldingen), in plain language; the message goes away when the source is back."""
+        eng = self.engine
+        if eng is None:
+            return
+        lang = str(getattr(self.hass.config, "language", "nl") or "nl")[:2].lower()
+        for act, nid, alert in self.watch.step(time.time() if now is None else now, eng.source_alerts()):
+            if act == "maak":
+                t = shared_source.melding_tekst(alert, lang)
+                persistent_notification.async_create(self.hass, t["tekst"], title=t["titel"], notification_id=nid)
+            else:
+                persistent_notification.async_dismiss(self.hass, nid)
+
+    def _attrs(self, entity_id: str) -> dict[str, Any]:
+        if entity_id.startswith(apparaten.VIRTUAL + "."):
+            return {}
+        st = self.hass.states.get(entity_id)
+        return dict(st.attributes) if st is not None else {}
+
+    def _engine_args(self) -> tuple[Any, ...]:
+        """Read in the event loop (settings, time zone); the engine itself is built in the executor."""
+        return self.settings, self.hass.config.time_zone, self.country()
+
+    # ---- start / stop
+    async def async_start(self) -> None:
+        self._signature = self.reload_signature()
+        tijd.zet(str(self.hass.config.time_zone), dt_util.get_default_time_zone())  # (29-11-2026) the zone Home Assistant already holds: nothing is read from disk on the event loop
+        args = self._engine_args()
+        self.book = apparaten.DeviceBook.from_dict(await self._dstore.async_load())
+        self.mld = meldingen.Meldingen.from_dict(await self._mstore.async_load())
+        self._demping = meldingen.Demping(self.mld.told, self.mld.last)
+        found_now = self.found_batteries(force=True)
+        units = battery.resolve_units(self._state, found_now, UNIT_KEYS, self._registered, self.book.overrides)  # the set-up units stay as they are; found batteries only take their place
+        self.engine = await self.hass.async_add_executor_job(lambda: Engine(*args, self._state, self._attrs, units=units, age=self._age))
+        eng = self.engine
+        eng.fase = fasegrens.Fasegrens.from_dict(await self._fstore.async_load(), self._fase_sensoren())
+        eng.gezien = self.book.gezien  # when each Anker was first recognised (the first hour it is only read)
+        lat, lon = getattr(self.hass.config, "latitude", None), getattr(self.hass.config, "longitude", None)
+        eng.location = (float(lat), float(lon)) if lat is not None and lon is not None else None  # for the daytime bonus (sunrise to sunset)
+        data = await self._store.async_load()
+        if data:
+            eng.profile = eng.consumption.Profile.from_dict(data.get("profile"))
+            eng.raw = {int(k): float(v) for k, v in (data.get("raw") or {}).items()}
+        eng.shadow = await self._load_shadow(type(eng.shadow))
+        eng.peaks = eng.peak.PeakBook.from_dict(await self._pstore.async_load())
+        eng.wear = type(eng.wear).from_dict(await self._wstore.async_load())
+        eng.tuner = nomleer.Tuner.from_dict(eng.wear.tuner)  # the learned regulation values and the state (Lerend / Afgesteld / Opnieuw lerend)
+        if eng.tuner.since < 1.0:
+            first_log = eng.tuner.log[0]["t"] if eng.tuner.log else None
+            eng.tuner.since = float(first_log) if first_log and first_log > 1 else time.time()
+        eng.nr = nomregeling.NomRegeling.from_dict(eng.wear.fijn)  # (25-11-2026, voorstel 23) profile, reaction times and fine tuning of the regulation on the meter only
+        eng.nomhist = nomhist.NomHist.from_dict(await self._hstore.async_load())
+        eng.power = type(eng.power).from_dict(await self._xstore.async_load())
+        eng.actions = type(eng.actions).from_dict(await self._astore.async_load())
+        self.note_settings("buiten Pro om (gezien bij de opstart)")  # (besluit G) a difference with the known values was made while Pro was not running, or by the start itself (noted by _migrate)
+        eng.export = type(eng.export).from_dict(await self._kstore.async_load())
+        cdata = (await self._cstore.async_load()) or {}
+        eng.capacity = {str(k): v for k, v in cdata.get("dagen", {}).items() if isinstance(v, dict) and v.get("n")}
+        eng.capacity_import = cdata.get("overgenomen") if isinstance(cdata.get("overgenomen"), dict) else {}
+        if not eng.capacity_import:  # once: the capacity days of an earlier version (the marker is written even when there is nothing to take over)
+            await self._take_over_capacity(eng)
+        eng.spread = {str(k): v for k, v in ((await self._vstore.async_load()) or {}).get("dagen", {}).items() if isinstance(v, dict) and v.get("k")}
+        self.backup_meta = backup.meta(await self._bstore.async_load())
+        self._profile_snap = eng.profile.to_dict()
+        self.started_on = str((data or {}).get("gestart") or self.started_on)
+        await self._migrate_confirmation(data, units)
+        stored_mode = (data or {}).get("stuurmodus")
+        self._mode_saved = stored_mode if stored_mode in (STEER_SHADOW, STEER_ACTIVE) else STEER_SHADOW
+        stored_ander = await self._ander_store.async_load()
+        self.ander = ander.Ander.from_dict(stored_ander, time.time())
+        self._ander_saved = self.ander.stored_key() if stored_ander else None
+        self._ander_zaai = not (stored_ander or {}).get("eigen") and self._mode_saved == STEER_ACTIVE
+        self.takeover = (data or {}).get("overname") if isinstance((data or {}).get("overname"), dict) else None
+        if self.takeover is None:
+            await self._take_over_from_2x(eng)
+        eng.takeover, eng.started_on = self.takeover, self.started_on
+        if self.ems_aan:  # koppeling v1.1: the stored values of the shared data are passed on at once (event "herstel", health "overgeslagen")
+            stored = ((await self._estore.async_load()) or {}).get("gegevens") or {}
+            nu = dt_util.now().isoformat()
+            for k, e in self._ems.items():
+                e.herstel(stored.get(k) if isinstance(stored.get(k), dict) else None, nu)
+            eng.sources.ems_lees, eng.sources.ems_tekst, eng.sources.ems_voorrang = self._ems_lees, self._ems_tekst, self._ems_voorrang
+            if any(e.ooit for e in self._ems.values()):
+                self._ems_at = time.time()  # the stored values stay visible (herstel / overgeslagen) until the first calculation after the start
+        end = eng.last_settled_end()  # the stored shadow results are passed on unchanged after a start (event "herstel"); the last settled quarter is the last success
+        for k in ("verschil_vandaag", "verschil_totaal"):
+            self._cu[k]["succes"] = datetime.fromtimestamp(end, dt_util.DEFAULT_TIME_ZONE).isoformat() if end else None
+        hass = self.hass
+        s = self.settings
+        sources = eng.sources.entity_ids() + eng.adapter.entity_ids()
+        self._unsub.append(async_track_state_change_event(hass, sources, self._source_changed))
+        self._sync_control_listener()
+        self._unsub.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_ha_stop))
+        self._price_id = self.price_entity()
+        eng.sources.price_id, eng.sources.forecast_ids = self._price_id, self._solcast_ids()
+        prices_tracked = [e for e in dict.fromkeys([self._price_id, self._price_sensor(), eng.sources.suite_id("prijs")]) if e]  # the shared price unit too (connected to the EMS): it may appear later
+        if prices_tracked:
+            self._unsub.append(async_track_state_change_event(hass, prices_tracked, self._prices_changed))
+        self._unsub.append(async_track_time_interval(hass, self._tick, timedelta(seconds=10)))
+        self._unsub.append(async_track_time_interval(hass, self._nom_round, timedelta(seconds=1)))  # (25-11-2026) the control round of the regulation on the meter only (only works while Pro steers)
+        rep = getattr(ha_event, "async_track_state_report_event", None)
+        if rep is not None and eng.sources.net_ids():
+            try:  # the same value reported again counts for the pace of the meter; without it the pace comes from the changes only (a low percentile)
+                self._unsub.append(rep(hass, sorted(eng.sources.net_ids()), self._nom_reported))
+            except Exception:  # noqa: BLE001 - never let this stop the start of Pro
+                _LOGGER.debug("state report listener failed", exc_info=True)
+        try:
+            self._nom_devices()
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("nom devices failed", exc_info=True)
+        self._setup_modbus()
+        if self._links:
+            self._unsub.append(async_track_time_interval(hass, self._modbus_tick, timedelta(seconds=5)))  # quiet: a poll only when its time has come (10 s), the fallback is looked at every 5 s
+        self._unsub.append(async_track_time_change(hass, self._tick_learn, minute=[0, 15, 30, 45], second=0))
+        self._unsub.append(async_track_time_change(hass, self._tick_freeze, minute=[0, 15, 30, 45], second=1))
+        self._unsub.append(async_track_time_change(hass, self._tick_plan, minute=[14, 29, 44, 59], second=30))
+        self._unsub.append(async_track_time_change(hass, self._tick_capacity, minute=[7, 37], second=0))  # the capacity records of complete days, in the background
+        self._unsub.append(async_track_time_change(hass, self._tick_spread, minute=[17, 47], second=0))  # the records for the price difference advice, in the background
+        self._record_prices()
+        self._unsub.append(async_track_time_interval(hass, self.async_fetch_prices, timedelta(minutes=30)))  # prices of a source that only answers an action (see pricefetch.py)
+        self._unsub.append(async_at_started(hass, self._started))
+
+    def _nom_slot(self, n: int) -> "Store[dict[str, Any]]":
+        if n not in self._ndays:
+            self._ndays[n] = Store(self.hass, STORAGE_VERSION, f"{DOMAIN}.{self.config_entry.entry_id}.nom.dag.{n:02d}")
+        return self._ndays[n]
+
+    async def _load_shadow(self, cls: Any) -> Any:
+        """The shadow comparison and NOM from their day files. First start on the new layout (no marker yet): the old single file is read, moved to the day files and the marker is
+        written LAST; the old file stays exactly as it is (it is never written again), so a move that was interrupted is simply done again from it, and what is already in the day files
+        is kept (``nomopslag.merge_slot``)."""
+        state = await self._nstore.async_load()
+        if isinstance(state, dict) and state.get("opslag") == nomopslag.FORMAT:
+            slots = {n: await self._nom_slot(n).async_load() for n in range(nomopslag.SLOTS)}
+            self._saver.known(self._nstore.key, state)
+            for n, content in slots.items():
+                if content is not None:
+                    self._saver.known(self._nom_slot(n).key, content)  # what is on disk: when the live content is the same, nothing is written
+            return cls.from_dict(nomopslag.join(state, slots))
+        old = await self._sstore.async_load()
+        if not isinstance(old, dict) or not old:
+            return cls.from_dict(None)  # a new installation: nothing to move
+        new_state, new_slots = nomopslag.split(old)
+        merged: dict[int, dict[str, Any] | None] = {}
+        try:
+            for n, content in sorted(new_slots.items()):
+                store = self._nom_slot(n)
+                merged[n] = nomopslag.merge_slot(await store.async_load(), content)
+                await store.async_save(merged[n])
+                self._saver.known(store.key, merged[n])
+            await self._nstore.async_save(new_state)  # the marker, last
+            self._saver.known(self._nstore.key, new_state)
+            _LOGGER.info("Batterijplan Pro: the shadow comparison moved to one file per day (%d day files, once)", len(merged))
+        except Exception:  # noqa: BLE001 - the old file is untouched: the next start tries again
+            _LOGGER.exception("Batterijplan Pro: moving the shadow comparison to day files failed; the old file is untouched and the move is tried again at the next start")
+            return cls.from_dict(old)
+        for n in range(nomopslag.SLOTS):  # what other day files hold (written by an earlier try, or newer) counts too
+            if n not in merged:
+                merged[n] = await self._nom_slot(n).async_load()
+        return cls.from_dict(nomopslag.join(new_state, merged))
+
+    async def _migrate_confirmation(self, data: dict[str, Any] | None, units: "tuple[battery.UnitSpec, ...]") -> None:
+        """Once, at the first start with the confirmation gate : an installation that already ran (its own storage exists) was steering its batteries before the gate came,
+        so a found battery that is in use as a unit now counts as confirmed, without the user doing anything. A new installation (no storage yet) confirms nothing: a battery Pro finds there
+        stays in Shadow until the user confirms it. A confirmation that is already there is never overwritten."""
+        self._confirm_migrated = True  # written with the storage: from now on the migration never runs again
+        if not data or data.get(MIGRATED_KEY) or not data.get("gestart"):
+            return
+        values = {CONFIRM_UNIT_KEYS[u.key]: u.device_id for u in units if u.gevonden and u.device_id and u.key in CONFIRM_UNIT_KEYS and not self.settings.get(CONFIRM_UNIT_KEYS[u.key])}
+        if not values:
+            return
+        await pro_settings.async_set_settings(self.hass, self.config_entry, values)  # Pro's own entry, through the one place that writes settings
+        if self.engine is not None:
+            self.engine.pro = self.settings
+        _LOGGER.info("Batterijplan Pro: existing installation, found batteries in use counted as confirmed: %s", sorted(values))
+
+    async def _take_over_from_2x(self, eng: Engine) -> None:
+        """Once, at the first start: take what 2.x has learned (read only from its storage files). Without 2.x Pro simply starts from zero."""
+        found: dict[str, Any] = {"profile": None, "peaks": None}
+        if self.source_2x is not None:
+            found = await self.hass.async_add_executor_job(takeover.read_files, *self.source_2x)
+        prof_x = found["profile"]
+        if prof_x is None:  # the files could not be read: fall back to what the 2.x profile sensor shows (hours only)
+            seed = self.hass.states.get(PROFILE_ENTITY_2X)
+            prof_x = {"uur": seed.attributes.get("uur"), "n": seed.attributes.get("n")} if seed is not None else None
+        merged, took = takeover.merge_profile(eng.profile.to_dict(), prof_x)
+        if took["profiel"] or took["kwaliteit"]:
+            eng.profile = eng.consumption.Profile.from_dict(merged)
+        peaks = takeover.take_peaks(eng.peaks.to_dict(), found["peaks"])
+        if peaks is not None:
+            eng.peaks = eng.peak.PeakBook.from_dict(peaks)
+        got = bool(took["profiel"] or took["kwaliteit"] or peaks is not None)
+        self.takeover = {"bron": "2.x" if got else "geen", "datum": dt_util.now().date().isoformat(), **took, "piek": peaks is not None}
+        if got:
+            _LOGGER.info("Batterijplan Pro: learned data taken over once from the previous version (%s)", {k: v for k, v in self.takeover.items() if v is True})
+        self._save_now(urgent=True)
+
+    async def _take_over_capacity(self, eng: Engine) -> None:
+        """Once: the capacity days that 2.x measured (read only from its storage file) go into Pro's own list, apart from Pro's own records. Without 2.x, or without days, the marker
+        still says that it was tried, so it is never repeated."""
+        raw = await self.hass.async_add_executor_job(takeover.read_capacity, *self.source_2x) if self.source_2x is not None else None
+        days = capacity.imported_records(raw)
+        eng.capacity_import = {"op": dt_util.now().date().isoformat(), "bron": "2.x" if days else "geen", "dagen": days}
+        _LOGGER.info("Batterijplan Pro: %d capacity days taken over once from the previous version", len(days))
+        self._saver.submit(self._cstore.key, self._cstore, {"dagen": eng.capacity, "overgenomen": eng.capacity_import}, 5)  # only this file: the start is still loading the rest
+
+    async def async_prepare_stop(self) -> None:
+        """Before an unload, a reload or a Home Assistant stop: stop steering and hand back what Pro forced."""
+        if self._steering:
+            self.steer_requested = STEER_SHADOW
+            await self._control()
+
+    async def _started(self, _hass: HomeAssistant) -> None:
+        self.hass.async_create_task(self.async_fetch_prices())  # in the background: a price source that answers slowly must not hold up the first plan or the return to Steer
+        self._sample()
+        await self.async_recalculate()
+        async_call_later(self.hass, 90, self._tick_capacity)  # the first capacity records, when the start is quiet again
+        async_call_later(self.hass, 150, self._tick_spread)  # and those for the price difference advice
+        if self._mode_saved == STEER_ACTIVE and self.steer_requested != STEER_ACTIVE:
+            # Steer was chosen before the restart: take it up again now that Home Assistant has started. The control cycle still checks everything first
+            # (nothing else steers the battery, readings known); until then Pro shows "steering blocked" and does nothing.
+            _LOGGER.info("Batterijplan Pro: mode Steer restored after the start (checks first)")
+            self.steer_requested = STEER_ACTIVE
+            await self._control()
+
+    @callback
+    def async_stop(self) -> None:
+        for u in self._unsub:
+            u()
+        self._unsub = []
+        if self._ctl_unsub is not None:
+            self._ctl_unsub()
+            self._ctl_unsub, self._ctl_watch = None, []
+        for link in self._links.values():
+            self.hass.async_create_task(link.c.close())
+        self._save_now(urgent=True)  # everything that changed, also the slow data
+
+    # ---- storage (own keys only)
+    def _save_now(self, urgent: bool = False) -> None:
+        """Hand the stores to Home Assistant, but only the ones whose content really changed since the last time (``opslag.Saver``). The slow data (the learned profile, wear, the learned real
+        power) is looked at about once an hour (``SLOW_EVERY_S``), or at once when ``urgent`` (a choice of the user, a conflict, the take-over, unloading and stopping Home Assistant).
+        Everything that is settled per quarter (the shadow comparison, the action log, the kWh fed in, the records per day, the peaks) is looked at every time; it is only written when it changed."""
+        eng = self.engine
+        if eng is None:
+            return
+        now = time.time()
+        sv = self._saver
+        if urgent or self._profile_snap is None or now - self._slow_at >= SLOW_EVERY_S:
+            self._slow_at = now
+            self._profile_snap = eng.profile.to_dict()
+            sv.submit(self._wstore.key, self._wstore, eng.wear.to_dict(), 60)
+            sv.submit(self._xstore.key, self._xstore, eng.power.to_dict(), 60)
+            if getattr(eng, "_nom_hist_dirty", False):
+                sv.submit(self._hstore.key, self._hstore, eng.nomhist.to_dict(), 60)
+                eng._nom_hist_dirty = False
+        sv.submit(self._store.key, self._store, {"profile": self._profile_snap, "raw": {str(k): v for k, v in eng.raw.items()}, "versie": VERSION,
+                                                 "overname": self.takeover, "gestart": self.started_on, MIGRATED_KEY: self._confirm_migrated,
+                                                 "stuurmodus": STEER_SHADOW if self.ander.conflict and self.ander.conflict["vast"] else self._mode_saved}, 1)  # a take-over that waits for the switch: a restart starts in shadow
+        state, slots = nomopslag.split(eng.shadow.to_dict())  # the shadow comparison and NOM: a file per day; only the file of a day that changed is written (usually today)
+        sv.submit(self._nstore.key, self._nstore, state, 5)
+        for n in range(nomopslag.SLOTS):
+            store = self._nom_slot(n)
+            if n in slots or store.key in sv.fp:  # an empty day file that was never written is not made
+                sv.submit(store.key, store, slots.get(n) or {"slot": n, "dagen": {}}, 5)
+        sv.submit(self._pstore.key, self._pstore, eng.peaks.to_dict(), 30)
+        sv.submit(self._cstore.key, self._cstore, {"dagen": eng.capacity, "overgenomen": eng.capacity_import}, 60)
+        sv.submit(self._vstore.key, self._vstore, {"dagen": eng.spread}, 60)
+        sv.submit(self._astore.key, self._astore, eng.actions.to_dict(), 30)
+        sv.submit(self._kstore.key, self._kstore, eng.export.to_dict(), 60)  # the kWh fed in per day count against the limits of the contract: settled per quarter, so written per quarter (when it changed)
+
+    # ---- sampling
+    def _sample(self) -> None:
+        if self.engine is None:
+            return
+        t0 = time.monotonic()
+        rows = self.engine.sample(time.time())
+        now = time.time()
+        if rows:
+            for k in ("verschil_vandaag", "verschil_totaal"):
+                self._cu_done(k, time.monotonic() - t0, True, "")
+            self._save_now()
+        if rows or now - self._last_push >= PUSH_EVERY_S:
+            self._push()
+
+    def _push(self) -> None:
+        self._last_push = time.time()
+        self.async_set_updated_data(self._build_data())
+
+    @callback
+    def _source_changed(self, event: Event) -> None:
+        self._nom_reading(event)
+        self._sample()
+        # tight Nul op de Meter : while Pro steers, a new reading of the grid meter starts a control step at once (at most every FAST_MIN_S), so the set-point follows the meter
+        # (1 s) instead of waiting for the ten second tick; the rest of the cycle (the screen, the messages) keeps its own pace
+        eng = self.engine
+        if self._steering and eng is not None and not self._fast_busy and event.data.get("entity_id") in eng.sources.net_ids():
+            now = time.monotonic()
+            if now - self._fast_last >= FAST_MIN_S:
+                self._fast_busy, self._fast_last = True, now
+                self.hass.async_create_task(self._fast_control())
+
+    # ---- the regulation on the meter only: readings with their own time, the control round, the meter and the firmware
+    def _nom_reading(self, event: Event) -> None:
+        """Hand the grid meter and the battery powers to the regulation, with the time of the reading itself (the pace of the meter, the reaction time per battery)."""
+        eng = self.engine
+        new = event.data.get("new_state")
+        if eng is None or new is None:
+            return
+        eid = event.data.get("entity_id")
+        try:
+            w = float(new.state)
+        except (TypeError, ValueError):
+            return
+        ts = _ts(new)
+        if eid in eng.sources.net_ids():
+            eng.nr.meter(ts, w)
+            return
+        for u in getattr(eng.adapter, "units", ()):
+            if u.power == eid and u.ext is None:
+                eng.nr.meting(u.key, ts, w)
+                return
+
+    @callback
+    def _nom_reported(self, event: Event) -> None:
+        """The grid meter gave the same value again (no change): it still counts for the pace of the meter."""
+        if self.engine is not None and event.data.get("entity_id") in self.engine.sources.net_ids():
+            self.engine.nr.meter(time.time(), None)
+
+    def _nom_ask_changed(self, eid: str | None, ts: float) -> None:
+        """A control entity of a battery changed (whoever wrote it): the new ask, for the reaction time."""
+        eng = self.engine
+        if eng is None or not eid:
+            return
+        for key, ctl in eng.control_map().items():
+            if eid not in (ctl.get("action"), ctl.get("charge_w"), ctl.get("discharge_w")):
+                continue
+            act = self._state(ctl.get("action") or "")
+            num = lambda e: float(self._state(e) or 0) if e else 0.0  # noqa: E731
+            try:
+                w = num(ctl.get("charge_w")) if act == "charge" else -num(ctl.get("discharge_w")) if act == "discharge" else 0.0
+            except ValueError:
+                return
+            eng.nr.vraag(key, ts, w)  # the time of the change itself: the same clock as the measured power
+            return
+
+    async def _nom_round(self, _now: datetime) -> None:
+        """Every second: while Pro steers on the meter only, a control step when the round is due (the regulator itself takes one step per round; a reading of the meter in between changes nothing)."""
+        eng = self.engine
+        if eng is None or not self._steering or self._fast_busy or not eng.nom_meter():
+            return
+        now = time.monotonic()
+        if now - self._fast_last >= eng.nom_ronde() - 0.3:
+            self._fast_busy, self._fast_last = True, now
+            await self._fast_control()
+
+    def _nom_devices(self) -> None:
+        """The integration of the grid sensor (a fast meter or P1) and the firmware of each battery (another firmware: the reaction time is measured again)."""
+        eng = self.engine
+        if eng is None:
+            return
+        ent, dev = er.async_get(self.hass), dr.async_get(self.hass)
+        net = sorted(eng.sources.net_ids())
+        e = ent.async_get(net[0]) if net else None
+        eng.nr.platform = e.platform if e is not None else None
+        for u in getattr(eng.adapter, "units", ()):
+            eng.nr.koppeling[u.key] = "modbus" if (u.ext is None or u.ext.schrijfwijze == "modbus_anker") else "cloud"  # Marstek over RS485 and an own Modbus link are fast; an integration of another brand may go through an app or cloud: cautious until measured
+            d = dev.async_get(u.device_id) if getattr(u, "device_id", None) else None
+            if d is None:
+                pe = ent.async_get(u.power) if u.power else None
+                d = dev.async_get(pe.device_id) if pe is not None and pe.device_id else None
+            if d is not None:
+                eng.nr.firmware_gezien(time.time(), u.key, d.sw_version)
+
+    async def _fast_control(self) -> None:
+        try:
+            await self._control(fast=True)
+        except Exception:  # noqa: BLE001 - a fast step that fails must never stop the regular cycle
+            _LOGGER.debug("fast control step failed", exc_info=True)
+        finally:
+            self._fast_busy = False
+
+    async def _tick(self, _now: datetime) -> None:
+        self._sample()
+        self._watch_sources()
+        await self._control()
+        try:
+            await self._tick_meldingen()
+        except Exception:  # noqa: BLE001 - a message that fails must never disturb the control cycle
+            _LOGGER.debug("messages failed", exc_info=True)
+
+    async def _tick_learn(self, _now: datetime) -> None:
+        if self.engine is not None:
+            try:
+                self._nom_devices()
+            except Exception:  # noqa: BLE001 - the registries are only read; a failure must never stop the learning
+                _LOGGER.debug("nom devices failed", exc_info=True)
+            self.engine.learn(time.time())
+            self._save_now()
+
+    async def _tick_freeze(self, _now: datetime) -> None:
+        if self.engine is not None:
+            self.engine.freeze(time.time())
+
+    # ---- prices and plan
+    @callback
+    def _record_prices(self) -> None:
+        """Keep the Nord Pool price of every quarter the sensor lists (past prices never change)."""
+        if self.engine is not None and self._price_id:
+            self.engine.update_raw(self._price_attrs(), time.time())
+
+    @callback
+    def _prices_changed(self, _event: Event) -> None:
+        self._record_prices()
+        self.request_recalculate()
+
+    @callback
+    def request_recalculate(self) -> None:
+        """Recalculate soon; many triggers in a row give one run."""
+        if self._recalc_pending:
+            return
+        self._recalc_pending = True
+
+        async def _go(_now: datetime) -> None:
+            self._recalc_pending = False
+            await self.async_recalculate()
+
+        async_call_later(self.hass, 5, _go)
+
+    async def _tick_plan(self, _now: datetime) -> None:
+        await self.async_recalculate()
+
+    async def _tick_spread(self, _now: datetime | None = None) -> None:
+        """A few complete days at a time get their record for the price difference advice (in the background thread); more to do: the next pass follows a minute later."""
+        eng = self.engine
+        if eng is None or self._spr_busy or not SPREAD_LEARNING:  # (29-11-2026) the learned price difference is put aside: nothing is replayed, the stored records stay
+            return
+        self._spr_busy = True
+        try:
+            eng.pro = self.settings
+            job = eng.spread_job(time.time())
+            if job is None:
+                return
+            eng.set_spread(await self.hass.async_add_executor_job(eng.run_spread, job))
+            self._save_now()
+            self._push()
+            if eng.spread_job(time.time()) is not None:
+                async_call_later(self.hass, 60, self._tick_spread)
+        except Exception:  # noqa: BLE001 - a failing run must not stop the timers
+            _LOGGER.exception("Batterijplan Pro price difference advice failed")
+        finally:
+            self._spr_busy = False
+
+    async def _tick_capacity(self, _now: datetime | None = None) -> None:
+        """A few complete days at a time get their capacity record (in the background thread); more to do: the next pass follows a minute later."""
+        eng = self.engine
+        if eng is None or self._cap_busy:
+            return
+        self._cap_busy = True
+        try:
+            eng.pro = self.settings
+            job = eng.capacity_job(time.time())
+            if job is None:
+                return
+            eng.set_capacity(await self.hass.async_add_executor_job(eng.run_capacity, job))
+            self._save_now()
+            self._push()
+            if eng.capacity_job(time.time()) is not None:
+                async_call_later(self.hass, 60, self._tick_capacity)
+        except Exception:  # noqa: BLE001 - a failing capacity run must not stop the timers
+            _LOGGER.exception("Batterijplan Pro capacity advice failed")
+        finally:
+            self._cap_busy = False
+
+    def _solcast_ids(self) -> list[str]:
+        s = self.settings
+        if self.engine is not None:
+            ems = self.engine.sources.ems_forecast_id()  # the shared solar forecast (the layout of Solcast) as soon as it is usable
+            if ems:
+                return [ems]
+        chosen = [e for e in (s[CONF_SOLAR_TODAY], s[CONF_SOLAR_TOMORROW]) if e]
+        if chosen:
+            return chosen
+        return self._detect_forecast() or SOLCAST_FALLBACK
+
+    def _detect_forecast(self) -> list[str]:
+        """Plug and play: the solar forecast sensors found by themselves (the Solcast integration, or any sensor with the layout of a detailed forecast), in every language."""
+        reg = er.async_get(self.hass)
+        platform = {e.entity_id: e.platform for e in reg.entities.values() if e.domain == "sensor"}
+        states = self.hass.states.async_all("sensor")
+        if not self.ems_aan:  # not connected to the EMS: a sensor of another app is never found by itself (a sensor you choose in the settings still counts)
+            states = [st for st in states if not ems_koppeling.van_andere_app(st.entity_id, st.attributes, platform.get(st.entity_id, ""))]
+            platform = {e: p for e, p in platform.items() if not ems_koppeling.van_andere_app(e, None, p)}
+        items = [(st.entity_id, str(st.attributes.get("friendly_name") or ""), dict(st.attributes), platform.get(st.entity_id, "")) for st in states]
+        seen = {i[0] for i in items}
+        items += [(eid, "", None, p) for eid, p in platform.items() if eid not in seen]  # registered but without a state at this moment
+        return forecast.detect(items)
+
+    def _solcast(self) -> dict[int, float]:
+        """Expected solar power in kW per half hour (Solcast detailed forecast)."""
+        pv: dict[int, float] = {}
+        ids = self._solcast_ids()
+        if self.engine is not None:
+            self.engine.sources.forecast_ids = ids  # the Sources card shows what is read now, also when the forecast appears after the start
+        for eid in ids:
+            st = self.hass.states.get(eid)
+            for f in (st.attributes.get("detailedForecast") or []) if st else []:
+                try:
+                    start = f["period_start"]
+                    ts = int((start if isinstance(start, datetime) else dt_util.parse_datetime(str(start))).timestamp())
+                    pv[ts] = float(f.get("pv_estimate") or 0)
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    continue
+        return pv
+
+    async def async_recalculate(self) -> None:
+        eng = self.engine
+        if eng is None:
+            return
+        if self._busy:
+            self._rerun = True  # the run in progress may have read the old prices: one more run follows at once
+            return
+        self._busy = True
+        t0 = time.monotonic()
+        try:
+            eng.pro = self.settings
+            now = time.time()
+            job = eng.plan_job(now, self._solcast())
+            if job is None:
+                eng.result = None
+            else:
+                eng.set_plan(await self.hass.async_add_executor_job(eng.run_job, job), time.time())
+            self._cu_done("plan", time.monotonic() - t0, eng.result is not None, "" if eng.result is not None else str(eng.plan_meta.get("reden") or "geen plan"))
+            self._push()
+        except Exception as err:  # noqa: BLE001 - a failing run must not stop the timers
+            _LOGGER.exception("Batterijplan Pro calculation failed")
+            self._cu_done("plan", time.monotonic() - t0, False, f"berekening mislukt: {type(err).__name__}", failed=True)
+            self._push()
+        finally:
+            self._busy = False
+            if self._rerun:
+                self._rerun = False
+                self.request_recalculate()
+
+    # ---- the contract of the three published units (EMS Compute Unit Contract v1.1, see contract.py)
+    def _cu_done(self, key: str, seconds: float, ok: bool, fault: str, failed: bool = False) -> None:
+        """One cycle of a published unit has run: remember the figures of its health record."""
+        now = dt_util.now().isoformat()
+        c = self._cu[key]
+        c.update({"uitvoering": now, "duur": round(seconds, 3), "status": "gefaald" if failed else "gezond" if ok else "geblokkeerd", "fout": fault or "geen",
+                  "aantal": 1 if ok else 0, "gebeurtenis": "regulier"})
+        if ok:
+            c["succes"] = now
+
+    def _suite_scan(self, now: float) -> None:
+        """Rule 6: is the EMS service there? Seen from the contract attributes of the ``sensor.ems_*`` outputs; looked at once a minute."""
+        eng = self.engine
+        if eng is None or now - self._suite_at < 60:
+            return
+        self._suite_at = now
+        eng.sources.suite_info = suite.scan((st.entity_id, st.attributes) for st in (self.hass.states.async_all("sensor") if self.ems_aan else ()) if st.entity_id.startswith(suite.EMS_PREFIX))
+        price = self.price_entity()  # the shared price and forecast units take over by themselves when they appear (and hand back when they fail)
+        if price != self._price_id:
+            self._price_id = eng.sources.price_id = price
+            self._record_prices()
+            self.request_recalculate()
+            if self.action_key():
+                self.hass.async_create_task(self.async_fetch_prices())
+        fc = self._solcast_ids()
+        if fc != eng.sources.forecast_ids:
+            eng.sources.forecast_ids = fc
+            self.request_recalculate()
+
+    # ---- koppeling v1.1 (Koppelstandaard SatScan apps v1.0, stap A): publish the shared data, read capacity and cycles of other apps
+    @property
+    def ems_aan(self) -> bool:
+        return bool(self.settings.get(CONF_EMS_AANSLUITEN))
+
+    def _get_state_attrs(self, eid: str) -> tuple[str | None, dict[str, Any]]:
+        st = self.hass.states.get(eid)
+        return (None, {}) if st is None else (str(st.state), dict(st.attributes))
+
+    def _ems_lees(self, naam: str) -> tuple[float | None, str]:
+        return ems_koppeling.read_shared(naam, self._ems_map, self._get_state_attrs)
+
+    def _ems_tekst(self, naam: str) -> tuple[str | None, str, dict[str, Any]]:
+        return ems_koppeling.read_text(naam, self._ems_map, self._get_state_attrs)
+
+    def _ems_voorrang(self) -> dict[str, Any]:
+        return ems_koppeling.lees_voorrang(self._ems_map, self._get_state_attrs, dt_util.now().isoformat())
+
+    def _ems_scan(self, now: float) -> None:
+        """Once a minute: is there something to connect to (another SatScan app or a sensor with ``ems_naam``), and, while connected, which units carry which ``ems_naam``."""
+        if now - self._ems_scan_at < 60:
+            return
+        self._ems_scan_at = now
+        sensors = [(st.entity_id, st.state if self.ems_aan else None, dict(st.attributes)) for st in self.hass.states.async_all("sensor") if "ems_naam" in st.attributes]  # not connected: no value is taken, only that it exists
+        domains = [d for d in ems_koppeling.APPS if self.hass.config_entries.async_entries(d)]
+        self._ems_info = ems_koppeling.scan(domains, [(eid, a) for eid, _s, a in sensors])
+        eng = self.engine
+        if self.ems_aan:
+            self._ems_map = ems_koppeling.build_map(sensors)
+            if eng is not None:
+                eng.sources.ems_lees = self._ems_lees
+                eng.sources.ems_tekst = self._ems_tekst
+                eng.sources.ems_voorrang = self._ems_voorrang
+                eng.sources.refresh_names(self._ems_map)  # step B: a unit with the ems_naam of a stream is that stream's shared source
+        else:
+            self._ems_map = {}
+            if eng is not None:
+                eng.sources.ems_lees = eng.sources.ems_tekst = eng.sources.ems_voorrang = None  # not connected: Pro reads nothing from other apps
+                eng.sources.refresh_names({})
+
+    def ems_view(self) -> dict[str, Any]:
+        """For the screen: is there something to connect to, is Pro connected, was the question answered. ``vraag`` = ask now (found, not connected, not answered yet)."""
+        aan, gevraagd = self.ems_aan, bool(self.settings.get(CONF_EMS_GEVRAAGD))
+        apps = list(self._ems_info.get("apps") or [])
+        eenheden = [{"key": k, "status": e.status, "fout": e.fout} for k, e in self._ems.items()] if aan else []
+        eng = self.engine
+        lez = ems_koppeling.gelezen(self._ems_map, self._get_state_attrs, [u.key for u in getattr(getattr(eng, "adapter", None), "units", ())], apps) if aan else {"hub": {}, "items": []}
+        st = ems_status.ems_status(aan=aan, eenheden=eenheden, hub_gevonden="satscan_hub" in apps, apps=apps, hub=lez["hub"], gelezen=lez["items"])
+        return {"aan": aan, "gevonden": bool(self._ems_info.get("gevonden")), "apps": apps, "ems_namen": int(self._ems_info.get("ems_namen") or 0),
+                "gevraagd": gevraagd, "vraag": bool(self._ems_info.get("gevonden")) and not aan and not gevraagd, "ems_status": st}
+
+    def _ems_sources(self) -> list[dict[str, Any]]:
+        """What the shared data reads: own measurements (hardware) and the shared data of other apps that are in use (canonical, not required); only entities that exist."""
+        items = [(b["id"], b["soort"], b["verplicht"]) for b in self._cu_sources("plan")]
+        items += [(eid, "canoniek", False) for eid in self._ems_sources_read() if self.hass.states.get(eid) is not None]
+        return contract.bronnen(items)
+
+    def _ems_sources_read(self) -> list[str]:
+        eng = self.engine
+        return sorted(set(eng.sources.ems_gebruikt.values())) if eng is not None else []
+
+    def _ems_compute(self, k: str, eng: Any, today: str) -> tuple[Any, dict[str, Any]] | str:
+        """(value, own extensions) of one shared datum, or the reason (text) why no valid value can be made now."""
+        if k in ems_koppeling.PRIJS_KEYS:  # Koppelstandaard 4a: a shared price or amount is the all-in price; when Pro cannot know it, nothing is shared (never silently a bare price)
+            m = eng.price_model()
+            weg = ems_koppeling.prijs_ontbreekt(m.contract, m.basis, m.storage_fee, m.energy_tax, m.vat, m.price_fixed, m.price_day, m.price_night)
+            if weg:
+                return "all-in prijs niet te bepalen: " + weg
+        if k == "plan":
+            r = eng.result
+            if r is None or not r.ok or not r.points:
+                return "geen plan: " + str(eng.plan_meta.get("reden") or "nog niet berekend")
+            tz = dt_util.now().tzinfo
+            kw = ems_koppeling.plan_kwartieren(r.points, dt_util.now().timestamp(), lambda t: datetime.fromtimestamp(t, tz).isoformat())  # (C-04) the plan per quarter, to the end of the known prices
+            return str(r.points[0]["action"]), {"kwartieren": kw}
+        if k == "voordeel_vandaag":
+            v = eng.shadow_view(today)["state"]
+            dagen = ems_koppeling.voordeel_dagen(eng.shadow.ledger, today, v)  # (C-05) the last 30 days from Pro's own ledger (own storage, not the recorder)
+            return "nog niets vergeleken vandaag" if v is None else (ems_koppeling.voordeel(v), {"prijsbasis": ems_koppeling.PRIJSBASIS, "dagen": dagen})  # never below 0, like the board (step B)
+        if k == "voordeel_totaal":  # (C-14) the one shared total: per day never below 0 (like ``dagen``), all compared days of the own ledger, from ``vanaf``
+            tot = ems_koppeling.voordeel_totaal(eng.shadow.ledger, today, eng.shadow_view(today)["state"])
+            return "nog niets vergeleken" if tot is None else (tot["state"], {"prijsbasis": ems_koppeling.PRIJSBASIS, "vanaf": tot["vanaf"], "dagen_geteld": tot["dagen_geteld"]})
+        r, rd = eng.result, eng.reading
+        now_ts = dt_util.now().timestamp()
+        series = prices.series_from_now(eng.price_model(), now_ts, eng.raw)  # the price function itself (the same one that prices the plan and the real quarters), from the quarter that runs now
+        if k == "prijs_nu":  # the price of the quarter now does not depend on the plan, and never comes from a plan point (it may be stale, and a fixed contract is flattened in the plan)
+            pn = ems_koppeling.prijs_nu([{"t": t, "buy": b} for t, b, _s in series], now_ts, lambda t: datetime.fromtimestamp(t, dt_util.now().tzinfo).isoformat())
+            return "geen prijs voor dit kwartier" if pn is None else (pn["state"], {"prijsbasis": ems_koppeling.PRIJSBASIS, "prijs_volgende_kwartieren": pn["prijs_volgende_kwartieren"]})
+        if r is None or not r.ok or not r.points:
+            return "geen plan: " + str(eng.plan_meta.get("reden") or "nog niet berekend")
+        if rd is None or not rd.ok:
+            return "batterij onbekend"
+        units = [{"key": u.key, "soc": u.soc, "capacity_kwh": u.capacity_kwh, "cutoff": u.cutoff, "soc_max": u.soc_max} for u in rd.units]
+        ru = ems_koppeling.ruimte(units, r.points)
+        if ru is None:
+            return "batterij onbekend of geen plan"
+        if k == "ruimte":
+            return ru["state"], {"per_batterij": ru["per_batterij"], "doel_soc": ru["doel_soc"]}
+        tz = dt_util.now().tzinfo
+        by_t = {t: b for t, b, _s in series}
+        pts = [{**p, "buy": by_t.get(p["t"], p["buy"])} for p in r.points]  # a fixed contract is flattened in the plan (a hair lower every quarter): the shared prices are the real all-in prices
+        w = ems_koppeling.waarde_opslaan_nu(pts, ru["state"], eng.round_trip(now_ts) * 100, lambda t: datetime.fromtimestamp(t, tz).hour)
+        pn = ems_koppeling.prijs_nu([{"t": t, "buy": b} for t, b, _s in series], now_ts, lambda t: "")  # the price now, the same figure as the shared datum prijs_nu
+        return w["state"], {"prijsbasis": ems_koppeling.PRIJSBASIS, "dure_uren": w["dure_uren"], "dure_prijs": w["dure_prijs"], "rendement": w["rendement"], "prijs_nu": pn["state"] if pn else w["prijs_nu"]}
+
+    def _ems_cycle(self, now: float) -> None:
+        """Calculate the shared data: every quarter, at a new plan, and every minute while one has no valid value yet. A missing source keeps the last value (niet-actueel, geblokkeerd);
+        a fault in Pro keeps it too (bron_tot onbekend, gefaald)."""
+        eng = self.engine
+        if eng is None or not self.ems_aan:
+            return
+        seen = eng.plan_meta.get("berekend")
+        units = self._ems.values()
+        wait = 60.0 if any(e.status != "gezond" for e in units) else ems_koppeling.CADANS[0]
+        if self._ems_at and now - self._ems_at < wait and seen == self._ems_plan_seen:
+            return
+        self._ems_at, self._ems_plan_seen = now, seen
+        today = dt_util.now().date().isoformat()
+        stamp = dt_util.now().isoformat()
+        bs = self._ems_sources()
+        bron_tot = self._cu_bron_tot([b["id"] for b in bs])
+        for k, e in self._ems.items():
+            t0 = time.monotonic()
+            try:
+                res = self._ems_compute(k, eng, today)
+            except Exception as err:  # noqa: BLE001 - a fault in Pro keeps the last value
+                _LOGGER.exception("Batterijplan Pro: shared datum %s failed", k)
+                e.faal(f"berekening mislukt: {type(err).__name__}", stamp)
+                continue
+            if isinstance(res, str):
+                e.blokkeer(res, stamp)
+                continue
+            e.update(res[0], res[1], bron_tot, stamp, time.monotonic() - t0)
+            self._ems_ok_ts[k] = now
+        self._ems_save()
+
+    def _ems_save(self) -> None:
+        self._saver.submit(self._estore.key, self._estore, {"gegevens": {k: e.to_dict() for k, e in self._ems.items()}}, 5)
+
+    def _ems_sections(self, now: float) -> dict[str, Any]:
+        """The sections of the ten new sensors (empty while not connected: then those sensors do not exist)."""
+        if not self.ems_aan or self.engine is None:
+            return {}
+        self._ems_cycle(now)
+        stamp = dt_util.now().isoformat()
+        bs = self._ems_sources()
+        out: dict[str, Any] = {}
+        for k, e in self._ems.items():
+            ts = self._ems_ok_ts.get(k)
+            if e.kwaliteit == "actueel" and (ts is None or now - ts > ems_koppeling.LEEFTIJD_MAX_CADANS * ems_koppeling.CADANS[0]):
+                e.blokkeer("niet vernieuwd", stamp)  # the cycle stopped: the value stays, but it is no longer current
+            out[ems_koppeling.sensor_key(k)] = e.uitkomst(f"{self.config_entry.entry_id}_{ems_koppeling.sensor_key(k)}", VERSION, bs, stamp)
+            out[ems_koppeling.health_key(k)] = e.gezondheid(stamp)
+        return out
+
+    def _cu_sources(self, key: str) -> list[dict[str, Any]]:
+        """Section 6: what the unit reads. Own measurements are hardware, a shared EMS unit is canonical; the plan of 2.x is read as a derived reference."""
+        eng = self.engine
+        if eng is None:
+            return []
+        items: list[tuple[str, str, bool]] = []
+        for e in [x for x in eng.sources.entity_ids() if self.hass.states.get(x) is not None]:  # only what exists: every declared source has to exist (contract section 15.2)
+            items.append((e, "canoniek" if shared_source.is_ems(e) else "hardware", e == str(self.settings.get(CONF_SENSOR_NET) or "")))
+        for u in getattr(eng.adapter, "units", ()):
+            items += [(x, "hardware", True) for x in (u.soc, u.power) if self.hass.states.get(x) is not None]
+        items += [(x, "hardware", False) for x in eng.adapter.entity_ids() if self.hass.states.get(x) is not None]
+        if self._price_id and self.hass.states.get(self._price_id) is not None:
+            items.append((self._price_id, "canoniek" if shared_source.is_ems(self._price_id) else "hardware", key == "plan"))
+        if key == "plan":
+            items += [(x, "canoniek" if shared_source.is_ems(x) else "hardware", False) for x in eng.sources.forecast_ids if self.hass.states.get(x) is not None]
+        return contract.bronnen(items)
+
+    def _cu_bron_tot(self, ids: list[str]) -> str:
+        """Newest ``last_changed`` of the sources that give a usable value; "onbekend" only when no source is usable (section 20.2)."""
+        bad = ("unknown", "unavailable", "none", "None", "", "nan")
+        best = None
+        for e in ids:
+            st = self.hass.states.get(e)
+            if st is None or str(st.state) in bad:
+                continue
+            lc = getattr(st, "last_changed", None)
+            if lc is not None and (best is None or lc > best):
+                best = lc
+        return best.isoformat() if best is not None else "onbekend"
+
+    def _cu_quality(self, key: str, now: float) -> tuple[str, str]:
+        """(kwaliteit, reason when blocked): "actueel" when the unit was recalculated from usable sources lately, else "niet-actueel"."""
+        eng = self.engine
+        if eng is None:
+            return "niet-actueel", "start"
+        if key == "plan":
+            if eng.result is None:
+                return "niet-actueel", str(eng.plan_meta.get("reden") or "geen plan")
+            return ("actueel", "") if now - float(eng.plan_meta.get("berekend") or 0) <= 2 * CU_CADANS[0] else ("niet-actueel", "plan is niet vernieuwd")
+        r, li = eng.reading, eng.last_in
+        if r is None or not r.ok:
+            return "niet-actueel", "batterij onbekend"
+        if not li or li.get("net") is None:
+            return "niet-actueel", "netsensor geeft geen waarde"
+        end = eng.last_settled_end()
+        if end is None or now - end > 2 * CU_CADANS[0]:
+            return "niet-actueel", ""
+        return "actueel", ""
+
+    def _cu_attrs(self, key: str, section: dict[str, Any], now: float) -> tuple[dict[str, Any], dict[str, Any]]:
+        """(the canonical output with the contract attributes added, the health record) of one published unit."""
+        c = self._cu[key]
+        kw, why = self._cu_quality(key, now)
+        bs = self._cu_sources(key)
+        extra = {k: v for k, v in section.items() if k != "state"}
+        canon = contract.canon(berekening_id=f"{self.config_entry.entry_id}_{key}", versie=VERSION, eigenaar=CU_OWNER, cadans_s=CU_CADANS[0], cadans_tekst=CU_CADANS[1], bronnen=bs,
+                               bron_tot=self._cu_bron_tot([b["id"] for b in bs]), kwaliteit=kw, gebeurtenis=c["gebeurtenis"],
+                               laatst_berekend=c["uitvoering"] or dt_util.now().isoformat(), extra=extra)
+        status, fout = c["status"], c["fout"]
+        if kw == "niet-actueel" and why and status in ("gezond", "overgeslagen"):
+            status, fout = "geblokkeerd", why  # the unit cannot reach a valid result now: the last value is kept (section 11)
+        hl = contract.health(status=status, uitvoering=c["uitvoering"] or dt_util.now().isoformat(), succes=c["succes"] or "onbekend", duur=c["duur"], aantal=c["aantal"], fout=fout,
+                             omschrijving=CU_TEXT[key], eigenaar=CU_OWNER, domein=CU_DOMAIN, levensloop="draft", gebeurtenis=c["gebeurtenis"], trigger=c["trigger"])
+        return {**section, **canon}, hl
+
+    # ---- data for the sensors
+    def _nom_hist_attrs(self, eng: Engine) -> dict[str, Any]:
+        """Hourly NOM history for the nom_leren sensor attribute (last 48 hours + today/yesterday summary)."""
+        from .const import CONF_NOM_HIST
+        if not self.settings.get(CONF_NOM_HIST, True):
+            return {"nom_uren": {"aan": False}}
+        today = dt_util.now().date()
+        yesterday = (today - timedelta(days=1)).isoformat()
+        today_s = today.isoformat()
+        rows = eng.nomhist.rows(48)
+        return {"nom_uren": {"aan": True, "uren": rows, "vandaag": eng.nomhist.summary(today_s), "gisteren": eng.nomhist.summary(yesterday)}}
+
+    def _nom_leren(self, eng: Engine, lang: str) -> dict[str, Any]:
+        """The sensor of the learning of Nul op de Meter: the state is the line of the status card in the language of Home Assistant."""
+        v = eng.leer_view(time.time())
+        regel = v.get("nom_regel") or {}
+        return {"state": regel.get(lang) or regel.get("en") or v["tekst"], **v, **self._nom_hist_attrs(eng)}
+
+    def _build_data(self) -> dict[str, Any]:
+        eng = self.engine
+        if eng is None:
+            return {**{x: {} for x in (ems_koppeling.all_sensor_keys() if self.ems_aan else ())}, "plan": {"reden": "start"}, "battery": {}, "shadow": {}, "total": {}, "piek": {}, "kwartier": {}, "maandpiek_nu": {}, "piekgrens_nu": {}, "auto_bron": {}, "uitvoering": {}, "live": {}, "dagoverzicht": {}, "bronnen": {}, **{f"{k}_health": {} for k in CU_KEYS}, "versie": VERSION}
+        today = dt_util.now().date().isoformat()
+        lang = (getattr(self.hass.config, "language", None) or "en")[:2].lower()
+        plan = eng.plan_view()
+        plan["versie"] = VERSION
+        now = time.time()
+        self._suite_scan(now)
+        self._ems_scan(now)
+        secs = {"plan": plan, "shadow": eng.shadow_view(today), "total": eng.total_view()}
+        health: dict[str, Any] = {}
+        for k in CU_KEYS:  # the three published units carry the contract attributes; each has a health record
+            secs[CU_SECTION[k]], health[f"{k}_health"] = self._cu_attrs(k, secs[CU_SECTION[k]], now)
+        return {**health, **self._ems_sections(now), "plan": secs["plan"], "battery": eng.battery_view(), "shadow": secs["shadow"], "total": secs["total"],
+                "piek": eng.piek_view(), "kwartier": eng.kwartier_view(time.time()), "maandpiek_nu": eng.month_peak_view(), "piekgrens_nu": eng.peak_limit_view(), "auto_bron": eng.ev_source_view(lang), "nom_leren": self._nom_leren(eng, lang),
+                "uitvoering": {**eng.control_view(self.steer_requested, self.steer_active, self.blockers + self._start_pending(), self._waiting()), "ander": self.ander.view()}, "live": eng.live_view(time.time()),
+                "dagoverzicht": eng.dag_view(today), "acties_log": eng.actions.view(), "bronnen": {**eng.bronnen_view(), "gevonden": self.found_view(), "meldingen": self.meldingen_view(), "ems": self.ems_view()}, "versie": VERSION, **eng.units_view(lang)}

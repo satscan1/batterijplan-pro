@@ -1,0 +1,22 @@
+{
+  "domain": "batterijplan_pro",
+  "name": "Batterijplan Pro",
+  "after_dependencies": [
+    "frontend",
+    "http",
+    "lovelace",
+    "recorder",
+    "websocket_api"
+  ],
+  "codeowners": [
+    "@satscan1"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/satscan1/batterijplan-pro",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/satscan1/batterijplan-pro/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
