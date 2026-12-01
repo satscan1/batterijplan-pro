@@ -1,0 +1,29 @@
+# Puts the label on a new issue by the start of its title, exactly as the report button of Batterijplan Pro makes it
+# ("[Bug] ...", "[Wens] ...", "[New device] ..." in Dutch, English or German). Any other title gets no label.
+name: Label issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label by the start of the title
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: ${{ github.event.issue.title }}  # only used as a variable: a title is never part of the script
+          NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$TITLE" in
+            "[Bug]"* | "[Fehler]"*) label="bug" ;;
+            "[Wens]"* | "[Wish]"* | "[Wunsch]"*) label="enhancement" ;;
+            "[Nieuw apparaat]"* | "[New device]"* | "[Neues Gerät]"*) label="new device" ;;
+            *) exit 0 ;;
+          esac
+          gh issue edit "$NUMBER" --repo "$REPO" --add-label "$label"
