@@ -42,7 +42,70 @@
           "mt2_garantie_cycli": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)",
           "mt2_garantie_jaren": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)",
           "mt2_standby_w": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt3_capaciteit_kwh": "Batterie 3 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt3_max_laden_w": "Batterie 3 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt3_max_ontladen_w": "Batterie 3 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt3_soc_min": "Batterie 3 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt3_soc_max": "Batterie 3 – höchster Ladestand (%, 0 = 100)",
+          "mt3_garantie_cycli": "Batterie 3 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt3_garantie_jaren": "Batterie 3 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt3_standby_w": "Batterie 3 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt3_rendement": "Batterie 3 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt4_capaciteit_kwh": "Batterie 4 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt4_max_laden_w": "Batterie 4 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt4_max_ontladen_w": "Batterie 4 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt4_soc_min": "Batterie 4 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt4_soc_max": "Batterie 4 – höchster Ladestand (%, 0 = 100)",
+          "mt4_garantie_cycli": "Batterie 4 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt4_garantie_jaren": "Batterie 4 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt4_standby_w": "Batterie 4 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt4_rendement": "Batterie 4 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt5_capaciteit_kwh": "Batterie 5 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt5_max_laden_w": "Batterie 5 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt5_max_ontladen_w": "Batterie 5 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt5_soc_min": "Batterie 5 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt5_soc_max": "Batterie 5 – höchster Ladestand (%, 0 = 100)",
+          "mt5_garantie_cycli": "Batterie 5 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt5_garantie_jaren": "Batterie 5 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt5_standby_w": "Batterie 5 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt5_rendement": "Batterie 5 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt6_capaciteit_kwh": "Batterie 6 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt6_max_laden_w": "Batterie 6 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt6_max_ontladen_w": "Batterie 6 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt6_soc_min": "Batterie 6 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt6_soc_max": "Batterie 6 – höchster Ladestand (%, 0 = 100)",
+          "mt6_garantie_cycli": "Batterie 6 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt6_garantie_jaren": "Batterie 6 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt6_standby_w": "Batterie 6 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt6_rendement": "Batterie 6 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt7_capaciteit_kwh": "Batterie 7 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt7_max_laden_w": "Batterie 7 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt7_max_ontladen_w": "Batterie 7 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt7_soc_min": "Batterie 7 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt7_soc_max": "Batterie 7 – höchster Ladestand (%, 0 = 100)",
+          "mt7_garantie_cycli": "Batterie 7 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt7_garantie_jaren": "Batterie 7 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt7_standby_w": "Batterie 7 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt7_rendement": "Batterie 7 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt8_capaciteit_kwh": "Batterie 8 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt8_max_laden_w": "Batterie 8 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt8_max_ontladen_w": "Batterie 8 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt8_soc_min": "Batterie 8 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt8_soc_max": "Batterie 8 – höchster Ladestand (%, 0 = 100)",
+          "mt8_garantie_cycli": "Batterie 8 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt8_garantie_jaren": "Batterie 8 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt8_standby_w": "Batterie 8 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt8_rendement": "Batterie 8 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt9_capaciteit_kwh": "Batterie 9 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt9_max_laden_w": "Batterie 9 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt9_max_ontladen_w": "Batterie 9 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt9_soc_min": "Batterie 9 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt9_soc_max": "Batterie 9 – höchster Ladestand (%, 0 = 100)",
+          "mt9_garantie_cycli": "Batterie 9 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt9_garantie_jaren": "Batterie 9 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt9_standby_w": "Batterie 9 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt9_rendement": "Batterie 9 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
         }
       },
       "contract": {
@@ -167,7 +230,70 @@
           "mt2_garantie_cycli": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)",
           "mt2_garantie_jaren": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)",
           "mt2_standby_w": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt3_capaciteit_kwh": "Batterie 3 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt3_max_laden_w": "Batterie 3 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt3_max_ontladen_w": "Batterie 3 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt3_soc_min": "Batterie 3 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt3_soc_max": "Batterie 3 – höchster Ladestand (%, 0 = 100)",
+          "mt3_garantie_cycli": "Batterie 3 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt3_garantie_jaren": "Batterie 3 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt3_standby_w": "Batterie 3 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt3_rendement": "Batterie 3 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt4_capaciteit_kwh": "Batterie 4 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt4_max_laden_w": "Batterie 4 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt4_max_ontladen_w": "Batterie 4 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt4_soc_min": "Batterie 4 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt4_soc_max": "Batterie 4 – höchster Ladestand (%, 0 = 100)",
+          "mt4_garantie_cycli": "Batterie 4 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt4_garantie_jaren": "Batterie 4 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt4_standby_w": "Batterie 4 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt4_rendement": "Batterie 4 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt5_capaciteit_kwh": "Batterie 5 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt5_max_laden_w": "Batterie 5 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt5_max_ontladen_w": "Batterie 5 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt5_soc_min": "Batterie 5 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt5_soc_max": "Batterie 5 – höchster Ladestand (%, 0 = 100)",
+          "mt5_garantie_cycli": "Batterie 5 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt5_garantie_jaren": "Batterie 5 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt5_standby_w": "Batterie 5 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt5_rendement": "Batterie 5 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt6_capaciteit_kwh": "Batterie 6 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt6_max_laden_w": "Batterie 6 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt6_max_ontladen_w": "Batterie 6 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt6_soc_min": "Batterie 6 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt6_soc_max": "Batterie 6 – höchster Ladestand (%, 0 = 100)",
+          "mt6_garantie_cycli": "Batterie 6 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt6_garantie_jaren": "Batterie 6 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt6_standby_w": "Batterie 6 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt6_rendement": "Batterie 6 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt7_capaciteit_kwh": "Batterie 7 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt7_max_laden_w": "Batterie 7 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt7_max_ontladen_w": "Batterie 7 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt7_soc_min": "Batterie 7 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt7_soc_max": "Batterie 7 – höchster Ladestand (%, 0 = 100)",
+          "mt7_garantie_cycli": "Batterie 7 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt7_garantie_jaren": "Batterie 7 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt7_standby_w": "Batterie 7 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt7_rendement": "Batterie 7 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt8_capaciteit_kwh": "Batterie 8 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt8_max_laden_w": "Batterie 8 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt8_max_ontladen_w": "Batterie 8 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt8_soc_min": "Batterie 8 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt8_soc_max": "Batterie 8 – höchster Ladestand (%, 0 = 100)",
+          "mt8_garantie_cycli": "Batterie 8 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt8_garantie_jaren": "Batterie 8 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt8_standby_w": "Batterie 8 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt8_rendement": "Batterie 8 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt9_capaciteit_kwh": "Batterie 9 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt9_max_laden_w": "Batterie 9 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt9_max_ontladen_w": "Batterie 9 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt9_soc_min": "Batterie 9 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt9_soc_max": "Batterie 9 – höchster Ladestand (%, 0 = 100)",
+          "mt9_garantie_cycli": "Batterie 9 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt9_garantie_jaren": "Batterie 9 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt9_standby_w": "Batterie 9 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt9_rendement": "Batterie 9 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
         }
       },
       "contract": {
@@ -418,6 +544,90 @@
       },
       "slijtage_mt2": {
         "name": "Batterie 2 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt3": {
+        "name": "Batterie 3 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt3": {
+        "name": "Batterie 3 – In Gebrauch"
+      },
+      "bruikbaar_mt3": {
+        "name": "Batterie 3 – Nutzbare Kapazität"
+      },
+      "slijtage_mt3": {
+        "name": "Batterie 3 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt4": {
+        "name": "Batterie 4 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt4": {
+        "name": "Batterie 4 – In Gebrauch"
+      },
+      "bruikbaar_mt4": {
+        "name": "Batterie 4 – Nutzbare Kapazität"
+      },
+      "slijtage_mt4": {
+        "name": "Batterie 4 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt5": {
+        "name": "Batterie 5 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt5": {
+        "name": "Batterie 5 – In Gebrauch"
+      },
+      "bruikbaar_mt5": {
+        "name": "Batterie 5 – Nutzbare Kapazität"
+      },
+      "slijtage_mt5": {
+        "name": "Batterie 5 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt6": {
+        "name": "Batterie 6 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt6": {
+        "name": "Batterie 6 – In Gebrauch"
+      },
+      "bruikbaar_mt6": {
+        "name": "Batterie 6 – Nutzbare Kapazität"
+      },
+      "slijtage_mt6": {
+        "name": "Batterie 6 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt7": {
+        "name": "Batterie 7 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt7": {
+        "name": "Batterie 7 – In Gebrauch"
+      },
+      "bruikbaar_mt7": {
+        "name": "Batterie 7 – Nutzbare Kapazität"
+      },
+      "slijtage_mt7": {
+        "name": "Batterie 7 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt8": {
+        "name": "Batterie 8 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt8": {
+        "name": "Batterie 8 – In Gebrauch"
+      },
+      "bruikbaar_mt8": {
+        "name": "Batterie 8 – Nutzbare Kapazität"
+      },
+      "slijtage_mt8": {
+        "name": "Batterie 8 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt9": {
+        "name": "Batterie 9 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt9": {
+        "name": "Batterie 9 – In Gebrauch"
+      },
+      "bruikbaar_mt9": {
+        "name": "Batterie 9 – Nutzbare Kapazität"
+      },
+      "slijtage_mt9": {
+        "name": "Batterie 9 – Verschleiß (30 Tage)"
       }
     },
     "button": {
@@ -538,6 +748,27 @@
       "stuur_mt2": {
         "name": "Batterie 2 (Abstellraum) steuern"
       },
+      "stuur_mt3": {
+        "name": "Batterie 3 steuern"
+      },
+      "stuur_mt4": {
+        "name": "Batterie 4 steuern"
+      },
+      "stuur_mt5": {
+        "name": "Batterie 5 steuern"
+      },
+      "stuur_mt6": {
+        "name": "Batterie 6 steuern"
+      },
+      "stuur_mt7": {
+        "name": "Batterie 7 steuern"
+      },
+      "stuur_mt8": {
+        "name": "Batterie 8 steuern"
+      },
+      "stuur_mt9": {
+        "name": "Batterie 9 steuern"
+      },
       "vlaanderen": {
         "name": "Flämischer Kapazitätstarif"
       },
@@ -600,6 +831,27 @@
       "bevestigd_mt2": {
         "name": "Von Pro gefundene Batterie Batterie 2: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
       },
+      "bevestigd_mt3": {
+        "name": "Von Pro gefundene Batterie Batterie 3: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt4": {
+        "name": "Von Pro gefundene Batterie Batterie 4: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt5": {
+        "name": "Von Pro gefundene Batterie Batterie 5: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt6": {
+        "name": "Von Pro gefundene Batterie Batterie 6: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt7": {
+        "name": "Von Pro gefundene Batterie Batterie 7: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt8": {
+        "name": "Von Pro gefundene Batterie Batterie 8: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt9": {
+        "name": "Von Pro gefundene Batterie Batterie 9: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
       "sensor_net": {
         "name": "Sensor Netzleistung (+ = Bezug)"
       },
@@ -656,6 +908,9 @@
       "standaard_vermogen_w": {
         "name": "Leistung je Einheit ohne Limit-Entität"
       },
+      "slijtage_ct": {
+        "name": "Verschleiß je kWh (ct)"
+      },
       "mt1_capaciteit_kwh": {
         "name": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)"
       },
@@ -709,6 +964,195 @@
       },
       "mt2_rendement": {
         "name": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt3_capaciteit_kwh": {
+        "name": "Batterie 3 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt3_max_laden_w": {
+        "name": "Batterie 3 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt3_max_ontladen_w": {
+        "name": "Batterie 3 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt3_soc_min": {
+        "name": "Batterie 3 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt3_soc_max": {
+        "name": "Batterie 3 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt3_garantie_cycli": {
+        "name": "Batterie 3 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt3_garantie_jaren": {
+        "name": "Batterie 3 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt3_standby_w": {
+        "name": "Batterie 3 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt3_rendement": {
+        "name": "Batterie 3 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt4_capaciteit_kwh": {
+        "name": "Batterie 4 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt4_max_laden_w": {
+        "name": "Batterie 4 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt4_max_ontladen_w": {
+        "name": "Batterie 4 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt4_soc_min": {
+        "name": "Batterie 4 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt4_soc_max": {
+        "name": "Batterie 4 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt4_garantie_cycli": {
+        "name": "Batterie 4 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt4_garantie_jaren": {
+        "name": "Batterie 4 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt4_standby_w": {
+        "name": "Batterie 4 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt4_rendement": {
+        "name": "Batterie 4 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt5_capaciteit_kwh": {
+        "name": "Batterie 5 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt5_max_laden_w": {
+        "name": "Batterie 5 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt5_max_ontladen_w": {
+        "name": "Batterie 5 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt5_soc_min": {
+        "name": "Batterie 5 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt5_soc_max": {
+        "name": "Batterie 5 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt5_garantie_cycli": {
+        "name": "Batterie 5 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt5_garantie_jaren": {
+        "name": "Batterie 5 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt5_standby_w": {
+        "name": "Batterie 5 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt5_rendement": {
+        "name": "Batterie 5 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt6_capaciteit_kwh": {
+        "name": "Batterie 6 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt6_max_laden_w": {
+        "name": "Batterie 6 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt6_max_ontladen_w": {
+        "name": "Batterie 6 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt6_soc_min": {
+        "name": "Batterie 6 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt6_soc_max": {
+        "name": "Batterie 6 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt6_garantie_cycli": {
+        "name": "Batterie 6 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt6_garantie_jaren": {
+        "name": "Batterie 6 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt6_standby_w": {
+        "name": "Batterie 6 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt6_rendement": {
+        "name": "Batterie 6 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt7_capaciteit_kwh": {
+        "name": "Batterie 7 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt7_max_laden_w": {
+        "name": "Batterie 7 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt7_max_ontladen_w": {
+        "name": "Batterie 7 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt7_soc_min": {
+        "name": "Batterie 7 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt7_soc_max": {
+        "name": "Batterie 7 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt7_garantie_cycli": {
+        "name": "Batterie 7 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt7_garantie_jaren": {
+        "name": "Batterie 7 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt7_standby_w": {
+        "name": "Batterie 7 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt7_rendement": {
+        "name": "Batterie 7 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt8_capaciteit_kwh": {
+        "name": "Batterie 8 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt8_max_laden_w": {
+        "name": "Batterie 8 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt8_max_ontladen_w": {
+        "name": "Batterie 8 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt8_soc_min": {
+        "name": "Batterie 8 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt8_soc_max": {
+        "name": "Batterie 8 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt8_garantie_cycli": {
+        "name": "Batterie 8 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt8_garantie_jaren": {
+        "name": "Batterie 8 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt8_standby_w": {
+        "name": "Batterie 8 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt8_rendement": {
+        "name": "Batterie 8 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt9_capaciteit_kwh": {
+        "name": "Batterie 9 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt9_max_laden_w": {
+        "name": "Batterie 9 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt9_max_ontladen_w": {
+        "name": "Batterie 9 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt9_soc_min": {
+        "name": "Batterie 9 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt9_soc_max": {
+        "name": "Batterie 9 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt9_garantie_cycli": {
+        "name": "Batterie 9 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt9_garantie_jaren": {
+        "name": "Batterie 9 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt9_standby_w": {
+        "name": "Batterie 9 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt9_rendement": {
+        "name": "Batterie 9 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
       },
       "prijs_vast": {
         "name": "Preis je kWh"

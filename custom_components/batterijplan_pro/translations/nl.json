@@ -42,7 +42,70 @@
           "mt2_garantie_cycli": "Batterij 2 – garantiecycli (0 = automatisch uit het model)",
           "mt2_garantie_jaren": "Batterij 2 – garantiejaren (0 = automatisch uit het model)",
           "mt2_standby_w": "Batterij 2 – standby-verbruik (W, 0 = geen filter)",
-          "mt2_rendement": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+          "mt2_rendement": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt3_capaciteit_kwh": "Batterij 3 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt3_max_laden_w": "Batterij 3 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt3_max_ontladen_w": "Batterij 3 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt3_soc_min": "Batterij 3 – laagste lading (%, 0 = uit de eenheid)",
+          "mt3_soc_max": "Batterij 3 – hoogste lading (%, 0 = 100)",
+          "mt3_garantie_cycli": "Batterij 3 – garantiecycli (0 = automatisch uit het model)",
+          "mt3_garantie_jaren": "Batterij 3 – garantiejaren (0 = automatisch uit het model)",
+          "mt3_standby_w": "Batterij 3 – standby-verbruik (W, 0 = geen filter)",
+          "mt3_rendement": "Batterij 3 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt4_capaciteit_kwh": "Batterij 4 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt4_max_laden_w": "Batterij 4 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt4_max_ontladen_w": "Batterij 4 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt4_soc_min": "Batterij 4 – laagste lading (%, 0 = uit de eenheid)",
+          "mt4_soc_max": "Batterij 4 – hoogste lading (%, 0 = 100)",
+          "mt4_garantie_cycli": "Batterij 4 – garantiecycli (0 = automatisch uit het model)",
+          "mt4_garantie_jaren": "Batterij 4 – garantiejaren (0 = automatisch uit het model)",
+          "mt4_standby_w": "Batterij 4 – standby-verbruik (W, 0 = geen filter)",
+          "mt4_rendement": "Batterij 4 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt5_capaciteit_kwh": "Batterij 5 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt5_max_laden_w": "Batterij 5 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt5_max_ontladen_w": "Batterij 5 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt5_soc_min": "Batterij 5 – laagste lading (%, 0 = uit de eenheid)",
+          "mt5_soc_max": "Batterij 5 – hoogste lading (%, 0 = 100)",
+          "mt5_garantie_cycli": "Batterij 5 – garantiecycli (0 = automatisch uit het model)",
+          "mt5_garantie_jaren": "Batterij 5 – garantiejaren (0 = automatisch uit het model)",
+          "mt5_standby_w": "Batterij 5 – standby-verbruik (W, 0 = geen filter)",
+          "mt5_rendement": "Batterij 5 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt6_capaciteit_kwh": "Batterij 6 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt6_max_laden_w": "Batterij 6 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt6_max_ontladen_w": "Batterij 6 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt6_soc_min": "Batterij 6 – laagste lading (%, 0 = uit de eenheid)",
+          "mt6_soc_max": "Batterij 6 – hoogste lading (%, 0 = 100)",
+          "mt6_garantie_cycli": "Batterij 6 – garantiecycli (0 = automatisch uit het model)",
+          "mt6_garantie_jaren": "Batterij 6 – garantiejaren (0 = automatisch uit het model)",
+          "mt6_standby_w": "Batterij 6 – standby-verbruik (W, 0 = geen filter)",
+          "mt6_rendement": "Batterij 6 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt7_capaciteit_kwh": "Batterij 7 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt7_max_laden_w": "Batterij 7 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt7_max_ontladen_w": "Batterij 7 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt7_soc_min": "Batterij 7 – laagste lading (%, 0 = uit de eenheid)",
+          "mt7_soc_max": "Batterij 7 – hoogste lading (%, 0 = 100)",
+          "mt7_garantie_cycli": "Batterij 7 – garantiecycli (0 = automatisch uit het model)",
+          "mt7_garantie_jaren": "Batterij 7 – garantiejaren (0 = automatisch uit het model)",
+          "mt7_standby_w": "Batterij 7 – standby-verbruik (W, 0 = geen filter)",
+          "mt7_rendement": "Batterij 7 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt8_capaciteit_kwh": "Batterij 8 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt8_max_laden_w": "Batterij 8 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt8_max_ontladen_w": "Batterij 8 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt8_soc_min": "Batterij 8 – laagste lading (%, 0 = uit de eenheid)",
+          "mt8_soc_max": "Batterij 8 – hoogste lading (%, 0 = 100)",
+          "mt8_garantie_cycli": "Batterij 8 – garantiecycli (0 = automatisch uit het model)",
+          "mt8_garantie_jaren": "Batterij 8 – garantiejaren (0 = automatisch uit het model)",
+          "mt8_standby_w": "Batterij 8 – standby-verbruik (W, 0 = geen filter)",
+          "mt8_rendement": "Batterij 8 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt9_capaciteit_kwh": "Batterij 9 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt9_max_laden_w": "Batterij 9 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt9_max_ontladen_w": "Batterij 9 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt9_soc_min": "Batterij 9 – laagste lading (%, 0 = uit de eenheid)",
+          "mt9_soc_max": "Batterij 9 – hoogste lading (%, 0 = 100)",
+          "mt9_garantie_cycli": "Batterij 9 – garantiecycli (0 = automatisch uit het model)",
+          "mt9_garantie_jaren": "Batterij 9 – garantiejaren (0 = automatisch uit het model)",
+          "mt9_standby_w": "Batterij 9 – standby-verbruik (W, 0 = geen filter)",
+          "mt9_rendement": "Batterij 9 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
         }
       },
       "contract": {
@@ -167,7 +230,70 @@
           "mt2_garantie_cycli": "Batterij 2 – garantiecycli (0 = automatisch uit het model)",
           "mt2_garantie_jaren": "Batterij 2 – garantiejaren (0 = automatisch uit het model)",
           "mt2_standby_w": "Batterij 2 – standby-verbruik (W, 0 = geen filter)",
-          "mt2_rendement": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+          "mt2_rendement": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt3_capaciteit_kwh": "Batterij 3 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt3_max_laden_w": "Batterij 3 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt3_max_ontladen_w": "Batterij 3 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt3_soc_min": "Batterij 3 – laagste lading (%, 0 = uit de eenheid)",
+          "mt3_soc_max": "Batterij 3 – hoogste lading (%, 0 = 100)",
+          "mt3_garantie_cycli": "Batterij 3 – garantiecycli (0 = automatisch uit het model)",
+          "mt3_garantie_jaren": "Batterij 3 – garantiejaren (0 = automatisch uit het model)",
+          "mt3_standby_w": "Batterij 3 – standby-verbruik (W, 0 = geen filter)",
+          "mt3_rendement": "Batterij 3 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt4_capaciteit_kwh": "Batterij 4 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt4_max_laden_w": "Batterij 4 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt4_max_ontladen_w": "Batterij 4 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt4_soc_min": "Batterij 4 – laagste lading (%, 0 = uit de eenheid)",
+          "mt4_soc_max": "Batterij 4 – hoogste lading (%, 0 = 100)",
+          "mt4_garantie_cycli": "Batterij 4 – garantiecycli (0 = automatisch uit het model)",
+          "mt4_garantie_jaren": "Batterij 4 – garantiejaren (0 = automatisch uit het model)",
+          "mt4_standby_w": "Batterij 4 – standby-verbruik (W, 0 = geen filter)",
+          "mt4_rendement": "Batterij 4 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt5_capaciteit_kwh": "Batterij 5 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt5_max_laden_w": "Batterij 5 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt5_max_ontladen_w": "Batterij 5 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt5_soc_min": "Batterij 5 – laagste lading (%, 0 = uit de eenheid)",
+          "mt5_soc_max": "Batterij 5 – hoogste lading (%, 0 = 100)",
+          "mt5_garantie_cycli": "Batterij 5 – garantiecycli (0 = automatisch uit het model)",
+          "mt5_garantie_jaren": "Batterij 5 – garantiejaren (0 = automatisch uit het model)",
+          "mt5_standby_w": "Batterij 5 – standby-verbruik (W, 0 = geen filter)",
+          "mt5_rendement": "Batterij 5 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt6_capaciteit_kwh": "Batterij 6 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt6_max_laden_w": "Batterij 6 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt6_max_ontladen_w": "Batterij 6 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt6_soc_min": "Batterij 6 – laagste lading (%, 0 = uit de eenheid)",
+          "mt6_soc_max": "Batterij 6 – hoogste lading (%, 0 = 100)",
+          "mt6_garantie_cycli": "Batterij 6 – garantiecycli (0 = automatisch uit het model)",
+          "mt6_garantie_jaren": "Batterij 6 – garantiejaren (0 = automatisch uit het model)",
+          "mt6_standby_w": "Batterij 6 – standby-verbruik (W, 0 = geen filter)",
+          "mt6_rendement": "Batterij 6 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt7_capaciteit_kwh": "Batterij 7 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt7_max_laden_w": "Batterij 7 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt7_max_ontladen_w": "Batterij 7 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt7_soc_min": "Batterij 7 – laagste lading (%, 0 = uit de eenheid)",
+          "mt7_soc_max": "Batterij 7 – hoogste lading (%, 0 = 100)",
+          "mt7_garantie_cycli": "Batterij 7 – garantiecycli (0 = automatisch uit het model)",
+          "mt7_garantie_jaren": "Batterij 7 – garantiejaren (0 = automatisch uit het model)",
+          "mt7_standby_w": "Batterij 7 – standby-verbruik (W, 0 = geen filter)",
+          "mt7_rendement": "Batterij 7 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt8_capaciteit_kwh": "Batterij 8 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt8_max_laden_w": "Batterij 8 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt8_max_ontladen_w": "Batterij 8 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt8_soc_min": "Batterij 8 – laagste lading (%, 0 = uit de eenheid)",
+          "mt8_soc_max": "Batterij 8 – hoogste lading (%, 0 = 100)",
+          "mt8_garantie_cycli": "Batterij 8 – garantiecycli (0 = automatisch uit het model)",
+          "mt8_garantie_jaren": "Batterij 8 – garantiejaren (0 = automatisch uit het model)",
+          "mt8_standby_w": "Batterij 8 – standby-verbruik (W, 0 = geen filter)",
+          "mt8_rendement": "Batterij 8 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt9_capaciteit_kwh": "Batterij 9 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt9_max_laden_w": "Batterij 9 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt9_max_ontladen_w": "Batterij 9 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt9_soc_min": "Batterij 9 – laagste lading (%, 0 = uit de eenheid)",
+          "mt9_soc_max": "Batterij 9 – hoogste lading (%, 0 = 100)",
+          "mt9_garantie_cycli": "Batterij 9 – garantiecycli (0 = automatisch uit het model)",
+          "mt9_garantie_jaren": "Batterij 9 – garantiejaren (0 = automatisch uit het model)",
+          "mt9_standby_w": "Batterij 9 – standby-verbruik (W, 0 = geen filter)",
+          "mt9_rendement": "Batterij 9 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
         }
       },
       "contract": {
@@ -418,6 +544,90 @@
       },
       "slijtage_mt2": {
         "name": "Batterij 2 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt3": {
+        "name": "Batterij 3 – Pro laat hem nu doen"
+      },
+      "grenzen_mt3": {
+        "name": "Batterij 3 – In gebruik"
+      },
+      "bruikbaar_mt3": {
+        "name": "Batterij 3 – Bruikbare capaciteit"
+      },
+      "slijtage_mt3": {
+        "name": "Batterij 3 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt4": {
+        "name": "Batterij 4 – Pro laat hem nu doen"
+      },
+      "grenzen_mt4": {
+        "name": "Batterij 4 – In gebruik"
+      },
+      "bruikbaar_mt4": {
+        "name": "Batterij 4 – Bruikbare capaciteit"
+      },
+      "slijtage_mt4": {
+        "name": "Batterij 4 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt5": {
+        "name": "Batterij 5 – Pro laat hem nu doen"
+      },
+      "grenzen_mt5": {
+        "name": "Batterij 5 – In gebruik"
+      },
+      "bruikbaar_mt5": {
+        "name": "Batterij 5 – Bruikbare capaciteit"
+      },
+      "slijtage_mt5": {
+        "name": "Batterij 5 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt6": {
+        "name": "Batterij 6 – Pro laat hem nu doen"
+      },
+      "grenzen_mt6": {
+        "name": "Batterij 6 – In gebruik"
+      },
+      "bruikbaar_mt6": {
+        "name": "Batterij 6 – Bruikbare capaciteit"
+      },
+      "slijtage_mt6": {
+        "name": "Batterij 6 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt7": {
+        "name": "Batterij 7 – Pro laat hem nu doen"
+      },
+      "grenzen_mt7": {
+        "name": "Batterij 7 – In gebruik"
+      },
+      "bruikbaar_mt7": {
+        "name": "Batterij 7 – Bruikbare capaciteit"
+      },
+      "slijtage_mt7": {
+        "name": "Batterij 7 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt8": {
+        "name": "Batterij 8 – Pro laat hem nu doen"
+      },
+      "grenzen_mt8": {
+        "name": "Batterij 8 – In gebruik"
+      },
+      "bruikbaar_mt8": {
+        "name": "Batterij 8 – Bruikbare capaciteit"
+      },
+      "slijtage_mt8": {
+        "name": "Batterij 8 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt9": {
+        "name": "Batterij 9 – Pro laat hem nu doen"
+      },
+      "grenzen_mt9": {
+        "name": "Batterij 9 – In gebruik"
+      },
+      "bruikbaar_mt9": {
+        "name": "Batterij 9 – Bruikbare capaciteit"
+      },
+      "slijtage_mt9": {
+        "name": "Batterij 9 – Slijtage (30 dagen)"
       }
     },
     "button": {
@@ -538,6 +748,27 @@
       "stuur_mt2": {
         "name": "Batterij 2 sturen"
       },
+      "stuur_mt3": {
+        "name": "Batterij 3 sturen"
+      },
+      "stuur_mt4": {
+        "name": "Batterij 4 sturen"
+      },
+      "stuur_mt5": {
+        "name": "Batterij 5 sturen"
+      },
+      "stuur_mt6": {
+        "name": "Batterij 6 sturen"
+      },
+      "stuur_mt7": {
+        "name": "Batterij 7 sturen"
+      },
+      "stuur_mt8": {
+        "name": "Batterij 8 sturen"
+      },
+      "stuur_mt9": {
+        "name": "Batterij 9 sturen"
+      },
       "vlaanderen": {
         "name": "Vlaams capaciteitstarief"
       },
@@ -600,6 +831,27 @@
       "bevestigd_mt2": {
         "name": "Door Pro gevonden batterij Batterij 2: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
       },
+      "bevestigd_mt3": {
+        "name": "Door Pro gevonden batterij Batterij 3: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt4": {
+        "name": "Door Pro gevonden batterij Batterij 4: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt5": {
+        "name": "Door Pro gevonden batterij Batterij 5: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt6": {
+        "name": "Door Pro gevonden batterij Batterij 6: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt7": {
+        "name": "Door Pro gevonden batterij Batterij 7: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt8": {
+        "name": "Door Pro gevonden batterij Batterij 8: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt9": {
+        "name": "Door Pro gevonden batterij Batterij 9: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
       "sensor_net": {
         "name": "Sensor netvermogen (+ = afname)"
       },
@@ -656,6 +908,9 @@
       "standaard_vermogen_w": {
         "name": "Vermogen per eenheid zonder limiet-entiteit"
       },
+      "slijtage_ct": {
+        "name": "Slijtage per kWh (ct)"
+      },
       "mt1_capaciteit_kwh": {
         "name": "Batterij 1 – nominale capaciteit (kWh, 0 = uit de eenheid)"
       },
@@ -709,6 +964,195 @@
       },
       "mt2_rendement": {
         "name": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt3_capaciteit_kwh": {
+        "name": "Batterij 3 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt3_max_laden_w": {
+        "name": "Batterij 3 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt3_max_ontladen_w": {
+        "name": "Batterij 3 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt3_soc_min": {
+        "name": "Batterij 3 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt3_soc_max": {
+        "name": "Batterij 3 – hoogste lading (%, 0 = 100)"
+      },
+      "mt3_garantie_cycli": {
+        "name": "Batterij 3 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt3_garantie_jaren": {
+        "name": "Batterij 3 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt3_standby_w": {
+        "name": "Batterij 3 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt3_rendement": {
+        "name": "Batterij 3 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt4_capaciteit_kwh": {
+        "name": "Batterij 4 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt4_max_laden_w": {
+        "name": "Batterij 4 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt4_max_ontladen_w": {
+        "name": "Batterij 4 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt4_soc_min": {
+        "name": "Batterij 4 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt4_soc_max": {
+        "name": "Batterij 4 – hoogste lading (%, 0 = 100)"
+      },
+      "mt4_garantie_cycli": {
+        "name": "Batterij 4 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt4_garantie_jaren": {
+        "name": "Batterij 4 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt4_standby_w": {
+        "name": "Batterij 4 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt4_rendement": {
+        "name": "Batterij 4 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt5_capaciteit_kwh": {
+        "name": "Batterij 5 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt5_max_laden_w": {
+        "name": "Batterij 5 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt5_max_ontladen_w": {
+        "name": "Batterij 5 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt5_soc_min": {
+        "name": "Batterij 5 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt5_soc_max": {
+        "name": "Batterij 5 – hoogste lading (%, 0 = 100)"
+      },
+      "mt5_garantie_cycli": {
+        "name": "Batterij 5 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt5_garantie_jaren": {
+        "name": "Batterij 5 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt5_standby_w": {
+        "name": "Batterij 5 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt5_rendement": {
+        "name": "Batterij 5 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt6_capaciteit_kwh": {
+        "name": "Batterij 6 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt6_max_laden_w": {
+        "name": "Batterij 6 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt6_max_ontladen_w": {
+        "name": "Batterij 6 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt6_soc_min": {
+        "name": "Batterij 6 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt6_soc_max": {
+        "name": "Batterij 6 – hoogste lading (%, 0 = 100)"
+      },
+      "mt6_garantie_cycli": {
+        "name": "Batterij 6 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt6_garantie_jaren": {
+        "name": "Batterij 6 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt6_standby_w": {
+        "name": "Batterij 6 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt6_rendement": {
+        "name": "Batterij 6 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt7_capaciteit_kwh": {
+        "name": "Batterij 7 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt7_max_laden_w": {
+        "name": "Batterij 7 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt7_max_ontladen_w": {
+        "name": "Batterij 7 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt7_soc_min": {
+        "name": "Batterij 7 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt7_soc_max": {
+        "name": "Batterij 7 – hoogste lading (%, 0 = 100)"
+      },
+      "mt7_garantie_cycli": {
+        "name": "Batterij 7 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt7_garantie_jaren": {
+        "name": "Batterij 7 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt7_standby_w": {
+        "name": "Batterij 7 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt7_rendement": {
+        "name": "Batterij 7 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt8_capaciteit_kwh": {
+        "name": "Batterij 8 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt8_max_laden_w": {
+        "name": "Batterij 8 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt8_max_ontladen_w": {
+        "name": "Batterij 8 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt8_soc_min": {
+        "name": "Batterij 8 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt8_soc_max": {
+        "name": "Batterij 8 – hoogste lading (%, 0 = 100)"
+      },
+      "mt8_garantie_cycli": {
+        "name": "Batterij 8 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt8_garantie_jaren": {
+        "name": "Batterij 8 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt8_standby_w": {
+        "name": "Batterij 8 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt8_rendement": {
+        "name": "Batterij 8 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt9_capaciteit_kwh": {
+        "name": "Batterij 9 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt9_max_laden_w": {
+        "name": "Batterij 9 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt9_max_ontladen_w": {
+        "name": "Batterij 9 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt9_soc_min": {
+        "name": "Batterij 9 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt9_soc_max": {
+        "name": "Batterij 9 – hoogste lading (%, 0 = 100)"
+      },
+      "mt9_garantie_cycli": {
+        "name": "Batterij 9 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt9_garantie_jaren": {
+        "name": "Batterij 9 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt9_standby_w": {
+        "name": "Batterij 9 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt9_rendement": {
+        "name": "Batterij 9 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
       },
       "prijs_vast": {
         "name": "Prijs per kWh"
