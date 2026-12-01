@@ -1,8 +1,8 @@
-# Versie: 22--11--2026 21:00 | Map: /config/custom_components/batterijplan_pro/ems_status.py | Tag: [BATTERIJPLAN PRO]
+# Versie: 01--12--2026 14:10 | Map: /config/custom_components/batterijplan_pro/ems_status.py | Tag: [BATTERIJPLAN PRO]
 """Reusable EMS connection status for the status card (no Home Assistant imports).
 
 Four states: GROEN (all fine), ORANJE (connected but something wrong), ROOD (connected but nothing works), GRIJS (off).
-The same function and the same four states can be used by HESC, Capacity Monitor and the Hub.
+The same function and the same four states can be used by HESC and Marstek Capacity Monitor.
 
 The function takes plain dicts and returns a dict with:
   kleur   : "groen" | "oranje" | "rood" | "grijs"
@@ -31,16 +31,16 @@ _STATUS_LABEL = {
 }
 
 
-def ems_status(*, aan: bool, eenheden: list[dict[str, Any]], hub_gevonden: bool, apps: list[str], hub: dict[str, Any] | None = None, gelezen: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Determine the EMS connection status.
+def ems_status(*, aan: bool, eenheden: list[dict[str, Any]], apps: list[str], gelezen: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Determine the EMS connection status .
+
+    GREEN: connected, every shared value of Pro is fine and at least one other SatScan app is found. ORANGE: connected but a shared value is blocked, missing or gives an error, or no other SatScan app
+    is found. RED: connected but nothing is shared because of errors. GREY: off.
 
     Args:
         aan: is the EMS switch on
         eenheden: list of dicts with keys ``key``, ``status`` ("gezond"/"geblokkeerd"/"gefaald"/"overgeslagen"), ``fout`` (text)
-        hub_gevonden: True when satscan_hub is in the installed apps
-        apps: list of installed app domain names (from scan)
-        hub: (23-11-2026) what ``ems_koppeling.gelezen`` says about the Hub: ``gevonden``, ``aanwezig`` ("ja"/"nee"/None), ``gezond`` (True/False/None), ``contract_getal``. The Hub is found when it is an installed
-             app OR a unit with ``ems.coordinatie.aanwezig`` exists (the proof Hub is a set of template sensors, no integration); GREEN needs aanwezig "ja" and a healthy unit.
+        apps: the other SatScan apps that are installed (domain names, ``ems_koppeling.APPS``)
         gelezen: the items of ``ems_koppeling.gelezen``: what Pro reads from other apps, with the state of each, shown in the (i).
 
     Returns dict with kleur, tekst {nl,en,de}, detail {nl,en,de}, hex.
@@ -62,17 +62,8 @@ def ems_status(*, aan: bool, eenheden: list[dict[str, Any]], hub_gevonden: bool,
         else:
             problemen.append(_probleem(e))
 
-    hub = hub or {}
-    hub_gevonden = bool(hub_gevonden or hub.get("gevonden"))
-    if not hub_gevonden and apps:
-        problemen.append({"nl": "EMS Command Pro niet gevonden", "en": "EMS Command Pro not found", "de": "EMS Command Pro nicht gefunden"})
-    elif hub.get("gevonden") and "satscan_hub" not in apps:  # the Hub is there as units: it has to say it is there and be healthy
-        if hub.get("aanwezig") != "ja":
-            problemen.append({"nl": "EMS Command Pro meldt niet 'aanwezig'", "en": "EMS Command Pro does not say 'present'", "de": "EMS Command Pro meldet nicht 'vorhanden'"})
-        elif hub.get("gezond") is False:
-            problemen.append({"nl": "EMS Command Pro is niet gezond", "en": "EMS Command Pro is not healthy", "de": "EMS Command Pro ist nicht gesund"})
-        elif hub.get("status") not in (None, "ok"):
-            problemen.append({"nl": "EMS Command Pro: waarde niet actueel", "en": "EMS Command Pro: value not current", "de": "EMS Command Pro: Wert nicht aktuell"})
+    if not any(d in apps for d in VOOR_GROEN):
+        problemen.append(dict(_GEEN_APP))
 
     if gefaald_n > 0 and gezond_n == 0:
         kleur = ROOD
@@ -82,7 +73,7 @@ def ems_status(*, aan: bool, eenheden: list[dict[str, Any]], hub_gevonden: bool,
         kleur = GROEN
 
     tekst = dict(_LABEL[kleur])
-    detail = _build_detail(eenheden, hub_gevonden, apps, hub, gelezen or [])
+    detail = _build_detail(eenheden, apps, gelezen or [])
     return {"kleur": kleur, "tekst": tekst, "detail": detail, "hex": KLEUR_HEX[kleur]}
 
 
@@ -100,15 +91,18 @@ _ITEM_STATUS = {
     "niet_gevonden": {"nl": "niet gevonden", "en": "not found", "de": "nicht gefunden"},
 }
 _HEADER = {"nl": "Wat Pro leest van andere apps:", "en": "What Pro reads from other apps:", "de": "Was Pro von anderen Apps liest:"}
-_GETAL = {
-    "nl": "• Let op (EMS Command Pro): contract_versie is het getal 1.1; de Koppelstandaard vraagt de tekst \"1.1\". Pro accepteert beide; pas EMS Command Pro aan zodat ook andere apps hem lezen.",
-    "en": "• Note (EMS Command Pro): contract_versie is the number 1.1; the Koppelstandaard asks for the text \"1.1\". Pro accepts both; adjust EMS Command Pro so other apps read it too.",
-    "de": "• Hinweis (EMS Command Pro): contract_versie ist die Zahl 1.1; der Koppelstandaard verlangt den Text \"1.1\". Pro akzeptiert beides; passe EMS Command Pro an, damit auch andere Apps den Wert lesen.",
-}
+APP_NAMEN = {"hesc_v4": "HESC", "marstek_capacity_monitor": "Marstek Capacity Monitor", "satscan_hub": "EMS Command Pro"}  # every app Pro finds, with its own name
+VOOR_GROEN = ("hesc_v4", "marstek_capacity_monitor")  # the other SatScan apps of the suite rule "at least one for green"; the coordination app is found and named, never a condition
+_GEEN_APP = {"nl": "geen andere SatScan-app gevonden", "en": "no other SatScan app found", "de": "keine andere SatScan-App gefunden"}
+_GEVONDEN = {"nl": "Gevonden", "en": "Found", "de": "Gefunden"}
 
 
-def _build_detail(eenheden: list[dict[str, Any]], hub_gevonden: bool, apps: list[str], hub: dict[str, Any] | None = None, gelezen: list[dict[str, Any]] | None = None) -> dict[str, str]:
-    hub = hub or {}
+def andere(apps: list[str]) -> list[str]:
+    """The names of the apps Pro found among the installed integrations."""
+    return [APP_NAMEN[d] for d in APP_NAMEN if d in apps]
+
+
+def _build_detail(eenheden: list[dict[str, Any]], apps: list[str], gelezen: list[dict[str, Any]] | None = None) -> dict[str, str]:
     lines: dict[str, list[str]] = {"nl": [], "en": [], "de": []}
     for e in eenheden:
         st = e.get("status", "onbekend")
@@ -119,16 +113,9 @@ def _build_detail(eenheden: list[dict[str, Any]], hub_gevonden: bool, apps: list
             suffix = f" — {fout}" if fout and st not in ("gezond", "overgeslagen") else ""
             lines[lang].append(f"• {key}: {lab[lang]}{suffix}")
 
-    if apps or hub.get("gevonden"):
-        ja = {"nl": "gevonden", "en": "found", "de": "gefunden"}
-        nee = {"nl": "niet gevonden", "en": "not found", "de": "nicht gefunden"}
-        for lang in ("nl", "en", "de"):
-            extra = ""
-            if hub.get("gevonden"):
-                extra = f" ({hub.get('aanwezig') or '?'}" + ("" if hub.get("gezond") is None else (", gezond" if hub.get("gezond") else ", niet gezond")) + ")" if lang == "nl" else \
-                        f" ({hub.get('aanwezig') or '?'}" + ("" if hub.get("gezond") is None else (", healthy" if hub.get("gezond") else ", not healthy")) + ")" if lang == "en" else \
-                        f" ({hub.get('aanwezig') or '?'}" + ("" if hub.get("gezond") is None else (", gesund" if hub.get("gezond") else ", nicht gesund")) + ")"
-            lines[lang].append(f"• EMS Command Pro: {(ja if hub_gevonden else nee)[lang]}{extra}")
+    namen = andere(apps)
+    for lang in ("nl", "en", "de"):
+        lines[lang].append(f"• {_GEVONDEN[lang]}: {', '.join(namen)}" if namen else f"• {_GEEN_APP[lang]}")
 
     if gelezen:
         for lang in ("nl", "en", "de"):
@@ -140,8 +127,5 @@ def _build_detail(eenheden: list[dict[str, Any]], hub_gevonden: bool, apps: list
                 waarde = f" = {w}" if w not in (None, "") else ""
                 bron = f" ({it['entiteit']})" if it.get("entiteit") else ""
                 lines[lang].append(f"• {it.get('naam')}{waarde} — {lab}{bron}")
-        if any(i.get("contract_getal") for i in gelezen if str(i.get("naam", "")).startswith("ems.coordinatie.")):
-            for lang in ("nl", "en", "de"):
-                lines[lang].append(_GETAL[lang])
 
     return {lang: "\n".join(lines[lang]) for lang in ("nl", "en", "de")}

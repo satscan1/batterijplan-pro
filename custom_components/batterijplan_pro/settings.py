@@ -49,8 +49,8 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     # the main switch: Shadow (default) / Steer; not an option: the coordinator keeps the choice in Pro's own storage and applies it after a restart
     SettingDef(C.CONF_STEER_MODE, "select", "mdi:steering", runtime=True),
     SettingDef(C.CONF_WEAR_ON, "switch", "mdi:battery-sync"), SettingDef(C.CONF_WEAR_COUNT, "switch", "mdi:battery-clock"), SettingDef(C.CONF_EXP_CAPACITY, "switch", "mdi:flask-outline"), SettingDef(C.CONF_EXP_WEAR, "switch", "mdi:flask-outline"), SettingDef(C.CONF_SPREAD_AUTO, "switch", "mdi:auto-fix"), SettingDef(C.CONF_BONUS_AUTO, "switch", "mdi:weather-sunset-up"), SettingDef(C.CONF_WEAR_ROTATION, "select", "mdi:calendar-sync"), SettingDef(C.CONF_SETUP_DONE, "switch", "mdi:flag-checkered"),
-    SettingDef(C.CONF_STEER_MT1, "switch", "mdi:battery-check"), SettingDef(C.CONF_STEER_MT2, "switch", "mdi:battery-check-outline"),
-    SettingDef(C.CONF_CONFIRMED_MT1, "text", "mdi:shield-check", text_kind="vrij"), SettingDef(C.CONF_CONFIRMED_MT2, "text", "mdi:shield-check-outline", text_kind="vrij"),
+    *(SettingDef(C.STEER_UNIT_KEYS[u], "switch", "mdi:battery-check" if u == "MT1" else "mdi:battery-check-outline") for u in C.UNIT_KEYS),
+    *(SettingDef(C.CONFIRM_UNIT_KEYS[u], "text", "mdi:shield-check" if u == "MT1" else "mdi:shield-check-outline", text_kind="vrij") for u in C.UNIT_KEYS),
     # texts: sources
     SettingDef(C.CONF_SENSOR_NET, "text", "mdi:transmission-tower"), SettingDef(C.CONF_SENSOR_SOLAR, "text", "mdi:solar-power"),
     SettingDef(C.CONF_SENSOR_EV, "text", "mdi:ev-station"), SettingDef(C.CONF_SENSOR_EV_ON, "text", "mdi:ev-plug-type2", domains=("binary_sensor", "input_boolean")), SettingDef(C.CONF_SOLAR_TODAY, "text", "mdi:weather-sunny"),
@@ -60,7 +60,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     # numbers: battery
     _n(C.CONF_ROUND_TRIP, "mdi:swap-horizontal", "%", 50, 100, 1),
     _n(C.CONF_MIN_SPREAD, "mdi:cash-minus", "ct", 0, 30, 1), _n(C.CONF_MARGIN, "mdi:battery-lock", "kWh", 0, 3, 0.1), _n(C.CONF_RESERVE_KWH, "mdi:battery-heart-outline", "kWh", 0, 50, 0.1),
-    _n(C.CONF_DEFAULT_POWER, "mdi:flash", "W", 100, 12000, 50),
+    _n(C.CONF_DEFAULT_POWER, "mdi:flash", "W", 100, 12000, 50), _n(C.CONF_WEAR_CT, "mdi:cash-clock", "ct", 0, 50, 0.1),
     # one line per battery unit: capacity, charge power, discharge power, lowest and highest level (0 = from the unit's own entities)
     *(d for u in C.UNIT_KEYS for d in (
         _n(C.unit_opt(u, "capaciteit_kwh"), "mdi:battery", "kWh", 0, 100, 0.01), _n(C.unit_opt(u, "max_laden_w"), "mdi:battery-charging", "W", 0, 25000, 50),
@@ -113,6 +113,11 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
 )
 BY_KEY = {d.key: d for d in SETTING_DEFS}
 BY_PLATFORM: dict[str, tuple[SettingDef, ...]] = {p: tuple(d for d in SETTING_DEFS if d.platform == p) for p in ("number", "select", "switch", "text")}
+
+
+def for_units(platform: str, units: Any) -> tuple[SettingDef, ...]:
+    """The settings of one platform that get an entity: the general ones and those of the batteries that are there (``const.units_present``)."""
+    return tuple(d for d in BY_PLATFORM[platform] if C.unit_of_key(d.key) in ("", *units))
 
 
 def validate(d: SettingDef, value: Any) -> Any:

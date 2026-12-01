@@ -20,7 +20,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 DEFAULT_UNIT_KWH = 5.12  # Marstek Venus E, per unit
 STANDBY_AUTO_W = 25.0  # the standard standby use (W) of a Marstek unit (const.STANDBY_W_MARSTEK, a test checks they are equal): "automatic" in the battery details
-MONITOR_TAILS = ("cycles", "measured_capacity", "capacity_pct", "warranty_status", "cell_health", "cell_spread", "soc_health", "last_full_charge")  # what Pro reads of the battery monitor of a unit
+MONITOR_TAILS = ("cycles", "measured_capacity", "capacity_pct", "warranty_status", "cell_health", "cell_spread", "soc_health", "last_full_charge")  # what Pro reads of Marstek Capacity Monitor of a unit
 BAD = ("unknown", "unavailable", "none", "None", "", "nan")
 StateGetter = Callable[[str], "str | None"]  # entity id -> state string (None = entity missing)
 AttrGetter = Callable[[str], "dict[str, object]"]  # entity id -> attributes (empty when the entity is missing)
@@ -63,13 +63,13 @@ class UnitSpec:
     ctl_action: str | None = None  # select: stop / charge / discharge
     ctl_charge_w: str | None = None  # number: forcible charge power (W)
     ctl_discharge_w: str | None = None  # number: forcible discharge power (W)
-    measured: str | None = None  # sensor of the battery monitor: the real (measured) capacity of this unit in kWh; shown (the plan uses the measured value of the EMS, see ``read_unit``; this own sensor is only shown)
+    measured: str | None = None  # sensor of Marstek Capacity Monitor: the real (measured) capacity of this unit in kWh; shown (the plan uses the measured value of the EMS, see ``read_unit``; this own sensor is only shown)
     type_kwh: float | None = None  # the capacity the type (or the name) of the battery gives beforehand: used when the unit's own entity says nothing, before the default
     type_w: float | None = None  # the highest charge and discharge power of the type (batteries.TYPE_MAX_W): used when the power-limit entity has no ``max`` attribute, before the default
     gevonden: bool = False  # found by Pro itself (batteries.py): steered only after the user confirmed it (const.CONFIRM_UNIT_KEYS); the two set-up units are always confirmed
     device_id: str = ""  # the device of a found battery: what the confirmation is tied to
     temp: str | None = None  # sensor: temperature (degrees C) of the coldest cell of this unit; read for learning the real power per temperature band (powerlearn.py), never written
-    monitor: str | None = None  # start of the entity ids of the battery monitor (marstek_capacity_monitor) of this unit, e.g. "sensor.example_battery": cycles, measured capacity, health; read only, and only while Pro is connected to the EMS (``zonder_monitor``)
+    monitor: str | None = None  # start of the entity ids of Marstek Capacity Monitor (marstek_capacity_monitor) of this unit, e.g. "sensor.example_battery": cycles, measured capacity, health; read only, and only while Pro is connected to the EMS (``zonder_monitor``)
     energy_in: str | None = None  # sensor: the unit's own counter of energy charged (kWh, total increasing); read for the efficiency (wear.WearBook.efficiency), never written
     energy_out: str | None = None  # sensor: the unit's own counter of energy discharged (kWh, total increasing)
     status: str | None = None  # sensor (text): the inverter state of the battery ("Charge", "Standby", "Backup Mode" ...); read only, for the power cut rule (offgrid.py)
@@ -88,7 +88,7 @@ class UnitReading:
     cutoff: float  # % lowest allowed state of charge of this unit
     max_charge_w: float
     max_discharge_w: float
-    capacity_kwh: float = 5.12  # the capacity IN USE of this unit: the nominal capacity, times the health factor of the battery monitor when the EMS says "gemeten" (``factor``); everything calculates with this one
+    capacity_kwh: float = 5.12  # the capacity IN USE of this unit: the nominal capacity, times the health factor of Marstek Capacity Monitor when the EMS says "gemeten" (``factor``); everything calculates with this one
     soc_max: float = 100.0  # % highest allowed state of charge of this unit
     cutoff_batt: float | None = None  # % lowest level the battery itself keeps (read from the battery; None = not known): ``cutoff`` is never below it
     limit_charge_w: float | None = None  # W the battery itself allows for charging (None = not known): ``max_charge_w`` is never above it
@@ -101,8 +101,8 @@ class UnitReading:
     reserve_kwh: float = 0.0  # kWh of the minimum reserve that this unit holds (already counted in ``cutoff``; 0 = none), see ``apply_reserve``
     bron: dict[str, str] = field(default_factory=dict)  # per field where the value in use comes from (20-11-2026): "batterij" (the battery itself), "model" (type data), "automatisch" (a known standard), "eigen" (the user filled it in), "onbekend" (nothing found: an emergency value counts, the card shows "unknown, fill in"); shows only, nothing reads it to decide
     nominal_kwh: float | None = None  # the NOMINAL capacity (None = same as ``capacity_kwh``): for the model, the warranty and everything that says "nominaal"
-    gemeten_kwh: float | None = None  # the measured usable capacity of the battery monitor via the EMS, when it is in use (``factor`` is not 1 by it); None = own value
-    factor: float = 1.0  # capacity in use / nominal: 1.0 without the battery monitor (C-10: from the monitor's usable capacity)
+    gemeten_kwh: float | None = None  # the measured usable capacity of Marstek Capacity Monitor via the EMS, when it is in use (``factor`` is not 1 by it); None = own value
+    factor: float = 1.0  # capacity in use / nominal: 1.0 without Marstek Capacity Monitor (C-10: from the monitor's usable capacity)
 
     @property
     def nominal(self) -> float:
@@ -305,8 +305,8 @@ class MarstekAdapter:
         filtered = 0.0 if raw is not None and sb > 0 and abs(raw) <= sb else raw
         bron["standby_w"] = "automatisch" if sb == STANDBY_AUTO_W else "eigen"  # the standard of the type is the automatic value; 0 (filter off) and anything else is a choice of the user
         nominal = pick("capaciteit_kwh", u.nominal, u.type_kwh or DEFAULT_UNIT_KWH)
-        m = (ems or {}).get(u.key)  # the capacity the battery monitor measured, via the EMS (connected, current, "gemeten"): decision C of the Koppelstandaard, the shared value is used before the own value
-        # (opdracht C-10 coordinator, 23-11-2026) the battery monitor owns the usable capacity (via the EMS): Pro's usable kWh of this unit is the monitor's ``bruikbaar``, between the lowest
+        m = (ems or {}).get(u.key)  # the capacity Marstek Capacity Monitor measured, via the EMS (connected, current, "gemeten"): decision C of the Koppelstandaard, the shared value is used before the own value
+        # (opdracht C-10 coordinator, 23-11-2026) Marstek Capacity Monitor owns the usable capacity (via the EMS): Pro's usable kWh of this unit is the monitor's ``bruikbaar``, between the lowest
         # level of the battery itself and 100 %; the capacity in use follows from it. Without the monitor: the own value (nominal x (highest - lowest level)). Was: nominal x measured / setting.
         base = held if held is not None else cut
         fac = 1.0
@@ -408,7 +408,7 @@ def _spec_other(key: str, f: "Found", prof: Any, ov: "dict[str, str]") -> UnitSp
 
 
 def zonder_monitor(units: tuple[UnitSpec, ...]) -> tuple[UnitSpec, ...]:
-    """Not connected to the EMS: Pro reads nothing of the battery monitor, so a unit loses every field that points at it (rated and measured
+    """Not connected to the EMS: Pro reads nothing of Marstek Capacity Monitor, so a unit loses every field that points at it (rated and measured
     capacity, cycles, age, health). Copies: the set-up units themselves stay as they are."""
     return tuple(dataclasses.replace(u, nominal=None, measured=None, monitor=None) if u.monitor else u for u in units)
 

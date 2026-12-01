@@ -30,7 +30,7 @@ from .const import (
     CENTRAL_PRICE_SENSOR,
     SPREAD_LEARNING, CONF_EMS_AANSLUITEN, CONF_EMS_GEVRAAGD, CONF_PRICE_SENSOR, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, DEFAULTS, DOMAIN,
     CONF_STEER_MODE, PROFILE_ENTITY_2X, SOLCAST_FALLBACK, STEER_ACTIVE,
-    STEER_SHADOW, STEER_UNIT_KEYS, STORAGE_VERSION, UNIT_KEYS, CONFIRM_UNIT_KEYS, VERSION, effective_country, unit_opt,
+    STEER_SHADOW, STEER_UNIT_KEYS, STORAGE_VERSION, UNIT_KEYS, CONFIRM_UNIT_KEYS, VERSION, effective_country, unit_opt, units_present,
 )
 
 ECHO_S = 60.0  # (doc 26) after Pro stepped back: a late report (no user, no automation) of a value Pro itself wrote is no command of someone else
@@ -826,6 +826,10 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if new:
             self.hass.async_create_task(self._dstore.async_save(self.book.to_dict()))
 
+    def unit_keys(self) -> tuple[str, ...]:
+        """The batteries that get settings, sensors and screen lines (``const.units_present``). Fixed from the start of this entry: a battery that is added later shows after a reload."""
+        return units_present(u.key for u in getattr(getattr(self.engine, "adapter", None), "units", ()))
+
     def found_view(self) -> dict[str, Any]:
         """What Pro found by itself, for the first start and the settings (shown only): the price sources, the batteries and the country."""
         found, now = self.price_found(), self._price_id
@@ -1554,11 +1558,20 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 eng.sources.ems_tekst = self._ems_tekst
                 eng.sources.ems_voorrang = self._ems_voorrang
                 eng.sources.refresh_names(self._ems_map)  # step B: a unit with the ems_naam of a stream is that stream's shared source
+                eng.sources.ems_batterij = self._monitor_ids(eng, [(eid, a) for eid, _s, a in sensors])
         else:
             self._ems_map = {}
             if eng is not None:
                 eng.sources.ems_lees = eng.sources.ems_tekst = eng.sources.ems_voorrang = None  # not connected: Pro reads nothing from other apps
+                eng.sources.ems_batterij = {}
                 eng.sources.refresh_names({})
+
+    def _monitor_ids(self, eng: Engine, items: list[tuple[str, dict[str, Any]]]) -> dict[str, str]:
+        """Which battery of Marstek Capacity Monitor belongs to which unit of Pro (``ems_koppeling.battery_ids``)."""
+        reg = er.async_get(self.hass)
+        device_of = lambda eid: getattr(reg.async_get(eid), "device_id", None) or ""  # noqa: E731
+        units = [(u.key, {e for e in (u.soc, u.power, u.energy_in, u.energy_out, u.nominal) if e}, u.device_id or "") for u in getattr(eng.adapter, "units", ())]
+        return ems_koppeling.battery_ids(units, ems_koppeling.monitor_batteries(items), device_of)
 
     def ems_view(self) -> dict[str, Any]:
         """For the screen: is there something to connect to, is Pro connected, was the question answered. ``vraag`` = ask now (found, not connected, not answered yet)."""
@@ -1566,10 +1579,10 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         apps = list(self._ems_info.get("apps") or [])
         eenheden = [{"key": k, "status": e.status, "fout": e.fout} for k, e in self._ems.items()] if aan else []
         eng = self.engine
-        lez = ems_koppeling.gelezen(self._ems_map, self._get_state_attrs, [u.key for u in getattr(getattr(eng, "adapter", None), "units", ())], apps) if aan else {"hub": {}, "items": []}
-        st = ems_status.ems_status(aan=aan, eenheden=eenheden, hub_gevonden="satscan_hub" in apps, apps=apps, hub=lez["hub"], gelezen=lez["items"])
+        lez = ems_koppeling.gelezen(self._ems_map, self._get_state_attrs, [eng.sources.monitor_battery(u.key) for u in eng.adapter.units] if eng is not None else [], apps) if aan else []
+        st = ems_status.ems_status(aan=aan, eenheden=eenheden, apps=apps, gelezen=lez)
         return {"aan": aan, "gevonden": bool(self._ems_info.get("gevonden")), "apps": apps, "ems_namen": int(self._ems_info.get("ems_namen") or 0),
-                "gevraagd": gevraagd, "vraag": bool(self._ems_info.get("gevonden")) and not aan and not gevraagd, "ems_status": st}
+                "gevraagd": gevraagd, "vraag": bool(self._ems_info.get("gevonden")) and not aan and not gevraagd, "ems_status": st, "eenheden": eenheden}
 
     def _ems_sources(self) -> list[dict[str, Any]]:
         """What the shared data reads: own measurements (hardware) and the shared data of other apps that are in use (canonical, not required); only entities that exist."""

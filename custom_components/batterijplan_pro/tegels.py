@@ -60,7 +60,7 @@ EXPERIMENTEN_TEGEL = {"type": "tegel", "naam": "Experimenten", "som": "regels", 
     {"entity": EXP_SLIJT, "name": "Slijtage verdelen (tegel in Instellingen)", "hint": "De verdeling over de batterijen is nieuw (20-11-2026)."}],
     "info": "Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Experimenten nu: de knop Capaciteit en de tegel Slijtage verdelen."}
 WISSEL_TEGEL = {"type": "tegel", "naam": "Slijtage verdelen", "som": "wissel", "element": "wissel", "experiment": EXP_SLIJT,
-                "info": "Pro laat de batterijen om beurten voorgaan, zodat ze even veel slijtage krijgen en elke batterij af en toe helemaal vol en leeg raakt. In de zomer wisselt dat elke 30 minuten, in het voor- en najaar elke dag en in de winter elke week."}
+                "info": "Bij weinig vraag werkt één batterij; bij meer vraag komen er batterijen bij. Welke batterij voorgaat, wisselt per dag of per week (jouw keuze). Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop."}
 
 
 APPARATEN_INFO = ("Per batterij die Pro vindt: welk profiel erbij hoort, hoe Pro hem aanstuurt (instelpunt, geforceerd laden of ontladen, werkmodus met grenzen, of alleen uitlezen), hoe snel hij reageert en of Nul op de Meter per seconde kan of alleen per kwartier. "
@@ -77,7 +77,7 @@ MELDINGEN_TEGEL = {"type": "tegel", "naam": "Meldingen", "som": "meldingen", "el
 
 EMS_TEGEL = {"type": "tegel", "naam": "Aansluiten op EMS", "som": "ems", "element": "ems",  # koppeling v1.1 stap A : alleen op het proefbord
              "info": ("Pro kan zijn gegevens delen met andere SatScan-apps (het EMS) en de capaciteit en de cycli van de batterijen daar lezen. Standaard staat dit uit: dan werkt Pro zoals altijd, zonder extra sensoren en zonder iets van andere apps te lezen. "
-                      "Vindt Pro een andere SatScan-app of een sensor met het kenmerk ems_naam, dan vraagt hij of hij mag aansluiten; bij nee blijft het uit en vraagt hij het niet nog eens. Pro publiceert en leest alleen: er wordt niets mee aangestuurd.")}
+                      "Vindt Pro een andere SatScan-app, dan vraagt hij of hij mag aansluiten; bij nee blijft het uit en vraagt hij het niet nog eens. Pro publiceert en leest alleen: er wordt niets mee aangestuurd.")}
 
 LAADPAAL_NAAM = "Laadpaal / auto"
 LAADPAAL_INFO = ("Heb je een laadpaal of een elektrische auto? Zet dit dan op ja: Pro houdt er dan rekening mee dat de batterij niet leegloopt in je auto zolang die laadt. Heb je geen auto, zet het dan op nee. "
@@ -385,9 +385,13 @@ NL_SECTIES = {"Basis": ("Contract", "Vlaanderen"), "Standaard": ("Batterij", "Re
 
 def oud_mt_vertaald(rijen, t):
     """De rijen per batterij van de tegel Batterijen met de naam van de batterij (blijft) en de omschrijving (vertaald): "Batterij 1 – Bruikbare capaciteit"."""
+    def woord(n):  # a battery without a name of its own ("Batterij 3") gets the word of the language
+        return re.sub(r"^Batterij (?=[1-9])", lambda _m: t("Batterij") + " ", n)
+
     uit = []
     for r in rijen:
-        n = r.get("name", "")
+        n = woord(r.get("name", ""))
+        r = {**r, "name": n} if "name" in r else r
         uit.append({**r, "name": n.split(" – ")[0] + " – " + t(n.split(" – ", 1)[1])} if r.get("type") != "section" and " – " in n else r)
     return uit
 
@@ -423,7 +427,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
     ingaan = False
     for r in sens["_oud_rows"]:
         if r.get("type") == "section":
-            ingaan = r["name"].startswith("MT")
+            ingaan = bool(re.match(r"(?:MT|Batterij |Battery |Batterie )[1-9]", r["name"]))  # the section of one battery (its name differs per installation)
         if ingaan:
             mt.append(r)
     apparaten = {**APPARATEN_TEGEL, "info": t(APPARATEN_INFO) + ("." if echt else t(APPARATEN_EXT))}  # (21-11-2026) op het echte scherm geen Simulatie
@@ -525,8 +529,21 @@ def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, v
     knoppen[:] = [b for b in knoppen if b["naam"] != "sensoren"]
 
 
-def echt(cfg: dict[str, Any], tr: dict[str, Any] | None = None, lang: str = "nl") -> None:
+def oud_rijen(units: Any) -> list[dict[str, Any]]:
+    """The rows per battery of the tile Batterijen: the two of the old window and, for every further battery that is there, the same four rows."""
+    uit = list(OUD_MT_RIJEN)
+    for u in units:
+        if u in ("MT1", "MT2"):
+            continue
+        k, naam = u.lower(), f"Batterij {u[2:]}"
+        uit.append({"type": "section", "name": naam})
+        uit += [{"entity": f"sensor.batterijplan_pro_{soort}_{k}", "name": f"{naam} – {wat}"} for soort, wat in (("bruikbaar", "Bruikbare capaciteit"), ("eenheid", "Pro laat hem nu doen"),
+                ("slijtage", "Slijtage (30 dagen)"), ("grenzen", "In gebruik"))]
+    return uit
+
+
+def echt(cfg: dict[str, Any], tr: dict[str, Any] | None = None, lang: str = "nl", units: Any = ("MT1", "MT2")) -> None:
     """Het echte scherm: de nieuwe vorm met alle tegels van het proefbord , sinds 21-11-2026 ook in het Engels en het Duits."""
     if tr and lang == "nl":
         TR_NL.update(tr)  # the names of the settings of the tile Contractmodel come from the Dutch translation
-    pas_toe(cfg, [r for r in OUD_MT_RIJEN], True, "custom:batterijplanpro-", ECHT_TEGELS, True, tr or TR_NL, lang)
+    pas_toe(cfg, oud_rijen(units), True, "custom:batterijplanpro-", ECHT_TEGELS, True, tr or TR_NL, lang)
