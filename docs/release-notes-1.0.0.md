@@ -18,7 +18,6 @@
 - Dynamic contract: charge, hold, discharge and feed in per quarter, as far as the prices are known.
 - Fixed contract: Zero Grid, with the car rule and peak shaving.
 - Flanders: the capacity tariff on the monthly peak.
-- The Netherlands, Germany and Belgium (Flanders).
 
 ### 🔋 Batteries and wear
 - One to nine batteries, each with its own lowest and highest charge level.
