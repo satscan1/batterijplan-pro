@@ -1,0 +1,407 @@
+"""Koppeling v1.1 met het EMS (Koppelstandaard SatScan apps v1.0): what Batterijplan Pro shares and how (no Home Assistant imports).
+
+Step A : Pro only PUBLISHES its shared data and READS the capacity and the cycles per battery from other apps. It does not yet follow the priority of the
+EMS Command Pro (that is step B). The setting "Aansluiten op EMS" is off by default; off = no extra sensors, nothing read from other apps, everything works as before.
+
+Per shared datum exactly two NEW sensors (``sensor.batterijplan_pro_ems_<name>`` and ``..._health``); the existing sensors of Pro stay as they are. Every shared datum has an ``ems_naam``
+(``ems.batterij.<quantity>``): other apps find it ONLY by that attribute (Koppelstandaard section 2).
+
+Formulas (written down in docs/14-koppeling-ems.md):
+
+* ``ruimte``            : per battery ``max(0, (target SoC - SoC now) / 100 x nominal capacity)`` summed; the target SoC of the plan = the highest charge level the plan reaches over its
+                          horizon (% of the usable range between the lowest and the highest allowed level, ``soc`` of the plan points), converted to the own limits of each battery
+                          (``cutoff + pct / 100 x (soc_max - cutoff)``); 0 when full or when the plan wants no more charge than there is now.
+* ``waarde_opslaan_nu`` : ct/kWh = ``max(0, price of the expensive quarters that a stored kWh covers x efficiency - price now when the quarter now is bought from the grid)``; the expensive
+                          quarters are the later quarters of the plan in which it discharges, the price is the average buy price weighted by the energy discharged; the efficiency is the setting
+                          round trip / 100; "from the grid" = the house needs more than the solar gives in the quarter now. 0 without room (``ruimte`` = 0) or when the plan discharges nowhere.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Iterable
+
+try:  # package import (Home Assistant) or flat import (offline tests)
+    from . import contract
+except ImportError:  # pragma: no cover
+    import contract  # type: ignore[no-redef]
+
+APPS = ("hesc_v4", "marstek_capacity_monitor", "satscan_hub")  # the integrations that count as "another SatScan app is installed"
+EIGENAAR = "batterijplan_pro"
+DOMEIN = "batterij"
+BAD = ("unknown", "unavailable", "none", "None", "", "nan")
+CADANS = (900, "elk kwartier, plus bij een nieuw plan")
+LEEFTIJD_MAX_CADANS = 2  # a value older than this many cadences is "niet-actueel"
+PREFIX = "ems_"  # the key of the sensors (entity id ``sensor.batterijplan_pro_ems_<name>``)
+
+DEFS: dict[str, dict[str, Any]] = {
+    "plan": {"ems_naam": "ems.batterij.plan", "eenheid": "geen", "uit": ("ems_naam", "eenheid", "kwartieren"),
+             "tekst": "Wat het plan van Batterijplan Pro nu met de batterijen doet (de actie van dit kwartier), met in 'kwartieren' het plan per kwartier tot het einde van de bekende prijzen. "
+                      "Beantwoordt: wat doen de batterijen nu en straks?"},
+    "voordeel_vandaag": {"ems_naam": "ems.batterij.voordeel_vandaag", "eenheid": "EUR", "uit": ("ems_naam", "eenheid", "prijsbasis", "dagen"),
+                         "tekst": "Voordeel van Batterijplan Pro vandaag tegenover Nul op de Meter, in euro (positief = Pro was goedkoper). Beantwoordt: wat levert de batterij vandaag op?"},
+    "voordeel_totaal": {"ems_naam": "ems.batterij.voordeel_totaal", "eenheid": "EUR", "uit": ("ems_naam", "eenheid", "prijsbasis", "vanaf", "dagen_geteld"),
+                        "tekst": "Voordeel van Batterijplan Pro tegenover Nul op de Meter, in euro, opgeteld over alle vergeleken dagen sinds 'vanaf' (elke dag nooit onder 0, net als 'dagen' bij het voordeel van vandaag). "
+                                 "Beantwoordt: wat heeft de batterij tot nu toe opgeleverd?"},
+    "ruimte": {"ems_naam": "ems.batterij.ruimte", "eenheid": "kWh", "uit": ("ems_naam", "eenheid", "per_batterij", "doel_soc"),
+               "tekst": "Hoeveel kWh de batterijen samen nog kunnen opnemen tot het doel-SoC van het plan (0 als vol). Beantwoordt: is er ruimte om energie op te slaan?"},
+    "waarde_opslaan_nu": {"ems_naam": "ems.batterij.waarde_opslaan_nu", "eenheid": "ct/kWh", "uit": ("ems_naam", "eenheid", "prijsbasis", "dure_uren", "dure_prijs", "rendement", "prijs_nu"),
+                          "tekst": "Wat een kWh die nu wordt opgeslagen later bespaart, in cent per kWh (0 zonder ruimte). Beantwoordt: loopt opslaan in de thuisbatterij nu lonend?"},
+    "prijs_nu": {"ems_naam": "ems.batterij.prijs_nu", "eenheid": "ct/kWh", "uit": ("ems_naam", "eenheid", "prijsbasis", "prijs_volgende_kwartieren"),
+                 "tekst": "De prijs die je nu echt betaalt voor een kWh van het net, all-in (marktprijs, opslag, energiebelasting en btw), in cent per kWh, met de prijzen van de komende kwartieren. "
+                          "Beantwoordt: wat kost een kWh uit het net nu en straks?"},
+}
+PRIJSBASIS = "all-in (incl. energiebelasting, opslag, btw)"  # Koppelstandaard 4a : every shared price or amount is based on what the user really pays per kWh imported
+PRIJS_KEYS = ("voordeel_vandaag", "voordeel_totaal", "waarde_opslaan_nu", "prijs_nu")  # the shared data that carry a price or an amount: they all say ``prijsbasis``
+KEYS = tuple(DEFS)
+
+
+def sensor_key(k: str) -> str:
+    return f"{PREFIX}{k}"
+
+
+def health_key(k: str) -> str:
+    return f"{PREFIX}{k}_health"
+
+
+def all_sensor_keys() -> tuple[str, ...]:
+    return tuple(x for k in KEYS for x in (sensor_key(k), health_key(k)))
+
+
+def valid(raw: Any) -> bool:
+    return raw is not None and str(raw) not in BAD
+
+
+def contract_ok(v: Any) -> bool:
+    """Contract 1.1: read tolerantly (a unit that publishes the number 1.1 instead of the text "1.1" is still contract 1.1)."""
+    return str(v).strip() == contract.CONTRACT_VERSIE
+
+
+def van_andere_app(entity_id: str, attrs: dict[str, Any] | None, platform: str = "") -> bool:
+    """Is this a sensor of another app: of one of the other SatScan integrations, a shared ``sensor.ems_*`` unit, or a sensor with ``ems_naam`` that is not Pro's own."""
+    a = attrs or {}
+    return platform in APPS or str(entity_id).startswith("sensor.ems_") or bool(a.get("ems_naam")) and a.get("eigenaar") != EIGENAAR
+
+
+# ---- what to find: another SatScan app, or a sensor with the attribute ems_naam (not Pro's own)
+def scan(installed_domains: Iterable[str], items: Iterable[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """Is there something to connect to? ``installed_domains``: the integrations that are set up now; ``items``: (entity id, attributes) of the sensors.
+    Pro's own sensors never count (owner ``batterijplan_pro``)."""
+    apps = sorted(d for d in set(installed_domains) if d in APPS)
+    namen: dict[str, str] = {}
+    for eid, a in items:
+        n = (a or {}).get("ems_naam")
+        if n and (a or {}).get("eigenaar") != EIGENAAR and not eid.startswith("sensor.batterijplan_pro_"):
+            namen.setdefault(str(n), eid)
+    return {"gevonden": bool(apps) or bool(namen), "apps": apps, "ems_namen": len(namen)}
+
+
+def build_map(items: Iterable[tuple[str, str, dict[str, Any]]]) -> dict[str, str]:
+    """ems_naam -> entity id of the unit that follows contract 1.1 (state, attributes); the only way a shared datum is found. Pro's own units are left out."""
+    out: dict[str, str] = {}
+    for eid, _state, a in items:
+        n = (a or {}).get("ems_naam")
+        if n and contract_ok((a or {}).get("contract_versie")) and (a or {}).get("eigenaar") != EIGENAAR and not eid.endswith("_health"):
+            out.setdefault(str(n), eid)
+    return out
+
+
+def read_shared(naam: str, ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]]) -> tuple[float | None, str]:
+    """(number, entity id) of the shared datum ``naam``; (None, "") unless it exists, has a valid number and ``kwaliteit`` is "actueel" (Koppelstandaard section 5)."""
+    eid = ems_map.get(naam)
+    if not eid:
+        return None, ""
+    state, a = get(eid)
+    if not valid(state) or (a or {}).get("kwaliteit") != "actueel" or not contract_ok((a or {}).get("contract_versie")):
+        return None, eid
+    try:
+        return float(str(state).replace(",", ".")), eid
+    except ValueError:
+        return None, eid
+
+
+def read_text(naam: str, ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]]) -> tuple[str | None, str, dict[str, Any]]:
+    """(text in lower case, entity id, attributes) of the shared datum ``naam``; text None unless it exists, is valid, contract 1.1 and ``kwaliteit`` "actueel"."""
+    eid = ems_map.get(naam)
+    if not eid:
+        return None, "", {}
+    state, a = get(eid)
+    a = dict(a or {})
+    if not valid(state) or a.get("kwaliteit") != "actueel" or not contract_ok(a.get("contract_versie")):
+        return None, eid, a
+    return str(state).strip().lower(), eid, a
+
+
+# ---- step B: the priority of the EMS Command Pro (``ems.coordinatie.voorrang``) decides how Pro treats a charging car; Pro stays the only one that steers the batteries
+NAAM_AANWEZIG = "ems.coordinatie.aanwezig"
+NAAM_VOORRANG = "ems.coordinatie.voorrang"
+NAAM_EV_LAADT = "ems.ev.laadt"
+VOORRANG_WAARDEN = ("thuisbatterij", "beide", "ev", "geen")
+
+
+def lees_voorrang(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], nu_iso: str | None = None) -> dict[str, Any]:
+    """What the Hub says now. ``waarde`` is one of ``VOORRANG_WAARDEN`` or None (the Hub is missing, not current, says nothing usable, says it is not there, or its answer is expired
+    (``geldig_tot`` in the past)): then Pro uses its own rule."""
+    v, eid, a = read_text(NAAM_VOORRANG, ems_map, get)
+    aan, _e2, _a2 = read_text(NAAM_AANWEZIG, ems_map, get)
+    out: dict[str, Any] = {"waarde": None, "entiteit": eid, "reden": str(a.get("reden") or ""), "aanwezig": aan}
+    if v not in VOORRANG_WAARDEN or aan == "nee":
+        return out
+    gt = a.get("geldig_tot")
+    if gt and nu_iso:
+        try:
+            from datetime import datetime
+            if datetime.fromisoformat(str(gt)) < datetime.fromisoformat(nu_iso):
+                return out
+        except ValueError:
+            pass
+    out["waarde"] = v
+    return out
+
+
+def gelezen(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], unit_keys: Iterable[str] = (), apps: Iterable[str] = (), nu_iso: str | None = None) -> dict[str, Any]:
+    """What Pro READS from other apps, with the state of each value (23-11-2026, ; for the (i) of the line EMS-koppeling): the Hub (``ems.coordinatie.aanwezig`` and ``.voorrang``),
+    the capacity and the cycles per battery of the Capacity Monitor and ``ems.ev.laadt`` of HESC. Per item: ``naam``, ``entiteit`` ("" = not found), ``waarde`` (text), ``kwaliteit``,
+    ``status`` ("ok", "niet_actueel", "geen_waarde", "contract", "niet_gevonden") and ``contract_getal`` (the unit publishes ``contract_versie`` as a number: Pro accepts it, the standard says text).
+    ``hub`` is the summary of the Hub: ``gevonden`` (a unit with ``ems.coordinatie.aanwezig`` exists), ``aanwezig`` ("ja" / "nee" / None), ``gezond`` (health sensor says "gezond"; None = no health sensor)."""
+    apps = set(apps)
+    namen = [(NAAM_AANWEZIG, True), (NAAM_VOORRANG, True)]
+    cm = "marstek_capacity_monitor" in apps
+    namen += [(capacity_name(u), cm) for u in unit_keys] + [(cycles_name(u), cm) for u in unit_keys] + [(NAAM_EV_LAADT, True)]
+    items: list[dict[str, Any]] = []
+    for naam, altijd in namen:
+        eid = ems_map.get(naam)
+        if not eid:
+            if altijd:
+                items.append({"naam": naam, "entiteit": "", "waarde": None, "kwaliteit": None, "status": "niet_gevonden", "contract_getal": False})
+            continue
+        state, a = get(eid)
+        a = dict(a or {})
+        cv = a.get("contract_versie")
+        if not valid(state):
+            status = "geen_waarde"
+        elif a.get("kwaliteit") != "actueel":
+            status = "niet_actueel"
+        elif not contract_ok(cv):
+            status = "contract"
+        else:
+            status = "ok"
+        items.append({"naam": naam, "entiteit": eid, "waarde": None if not valid(state) else str(state).strip(), "kwaliteit": a.get("kwaliteit"), "status": status,
+                      "contract_getal": isinstance(cv, (int, float)) and not isinstance(cv, bool), "eigenaar": a.get("eigenaar")})
+    aan = next((i for i in items if i["naam"] == NAAM_AANWEZIG), None)
+    hub: dict[str, Any] = {"gevonden": bool(aan and aan["entiteit"]), "aanwezig": None, "gezond": None, "status": aan["status"] if aan else "niet_gevonden",
+                           "entiteit": aan["entiteit"] if aan else "", "contract_getal": bool(aan and aan.get("contract_getal"))}
+    if aan and aan["entiteit"]:
+        w = (aan["waarde"] or "").lower()
+        hub["aanwezig"] = w if w in ("ja", "nee") else None
+        hs, _ha = get(aan["entiteit"] + "_health")
+        hub["gezond"] = None if hs is None else str(hs).strip().lower() == "gezond"
+    return {"hub": hub, "items": items}
+
+
+def voorrang_besluit(voorrang: dict[str, Any] | None, auto_laadt: bool) -> dict[str, Any]:
+    """The rule for the batteries. ``voorrang``: ``lees_voorrang`` or None (not connected). ``auto_laadt``: Pro's own answer to "the car charges" (the fallback).
+    thuisbatterij / beide: the batteries follow the plan even while the car charges (no stand-by); ev: stand-by as now when the car charges; geen: follow the plan but do not charge
+    from the grid; no usable answer (or not connected): the rule as before, the car charges means stand-by.
+    ev means "the car goes first WHEN it charges": only Pro's own answer (the car really charges, and the rule Auto laadt is on) holds the batteries.
+    Before, ev held the batteries always, also with the car off and the rule off (reason auto_laadt while nothing charged)."""
+    w = (voorrang or {}).get("waarde")
+    if w in ("thuisbatterij", "beide"):
+        return {"regel": "thuisbatterij" if w == "thuisbatterij" else "beide", "bron": "ems", "ev_charging": False, "geen_net": False}
+    if w == "ev":
+        return {"regel": "ev", "bron": "ems", "ev_charging": bool(auto_laadt), "geen_net": False}
+    if w == "geen":
+        return {"regel": "geen", "bron": "ems", "ev_charging": False, "geen_net": True}
+    return {"regel": "eigen", "bron": "eigen", "ev_charging": bool(auto_laadt), "geen_net": False}
+
+
+def voordeel(waarde: Any) -> float | None:
+    """The shared benefit follows the rule of the board: never below 0 (when the plan would cost more than Nul op de Meter, Pro follows Nul op de Meter)."""
+    try:
+        return round(max(0.0, float(waarde)), 4)
+    except (TypeError, ValueError):
+        return None
+
+
+DAGEN_DELEN = 30  # (23-11-2026, C-05) the benefit of the last this many days is shared with ems.batterij.voordeel_vandaag
+
+
+def voordeel_dagen(ledger: dict[str, list[float]], today: str, vandaag: float | None) -> list[dict[str, Any]]:
+    """The benefit per day of the last ``DAGEN_DELEN`` days (newest last): ``datum`` (ISO) and ``euro`` (never below 0, like the shared value). From Pro's own ledger (shadow.ledger, own storage, not the recorder);
+    only days that were compared. Today comes from the running day (``vandaag``, None = nothing compared yet), not from the ledger."""
+    out = {d: v[0] for d, v in ledger.items() if d < today and len(v) > 2 and v[2]}
+    if vandaag is not None:
+        out[today] = vandaag
+    return [{"datum": d, "euro": voordeel(out[d])} for d in sorted(out)[-DAGEN_DELEN:]]
+
+
+def voordeel_totaal(ledger: dict[str, list[float]], today: str, vandaag: float | None) -> dict[str, Any] | None:
+    """(24-11-2026, C-14) The one shared total: the benefit of every compared day in Pro's own ledger (own storage, all days, not only the last 35), each day never below 0 (the same rule as
+    ``dagen`` of ems.batterij.voordeel_vandaag, so the total is the sum of what the days show), plus today from the running day. ``vanaf`` = the first day that counts. None = nothing compared yet."""
+    out = {d: v[0] for d, v in ledger.items() if d < today and len(v) > 2 and v[2]}
+    if vandaag is not None:
+        out[today] = vandaag
+    if not out:
+        return None
+    return {"state": round(sum(voordeel(v) or 0.0 for v in out.values()), 2), "vanaf": min(out), "dagen_geteld": len(out)}
+
+
+def plan_kwartieren(points: list[dict[str, Any]], nu_ts: float, tijd_tekst: Callable[[float], str]) -> list[dict[str, Any]]:
+    """(23-11-2026, C-04) The plan per quarter from the quarter now to the end of the plan (= the end of the known prices): ``tijd`` (ISO, local, start of the quarter), ``stand`` (the plan letter: Z solar charging,
+    H hold, O self-consumption, L charging from the grid, V feeding in), ``vermogen_w`` (expected battery power, + charging, - discharging), ``kwh`` (expected energy into (+) or out of (-) the battery in the quarter,
+    on the grid side) and ``laadstand_pct`` (expected charge level at the end of the quarter)."""
+    q0 = int(nu_ts // 900 * 900)
+    out = []
+    for p in sorted((p for p in points if isinstance(p, dict) and float(p.get("t", 0)) >= q0), key=lambda p: float(p["t"])):
+        kwh = float(p.get("ac_in", 0.0) or 0.0) - float(p.get("ac_out", 0.0) or 0.0)
+        out.append({"tijd": tijd_tekst(float(p["t"])), "stand": str(p.get("action") or ""), "vermogen_w": round(kwh / 0.25 * 1000), "kwh": round(kwh, 3),
+                    "laadstand_pct": None if p.get("soc") is None else round(float(p["soc"]), 1)})
+    return out
+
+
+def capacity_name(unit_key: str) -> str:
+    return f"ems.batterij.capaciteit_{str(unit_key).lower()}"
+
+
+def cycles_name(unit_key: str) -> str:
+    return f"ems.batterij.cycli_{str(unit_key).lower()}"
+
+
+# ---- the two new calculations
+def ruimte(units: list[dict[str, Any]], points: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Room in kWh until the target SoC of the plan; None when it cannot be told (no plan, or no battery with a known SoC).
+    ``units``: dicts with key, soc (%), capacity_kwh, cutoff (%), soc_max (%); ``points``: the plan points (``soc`` = % of the usable range)."""
+    pcts = [float(p["soc"]) for p in points if isinstance(p, dict) and isinstance(p.get("soc"), (int, float))]
+    if not pcts:
+        return None
+    pct = max(pcts)
+    per: dict[str, float] = {}
+    cap_sum = doel_sum = 0.0
+    for u in units:
+        soc = u.get("soc")
+        if not isinstance(soc, (int, float)):
+            continue
+        lo, hi, cap = float(u["cutoff"]), float(u["soc_max"]), float(u["capacity_kwh"])
+        doel = lo + pct / 100.0 * (hi - lo)
+        per[str(u["key"]).lower()] = round(max(0.0, (doel - float(soc)) / 100.0 * cap), 3)
+        cap_sum += cap
+        doel_sum += doel * cap
+    if not per:
+        return None
+    return {"state": round(sum(per.values()), 3), "per_batterij": per, "doel_soc": round(doel_sum / cap_sum, 1) if cap_sum > 0 else None}
+
+
+def waarde_opslaan_nu(points: list[dict[str, Any]], ruimte_kwh: float, rendement_pct: float, uur_van: Callable[[float], int] | None = None) -> dict[str, Any]:
+    """ct/kWh that a kWh stored now saves later (see the module text). ``points``: plan points in time order, the first is the quarter now; ``uur_van``: timestamp -> local hour (for ``dure_uren``)."""
+    eta = max(min(float(rendement_pct), 100.0), 0.0) / 100.0
+    nu = points[0] if points else {}
+    prijs_nu = float(nu.get("buy") or 0.0)
+    uit = [p for p in points[1:] if float(p.get("ac_out") or 0.0) > 1e-9]
+    kwh = sum(float(p["ac_out"]) for p in uit)
+    if ruimte_kwh <= 1e-9 or kwh <= 0.0:
+        return {"state": 0.0, "dure_uren": [], "dure_prijs": "geen", "rendement": round(eta * 100, 1), "prijs_nu": round(prijs_nu * 100, 2)}
+    duur = sum(float(p["buy"]) * float(p["ac_out"]) for p in uit) / kwh
+    van_net = float(nu.get("use") or 0.0) - float(nu.get("solar") or 0.0) > 1e-9
+    waarde = duur * eta - (prijs_nu if van_net else 0.0)
+    return {"state": round(max(0.0, waarde) * 100, 2), "dure_uren": sorted({uur_van(float(p["t"])) for p in uit}) if uur_van is not None else [], "dure_prijs": round(duur * 100, 2), "rendement": round(eta * 100, 1), "prijs_nu": round(prijs_nu * 100, 2)}
+
+
+# ---- the price basis (Koppelstandaard 4a): every shared price or amount is the all-in price of an imported kWh (market price, supplier mark-up, energy tax, VAT)
+def prijs_ontbreekt(contract: str, basis: str, opslag: float, belasting: float, btw: float, vast: float, dag: float, nacht: float) -> str:
+    """What is missing to know the all-in price of an imported kWh; empty text = Pro knows it. The price per quarter (``prices.prices_split``) is, for a dynamic contract, the market price plus the mark-up of
+    the supplier plus the energy tax, times (1 + VAT), unless the price source is already all-in; a fixed contract (or dual rate) is the price the user fills in. When the source is a bare market price
+    and neither mark-up nor energy tax is filled in, the price Pro works with is the bare market price (with VAT): that is not what the user pays, so it is never shared as the price."""
+    if contract == "vast":
+        return "" if vast > 0 else "de vaste prijs per kWh is niet ingevuld"
+    if contract == "dag_nacht":
+        return "" if dag > 0 and nacht > 0 else "de dagprijs en de nachtprijs per kWh zijn niet ingevuld"
+    if basis == "all-in":
+        return ""
+    if opslag <= 0 and belasting <= 0:
+        return "de opslag van de leverancier en de energiebelasting zijn niet ingevuld (beide 0): de marktprijs alleen is niet de prijs die je betaalt"
+    if btw <= 0:
+        return "de btw is niet ingevuld"
+    return ""
+
+
+def prijs_nu(points: list[dict[str, Any]], nu_ts: float, tijd_tekst: Callable[[float], str]) -> dict[str, Any] | None:
+    """The all-in price of the quarter now in ct/kWh and, in ``prijs_volgende_kwartieren``, the same price for every quarter from the quarter now through the end of the known prices (today and, once it
+    is known, tomorrow): ``tijd`` (ISO, local) and ``prijs`` (ct/kWh). ``points``: ``t`` and ``buy`` (EUR/kWh, what an imported kWh costs: ``prices.price_series``), in time order. Only quarters from the quarter
+    that holds ``nu_ts`` count; None when that quarter has no price (nothing is shared then: never the price of another quarter)."""
+    q0 = int(nu_ts // 900 * 900)
+    pts = sorted((p for p in points if isinstance(p, dict) and p.get("buy") is not None and float(p["t"]) >= q0), key=lambda p: float(p["t"]))
+    if not pts or int(float(pts[0]["t"])) != q0:
+        return None
+    return {"state": round(float(pts[0]["buy"]) * 100, 2), "prijs_volgende_kwartieren": [{"tijd": tijd_tekst(float(p["t"])), "prijs": round(float(p["buy"]) * 100, 2)} for p in pts]}
+
+
+# ---- one shared datum: its value, quality and health, with the behaviour of Koppelstandaard section 4
+class Eenheid:
+    """The state of one shared datum. ``update`` = a new value (gezond), ``blokkeer`` = a source is gone (the last value stays, niet-actueel, geblokkeerd),
+    ``faal`` = Pro itself failed (the last value stays, bron_tot onbekend, gefaald), ``herstel`` = after a restart the stored value is passed on (overgeslagen)."""
+
+    def __init__(self, key: str) -> None:
+        self.key = key
+        self.waarde: Any = None
+        self.extra: dict[str, Any] = {}
+        self.laatst_berekend: str | None = None
+        self.bron_tot: str = "onbekend"
+        self.kwaliteit = "niet-actueel"
+        self.gebeurtenis = "bootstrap"
+        self.status = "geblokkeerd"
+        self.fout = "nog geen waarde"
+        self.uitvoering: str | None = None
+        self.succes: str | None = None
+        self.duur: float | str = "n.v.t."
+        self.aantal = 0
+        self.ooit = False  # a valid value was there once
+
+    @property
+    def ems_naam(self) -> str:
+        return DEFS[self.key]["ems_naam"]
+
+    def update(self, waarde: Any, extra: dict[str, Any], bron_tot: str, nu: str, duur: float, gebeurtenis: str = "regulier") -> None:
+        eerste = not self.ooit
+        self.waarde, self.extra, self.ooit = waarde, dict(extra), True
+        self.laatst_berekend = self.uitvoering = self.succes = nu
+        self.bron_tot, self.kwaliteit, self.gebeurtenis = bron_tot, "actueel", ("bootstrap" if eerste and gebeurtenis == "regulier" else gebeurtenis)
+        self.status, self.fout, self.duur, self.aantal = "gezond", "geen", round(duur, 3), 1
+
+    def blokkeer(self, reden: str, nu: str) -> None:
+        self.uitvoering, self.kwaliteit, self.status, self.fout, self.aantal = nu, "niet-actueel", "geblokkeerd", reden, 0
+        if self.gebeurtenis in ("herstel", "bootstrap"):
+            self.gebeurtenis = "regulier" if self.ooit else self.gebeurtenis
+
+    def faal(self, fout: str, nu: str) -> None:
+        self.uitvoering, self.bron_tot, self.kwaliteit, self.status, self.fout, self.aantal = nu, "onbekend", "niet-actueel", "gefaald", fout, 0
+
+    def herstel(self, d: dict[str, Any] | None, nu: str) -> None:
+        """After a restart: the stored value is passed on unchanged (``gebeurtenis herstel``, health ``overgeslagen``); without one nothing changes."""
+        if not d or d.get("waarde") is None:
+            return
+        self.waarde, self.extra, self.ooit = d["waarde"], dict(d.get("extra") or {}), True
+        self.laatst_berekend, self.bron_tot, self.succes = d.get("laatst_berekend"), str(d.get("bron_tot") or "onbekend"), d.get("succes")
+        self.kwaliteit, self.gebeurtenis, self.status, self.fout, self.uitvoering, self.aantal, self.duur = "niet-actueel", "herstel", "overgeslagen", "geen", nu, 0, "n.v.t."
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"waarde": self.waarde, "extra": self.extra, "laatst_berekend": self.laatst_berekend, "bron_tot": self.bron_tot, "succes": self.succes}
+
+    @property
+    def beschikbaar(self) -> bool:
+        """``unavailable`` only when there never was a valid value (Koppelstandaard section 4, contract 17); the state is never None otherwise."""
+        return self.ooit and self.waarde is not None
+
+    def verouderd(self, nu_ts: float, laatst_ts: float | None) -> bool:
+        return laatst_ts is None or nu_ts - laatst_ts > LEEFTIJD_MAX_CADANS * CADANS[0]
+
+    def uitkomst(self, berekening_id: str, versie: str, bronnen: list[dict[str, Any]], nu: str) -> dict[str, Any]:
+        """The sensor section: ``state`` and the attributes (contract attributes + ``ems_naam`` + ``eenheid`` + the own extensions); no other attribute."""
+        extra = {"ems_naam": self.ems_naam, "eenheid": DEFS[self.key]["eenheid"], **self.extra}
+        c = contract.canon(berekening_id=berekening_id, versie=versie, eigenaar=EIGENAAR, cadans_s=CADANS[0], cadans_tekst=CADANS[1], bronnen=bronnen, bron_tot=self.bron_tot,
+                           kwaliteit=self.kwaliteit, gebeurtenis=self.gebeurtenis, laatst_berekend=self.laatst_berekend or nu, extra=extra)
+        return {"state": self.waarde if self.beschikbaar else None, **extra, **c}
+
+    def gezondheid(self, nu: str) -> dict[str, Any]:
+        h = contract.health(status=self.status, uitvoering=self.uitvoering or nu, succes=self.succes or "onbekend", duur=self.duur, aantal=self.aantal, fout=self.fout,
+                            omschrijving=DEFS[self.key]["tekst"], eigenaar=EIGENAAR, domein=DOMEIN, levensloop="draft", gebeurtenis=self.gebeurtenis)
+        h["ems_naam"] = self.ems_naam
+        h["uitbreidingen"] = ["ems_naam"]
+        return h

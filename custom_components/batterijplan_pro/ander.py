@@ -1,0 +1,189 @@
+"""Is something else steering the battery? .
+
+Pro recognises it by itself, whatever the other controller is (another regulation, an app of a maker, an automation), without any setting:
+
+1. a command of someone else: a control of a battery Pro steers is set to charge or discharge, or to a power, by a context that is not Pro's own;
+2. before Pro starts: a battery stands on a forced charge or discharge that is not Pro's own last command;
+3. while Pro steers: a value Pro wrote is changed by someone else (the coordinator checks that against what it wrote).
+
+Only real commands count: the same value written again, a stop or power 0, or only the control mode, is not "something else steers".
+
+Pro does not start while there was such a command in the last ``START_QUIET_S`` or a battery stands on a command of someone else. Does someone take over while Pro steers, then Pro steps out and
+begins again by itself after ``RESUME_QUIET_S`` without such a command, at most once per local day; a second take-over that day stays until the user uses the switch again.
+Pro remembers the last forced action it wrote itself per unit (``eigen``), so that after a hard restart its own command is not taken for someone else's.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+START_QUIET_S = 600.0  # 10 minutes without a command of someone else before Pro starts
+RESUME_QUIET_S = 1800.0  # 30 quiet minutes after a take-over before Pro begins again by itself (once per day)
+WORKING = ("charge", "discharge")
+IDLE_TEXT = ("", "stop", "idle", "standby", "stand_by", "off", "none", "0", "0.0", "unknown", "unavailable")
+POWER_ROLES = {"charge_w": "charge", "discharge_w": "discharge", "ctl_charge_w": "charge", "ctl_discharge_w": "discharge", "ctl_setpoint_w": None, "ctl_power_w": None}
+ACTION_ROLES = ("action", "ctl_action", "ctl_direction")
+
+
+def _num(v: Any) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def working(value: Any) -> bool:
+    """Is this an action that lets the battery work (not a stop)?"""
+    return str(value if value is not None else "").strip().lower() not in IDLE_TEXT
+
+
+def role_of(ctl: dict[str, Any], entity_id: str) -> str | None:
+    """The control role of an entity within the control entities of one unit (None = not a control of this unit)."""
+    return next((r for r, e in ctl.items() if e == entity_id), None)
+
+
+def is_command(ctl: dict[str, Any], entity_id: str, value: Any, state: Any) -> bool:
+    """Does this new value of a control ask the battery to charge or discharge? ``state``: entity id -> state text (to see which direction is in force)."""
+    role = role_of(ctl, entity_id)
+    if role in ACTION_ROLES:
+        return working(value)
+    if role in POWER_ROLES:
+        v = _num(value)
+        if v is None or abs(v) < 1.0:
+            return False
+        action = ctl.get("action") or ctl.get("ctl_action")
+        if POWER_ROLES[role] is None or not action:
+            return True
+        return str(state(action) or "").lower() == POWER_ROLES[role]  # the power of the other direction does nothing: no command
+    return False  # the control mode, limits, a target level: no command to charge or discharge
+
+
+def forced_action(ctl: dict[str, Any], state: Any) -> str | None:
+    """The forced charge or discharge the battery stands on now (None = at rest, or this kind of control has no forced action that can be read)."""
+    action = ctl.get("action") or ctl.get("ctl_action")
+    if not action:
+        return None
+    a = str(state(action) or "").lower()
+    if a not in WORKING:
+        return None
+    power = ctl.get(f"{a}_w") or ctl.get(f"ctl_{a}_w") or ctl.get("ctl_power_w")
+    if power and (_num(state(power)) or 0.0) < 1.0:
+        return None
+    return a
+
+
+class Ander:
+    """What Pro knows about a controller beside itself. Persisted: ``eigen`` (Pro's last forced action per unit), ``conflict`` and ``hervat_dag``; the last command seen is only kept in memory."""
+
+    def __init__(self) -> None:
+        self.eigen: dict[str, str | None] = {}  # unit -> the last charge or discharge Pro wrote ("charge" | "discharge"), "stop" once seen at rest; None = not Pro's any more
+        self.conflict: dict[str, Any] | None = None  # a take-over while steering: {"t", "vast", "eenheden", "laatst"}
+        self.hervat_dag = ""  # the local day Pro began again by itself (at most once per day)
+        self.laatst: float | None = None  # the last command of someone else (this run)
+        self.wat: dict[str, Any] | None = None  # what changed, for the report: {"t", "eenheid", "entiteit", "oud", "nieuw", "door"}
+
+    # ---- Pro's own commands
+    def eigen_commando(self, unit: str, action: Any) -> bool:
+        """Pro wrote this action to the unit. Only a charge or discharge is noted on writing; that the unit is at rest is noted when it is seen (``rust``): a stop that never arrived then still leaves
+        the battery on a command Pro knows as its own. True when the stored value changed (then it is saved)."""
+        a = str(action).lower()
+        if a not in WORKING or self.eigen.get(unit, "?") == a:
+            return False
+        self.eigen[unit] = a
+        return True
+
+    def rust(self, unit: str) -> None:
+        """The unit is seen at rest (no forced charge or discharge): nothing of Pro stands on it any more."""
+        if unit in self.eigen:
+            self.eigen[unit] = "stop"
+
+    def zaai(self, unit: str, action: str | None) -> bool:
+        """The first run with this memory, for an installation that was steering: what the battery stands on now is Pro's own (nothing is known yet). Only for a unit without a record."""
+        if unit in self.eigen:
+            return False
+        self.eigen[unit] = action or "stop"
+        return True
+
+    def vreemd_gedwongen(self, forced: dict[str, str | None]) -> list[str]:
+        """The units that stand on a forced charge or discharge that is not Pro's own."""
+        return sorted(k for k, a in forced.items() if a is not None and self.eigen.get(k) != a)
+
+    # ---- someone else
+    def vreemd(self, now: float, unit: str, entity: str, old: Any, new: Any) -> bool:
+        """A command of someone else. True when it is the first one after a quiet period (worth a line in the log)."""
+        first = self.laatst is None or now - self.laatst >= START_QUIET_S
+        self.laatst = now
+        if self.conflict is not None:
+            self.conflict["laatst"] = now
+        if first or self.wat is None:
+            self.wat = {"t": int(now), "eenheid": unit, "entiteit": entity, "oud": old, "nieuw": new, "door": ""}
+        return first
+
+    def recent(self, now: float) -> bool:
+        return self.laatst is not None and now - self.laatst < START_QUIET_S
+
+    def overname(self, now: float, day: str, unit: str, entity: str, old: Any, new: Any) -> None:
+        """Someone else takes over while Pro steers: Pro steps out. A second time on a day Pro already began again by itself stays until the switch is used."""
+        self.laatst = now
+        self.wat = {"t": int(now), "eenheid": unit, "entiteit": entity, "oud": old, "nieuw": new, "door": ""}
+        prev = self.conflict or {}
+        self.conflict = {"t": prev.get("t", now), "vast": bool(prev.get("vast")) or self.hervat_dag == day, "eenheden": sorted({*prev.get("eenheden", []), unit}), "laatst": now}
+        self.eigen[unit] = None  # what this unit stands on now is not Pro's
+
+    def mag_hervatten(self, now: float, forced: dict[str, str | None]) -> bool:
+        c = self.conflict
+        if c is None or c.get("vast"):
+            return False
+        return now - max(float(c.get("laatst") or 0.0), self.laatst or 0.0) >= RESUME_QUIET_S and not self.vreemd_gedwongen(forced)
+
+    def hervat(self, day: str) -> None:
+        self.hervat_dag = day
+        self.conflict = None
+
+    def schakelaar(self) -> None:
+        """The user uses the switch: a fresh start after a take-over. The 10 quiet minutes before starting stay."""
+        self.conflict = None
+
+    def blokkade(self, now: float, steering: bool, forced: dict[str, str | None]) -> str | None:
+        """The reason Pro may not steer now: ``ander_stuurt`` (it passes by itself), ``ander_stuurt_vast`` (the switch has to be used) or None."""
+        if self.conflict is not None:
+            return "ander_stuurt_vast" if self.conflict.get("vast") else "ander_stuurt"
+        if not steering and (self.recent(now) or self.vreemd_gedwongen(forced)):
+            return "ander_stuurt"
+        return None
+
+    def view(self) -> dict[str, Any] | None:
+        """For the report: what changed last, whether it stays, and from when Pro may begin again by itself."""
+        if self.wat is None:
+            return None
+        c = self.conflict
+        return {**self.wat, "uitgestapt": c is not None, "vast": bool(c and c.get("vast")),
+                "weer_vanaf": None if c is None or c.get("vast") else int(float(c.get("laatst") or 0.0) + RESUME_QUIET_S)}
+
+    # ---- storage (only what has to survive a restart; written only when it changes)
+    def to_dict(self) -> dict[str, Any]:
+        c = None if self.conflict is None else {k: self.conflict[k] for k in ("t", "vast", "eenheden", "laatst")}
+        return {"eigen": dict(self.eigen), "conflict": c, "hervat_dag": self.hervat_dag, "wat": self.wat if self.conflict is not None else None}
+
+    def stored_key(self) -> tuple[Any, ...]:
+        """What makes a new write worthwhile: the own actions, the take-over and the day. Not the time of the last command of someone else."""
+        c = self.conflict
+        return (tuple(sorted(self.eigen.items(), key=lambda x: x[0])), None if c is None else (c["t"], c["vast"], tuple(c["eenheden"])), self.hervat_dag)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any] | None, now: float | None = None) -> "Ander":
+        """``now``: the moment of loading. The quiet time of a stored take-over counts again from here: what happened while Pro was not running is not known."""
+        a = cls()
+        if not isinstance(d, dict):
+            return a
+        if isinstance(d.get("eigen"), dict):
+            a.eigen = {str(k): (None if v is None else str(v)) for k, v in d["eigen"].items()}
+        c = d.get("conflict")
+        if isinstance(c, dict) and c.get("t") is not None:
+            a.conflict = {"t": float(c["t"]), "vast": bool(c.get("vast")), "eenheden": [str(x) for x in c.get("eenheden") or []], "laatst": float(c.get("laatst") or c["t"])}
+            if now is not None:
+                a.conflict["laatst"] = max(a.conflict["laatst"], float(now))
+            a.laatst = a.conflict["laatst"]
+        a.hervat_dag = str(d.get("hervat_dag") or "")
+        if isinstance(d.get("wat"), dict):
+            a.wat = dict(d["wat"])
+        return a

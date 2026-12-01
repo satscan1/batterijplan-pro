@@ -1,0 +1,505 @@
+"""Source layer of Batterijplan Pro (no Home Assistant imports): every source (grid, solar, house, battery per unit, EV charger, price,
+solar forecast) is read through this layer, and every source says where it comes from.
+
+Origin of a source:
+* ``eigen``    : Pro reads the sensor you chose itself ("own measurement");
+* ``ems``      : the chosen sensor is a shared EMS Compute Unit (``sensor.ems_*``); it is "via EMS";
+* ``berekend`` : not measured but calculated by Pro (the house: grid + solar - battery - EV charger).
+
+An EMS source that fails (unavailable, unknown or quality "niet-actueel") falls back on the own measurement you gave for it, and then says so
+(``terugval``). Without such a measurement the source is missing: Pro never acts on a stale value. The price comes from the price source (Nord Pool first, see pricesrc.py); a sensor chosen as price source that is an EMS unit is not used for it.
+
+Not connected to the EMS (the switch "Aansluiten op EMS" is off, 30-11-2026, ): Pro reads nothing of another app. No shared unit counts, the fixed
+names are not subscribed, and only the sensors you chose and your own measurements are read.
+
+Read only: nothing here writes or controls anything.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable
+
+try:  # package import (Home Assistant) or flat import (offline tests)
+    from . import ems_koppeling, suite
+    from .battery import BAD, number
+    from .const import (SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0)
+    from .const import (CONF_EMS_AANSLUITEN, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP, SUITE_MAX_CADANS,
+                        SUITE_UNIT_MAP)
+except ImportError:  # pragma: no cover
+    import ems_koppeling  # type: ignore[no-redef]
+    import suite  # type: ignore[no-redef]
+    from battery import BAD, number  # type: ignore[no-redef]
+    from const import SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0  # type: ignore[no-redef]
+    from const import (CONF_EMS_AANSLUITEN, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP,  # type: ignore[no-redef]
+                       SUITE_MAX_CADANS, SUITE_UNIT_MAP)
+
+EIGEN, EMS, BEREKEND = "eigen", "ems", "berekend"
+ACTUEEL, NIET_ACTUEEL, ONTBREEKT = "actueel", "niet-actueel", "ontbreekt"
+STALE_NET_S = 600.0  # a grid meter that is not updated for this long is "verouderd" (outdated): only the grid meter, a solar sensor at 0 W at night does not change either
+BAD_QUALITY = frozenset({"niet-actueel", "niet actueel", "ontbreekt", "onbekend"})  # CU quality values that mean "do not act on this value"
+POWER = {  # kind -> (setting of the chosen sensor, setting of the own measurement to fall back on)
+    "net": (CONF_SENSOR_NET, CONF_SENSOR_NET_OWN), "zon": (CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN), "laadpaal": (CONF_SENSOR_EV, CONF_SENSOR_EV_OWN)}
+
+
+@dataclass
+class Reading:
+    soort: str  # net | zon | huis | laadpaal | batterij_<unit> | prijs | zonvoorspelling
+    entiteit: str  # the entity really used ("" = none chosen / calculated)
+    herkomst: str  # eigen | ems | berekend
+    kwaliteit: str  # actueel | niet-actueel | ontbreekt
+    terugval: bool = False  # a source that fell back on the own measurement (an EMS unit that failed, or a sensor that failed)
+    waarde: float | None = None  # W for the power sources
+    leeftijd_s: float | None = None  # seconds since the sensor was last updated (only known for what is judged on its age)
+
+
+EMS_IDS: set[str] = set()  # units found by their ``ems_naam`` (step B): they count as "via EMS" like a ``sensor.ems_*`` unit
+
+
+def is_ems(entity_id: str) -> bool:
+    return str(entity_id or "").startswith(EMS_PREFIX) or str(entity_id or "") in EMS_IDS
+
+
+class SourceLayer:
+    def __init__(self, state: Callable[[str], "str | None"], attrs: Callable[[str], dict[str, Any]], pro: Callable[[], dict[str, Any]],
+                 suite_map: dict[str, str] | None = None, unit_map: dict[str, str] | None = None, max_cadans: dict[str, int] | None = None,
+                 age: "Callable[[str], float | None] | None" = None) -> None:
+        self._state, self._attrs, self._pro = state, attrs, pro
+        self._age = age or (lambda _e: None)  # entity id -> seconds since its last update (None = not known)
+        self.suite_map = dict(SUITE_MAP if suite_map is None else suite_map)  # kind -> the fixed name of the shared unit (ARCHITECTUUR.md, "vaste namen")
+        self.unit_map = dict(SUITE_UNIT_MAP if unit_map is None else unit_map)  # per battery unit: the fixed names with {unit}
+        self.max_cadans = dict(SUITE_MAX_CADANS if max_cadans is None else max_cadans)  # the slowest cadence (seconds) Pro accepts per stream
+        self.suite_info: dict[str, Any] = {"aanwezig": False, "eenheden": 0, "contract_versies": []}  # the EMS service seen from the contract (set by the coordinator)
+        self.price_id = ""  # the price sensor in use (set by the coordinator)
+        self.forecast_ids: list[str] = []  # the solar forecast sensors in use (set by the coordinator)
+        self.units: tuple[Any, ...] = ()  # the unit specs of the battery adapter (their soc and power entities can be served by shared units)
+        self.ems_lees: "Callable[[str], tuple[float | None, str]] | None" = None  # koppeling v1.1 (21-11-2026): ems_naam -> (number, entity id) of another app; None = not connected: nothing is read from other apps
+        self.ems_tekst: "Callable[[str], tuple[str | None, str, dict[str, Any]]] | None" = None  # ems_naam -> (text, entity id, attributes); None = not connected
+        self.ems_voorrang: "Callable[[], dict[str, Any]] | None" = None  # the answer of the Hub (``ems_koppeling.lees_voorrang``); None = not connected: Pro uses its own rule
+        self._unit_found: dict[str, dict[str, str]] = {}
+        self.ems_gebruikt: dict[str, str] = {}  # ems_naam -> the entity id that served it just now (for ``bronnen`` of the shared units)
+
+    @property
+    def verbonden(self) -> bool:
+        """Connected to the EMS (the switch "Aansluiten op EMS"). False = nothing of another app is read."""
+        return bool(self._pro().get(CONF_EMS_AANSLUITEN))
+
+    def suite_id(self, kind: str) -> str:
+        """The shared unit named for ``kind`` ("" = none, or not connected to the EMS)."""
+        return self.suite_map.get(kind, "") if self.verbonden else ""
+
+    # ---- the shared unit behind a name: does it exist, follow the contract, is it fresh and fast enough for Pro
+    def shared(self, entity_id: str, kind: str, need: str = "number") -> dict[str, Any] | None:
+        """The shared unit ``entity_id`` as a source for ``kind``: None when it does not exist or does not follow the contract (then it is not a unit of the
+        suite). Otherwise its cadence, quality, value and ``reden``: "" = usable, "traag" = calculated too slowly for Pro (the own measurement stays in use,
+        nothing failed), "uitval" = no usable value now (the own measurement takes over and says so). ``need``: "number" (state), "text" (state), "attr:<name>"."""
+        if not self.verbonden or not entity_id or not suite.is_contract_unit(self._attrs(entity_id)):
+            return None
+        a = self._attrs(entity_id)
+        cad = a.get("cadans_seconden")
+        out: dict[str, Any] = {"id": entity_id, "cadans_seconden": cad, "kwaliteit": a.get("kwaliteit"), "waarde": None, "reden": ""}
+        lim = self.max_cadans.get(kind)
+        try:
+            slow = lim is not None and float(cad) > lim
+        except (TypeError, ValueError):
+            slow = True  # no cadence published: Pro cannot tell how fresh the value is
+        if slow:
+            out["reden"] = "traag"
+            return out
+        stale = str(a.get("kwaliteit") or "").strip().lower() in BAD_QUALITY
+        raw = self._state(entity_id)
+        if need == "number":
+            v = self._watt(entity_id) if kind not in ("batterij_soc", "capaciteit_gemeten", "prijs") else number(self._state, entity_id)
+            out["waarde"] = None if stale else v
+        elif need == "text":
+            out["waarde"] = None if (stale or raw is None or str(raw) in BAD) else str(raw)
+        else:  # "attr:<name>": the unit is usable when it carries that attribute (the same layout as the own source) and a state
+            out["waarde"] = None if (stale or raw is None or str(raw) in BAD or not a.get(need[5:])) else a.get(need[5:])
+        if out["waarde"] is None:
+            out["reden"] = "uitval"
+        return out
+
+    # ---- the state getter the battery adapter reads through: a shared unit of a battery unit is used by itself, with the own entity as fallback
+    def get_state(self, entity_id: str) -> "str | None":
+        for u in self.units:
+            for what, kind, own in (("soc", "batterij_soc", getattr(u, "soc", None)), ("vermogen", "batterij_vermogen", getattr(u, "power", None))):
+                if own == entity_id and what in self.unit_map:
+                    e = self.shared(self.unit_entity(what, u.key), kind)
+                    if e is not None and e["reden"] == "" and e["waarde"] is not None:
+                        return str(e["waarde"])
+        return self._state(entity_id)
+
+    def _entity(self, kind: str) -> tuple[str, str]:
+        a, b = POWER[kind]
+        p = self._pro()
+        return str(p.get(a) or ""), str(p.get(b) or "")
+
+    def has(self, kind: str) -> bool:
+        """A source is chosen (the sensor or its own measurement), or the suite has a usable shared unit for it."""
+        return any(self._entity(kind)) or (self.ems_unit(kind) or {}).get("reden") == ""
+
+    def _watt(self, entity_id: str) -> float | None:
+        v = number(self._state, entity_id)
+        if v is None:
+            return None
+        return v * 1000 if str(self._attrs(entity_id).get("unit_of_measurement") or "").lower() == "kw" else v
+
+    def _usable(self, entity_id: str, check_age: bool = False) -> tuple[float | None, str, float | None]:
+        """(value in W, quality, age in seconds) of one sensor; an EMS unit that says its value is stale or missing gives no value; with ``check_age`` (the grid meter) a value that has not been
+        updated for ``STALE_NET_S`` is outdated and gives no value either."""
+        v = self._watt(entity_id)
+        age = self._age(entity_id) if check_age else None
+        if v is None:
+            return None, ONTBREEKT, age
+        if is_ems(entity_id) and str(self._attrs(entity_id).get("kwaliteit") or "").strip().lower() in BAD_QUALITY:
+            return None, NIET_ACTUEEL, age
+        if check_age and age is not None and age > STALE_NET_S:
+            return None, NIET_ACTUEEL, age
+        return v, ACTUEEL, age
+
+    def ems_unit(self, kind: str) -> dict[str, Any] | None:
+        """The shared unit named for this source (``suite_map``) with its state; see ``shared``. None when it does not exist or does not follow the contract."""
+        return self.shared(self.suite_map.get(kind, ""), kind) if kind in POWER or kind == "huis" else None
+
+    def ems_value(self, kind: str) -> float | None:
+        """The value of a shared unit that is usable now (W), else None."""
+        e = self.ems_unit(kind)
+        return e["waarde"] if e is not None and e["reden"] == "" else None
+
+    def ev_switch_id(self) -> str:
+        """The chosen on/off sensor of the car (binary_sensor or input_boolean), "" = none chosen."""
+        return str(self._pro().get(CONF_SENSOR_EV_ON) or "").strip()
+
+    def ev_switch(self) -> bool | None:
+        """The on/off sensor of the car: True = on (the car charges), False = off, None = none chosen or no usable state (unknown, unavailable, missing: the next source takes over)."""
+        e = self.ev_switch_id()
+        raw = None if not e else self._state(e)
+        v = "" if raw is None else str(raw).strip().lower()
+        return True if v == "on" else False if v == "off" else None
+
+    def ems_session(self) -> bool | None:
+        """HESC's charging session: True = the car charges, False = not, None = no usable shared unit (Pro recognises the car itself)."""
+        if self.ems_tekst is not None:  # connected: the unit with ``ems_naam`` ems.ev.laadt (ja / nee) first
+            v, eid, _a = self.ems_tekst("ems.ev.laadt")
+            if v in ("ja", "nee"):
+                self.ems_gebruikt["ems.ev.laadt"] = eid
+                return v == "ja"
+            self.ems_gebruikt.pop("ems.ev.laadt", None)
+        e = self.shared(self.suite_map.get("laadsessie", ""), "laadsessie", "text")
+        if e is None or e["reden"] != "":
+            return None
+        return str(e["waarde"]).strip().lower() == "laadt"
+
+    def ems_price_id(self) -> str:
+        """The shared price unit when it is usable (the same layout as the Nord Pool sensor: ``raw_today``), else "" (Pro reads the Nord Pool sensor)."""
+        m = self.suite_map.get("prijs", "")
+        e = self.shared(m, "prijs", "attr:raw_today")
+        return m if e is not None and e["reden"] == "" else ""
+
+    def ems_forecast_id(self) -> str:
+        """The shared solar forecast when it is usable (the same layout as Solcast: ``detailedForecast``), else ""."""
+        m = self.suite_map.get("zonvoorspelling", "")
+        e = self.shared(m, "zonvoorspelling", "attr:detailedForecast")
+        return m if e is not None and e["reden"] == "" else ""
+
+    def _ems(self, naam: str) -> float | None:
+        """A number of another app by its ``ems_naam`` (only when connected, contract 1.1 and quality actueel); None = use the own value."""
+        if self.ems_lees is None:
+            return None
+        v, eid = self.ems_lees(naam)
+        if v is None:
+            self.ems_gebruikt.pop(naam, None)
+            return None
+        self.ems_gebruikt[naam] = eid
+        return v
+
+    def refresh_names(self, ems_map: dict[str, str]) -> None:
+        """Step B: where a unit with the ``ems_naam`` of a stream exists, that unit is the shared source of the stream (found by ``ems_naam`` only); where none exists the fixed name stays
+        (and then the own measurement). Called once a minute; an empty map puts everything back."""
+        for kind, naam in SUITE_EMS_NAMEN.items():
+            self.suite_map[kind] = ems_map.get(naam) or _SM0.get(kind, "")
+        for what, tpl in SUITE_EMS_NAMEN_EENHEID.items():
+            found = {str(u.key).lower(): ems_map.get(tpl.format(unit=str(u.key).lower())) for u in self.units}
+            self._unit_found[what] = {k: v for k, v in found.items() if v}
+        EMS_IDS.clear()
+        EMS_IDS.update(v for v in ems_map.values() if v)
+
+    def unit_entity(self, what: str, unit: str) -> str:
+        """The shared unit of one battery for ``soc`` / ``vermogen`` / ``capaciteit_gemeten``: found by ``ems_naam`` first, else the fixed name."""
+        u = str(unit).lower()
+        return self._unit_found.get(what, {}).get(u) or self.unit_map.get(what, "").format(unit=u)
+
+    def voorrang_info(self) -> dict[str, Any] | None:
+        """What the Hub says now (None = not connected)."""
+        return None if self.ems_voorrang is None else self.ems_voorrang()
+
+    def net_ids(self) -> set[str]:
+        """The sensors of the grid meter now: the chosen one, its own measurement and the shared unit (found by ``ems_naam`` or the fixed name). A change of one of them starts a fast control step."""
+        return {e for e in (*self._entity("net"), self.suite_id("net")) if e}
+
+    def ems_capacity_factor(self, key: str) -> dict[str, Any] | None:
+        """The measured capacity of a unit via the EMS, as the figures the battery reading needs (decision C of the Koppelstandaard, 22-11-2026): only when connected, the shared unit is current
+        (contract 1.1, ``kwaliteit`` actueel) AND says ``capaciteit_soort`` = ``gemeten`` (the monitor's own setting is not a measurement: then the own value of Pro counts).
+        ``factor`` = measured / the usable capacity the monitor itself counts with (``bruikbare_capaciteit``), limited to 0.5 .. 1.15: Pro multiplies its nominal capacity by it, so a battery that holds
+        3 % less than the monitor's setting holds 3 % less in the plan, whatever band Pro uses. None = use the own value."""
+        if self.ems_tekst is None:
+            return None
+        v, eid, a = self.ems_tekst(ems_koppeling.capacity_name(key))
+        # (opdracht C-10 coordinator, 23-11-2026) the monitor OWNS the usable capacity: Pro uses its ``bruikbare_capaciteit`` per battery (also when its own state is the setting, not a
+        # measurement); ``gemeten`` is only passed on to show (None when the monitor says it is not measured). None = no current monitor: Pro calculates its own usable capacity.
+        if v is None:
+            return None
+        # Pro counts with the MEASURED capacity of the monitor (``gemeten_capaciteit``: the kWh the battery really holds between its lowest
+        # level and full), not with ``bruikbare_capaciteit`` (the setting: nominal x (100 - 11 %)), also while the monitor's own state is still the setting. No measurement = the own value of Pro.
+        gem, bruik = number(lambda _e: str(a.get("gemeten_capaciteit")), "x"), number(lambda _e: str(a.get("bruikbare_capaciteit")), "x")
+        if gem is None or gem <= 0:
+            return None
+        self.ems_gebruikt[ems_koppeling.capacity_name(key)] = eid
+        return {"gemeten": gem, "bruikbaar": bruik, "entiteit": eid}
+
+    def ems_capacity(self, key: str) -> float | None:
+        """kWh via ``ems.batterij.capaciteit_<unit>`` of another app, only when connected (shown; the plan uses it through ``ems_capacity_factor``)."""
+        v = self._ems(ems_koppeling.capacity_name(key))
+        return v if v is not None and v > 0 else None
+
+    def ems_cycles(self, key: str) -> float | None:
+        v = self._ems(ems_koppeling.cycles_name(key))
+        return v if v is not None and v >= 0 else None
+
+    def cycles_total(self, key: str) -> tuple[float | None, str | None]:
+        """The total cycles of a unit since purchase and where they come from: ``ems`` (the shared unit of the battery monitor, connected and current), else ``eigen`` (the own sensor ``cycles`` of the
+        monitor), else (None, None). Used for the wear and the warranty ; with neither of them Pro counts with its own wear book."""
+        v = self.ems_cycles(key)
+        if v is not None:
+            return v, "ems"
+        spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
+        pre = getattr(spec, "monitor", None)
+        own = number(self._state, pre + "cycles") if pre else None
+        return (own, "eigen") if own is not None and own >= 0 else (None, None)
+
+    def monitor_age_years(self, key: str) -> float | None:
+        """The age of the battery in years as the monitor counts it from the purchase date (attribute ``age_years`` of its sensor ``expected_capacity``); None when the monitor is not there or has no purchase date."""
+        spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
+        pre = getattr(spec, "monitor", None)
+        if not pre:
+            return None
+        try:
+            v = float((self._attrs(pre + "expected_capacity") or {}).get("age_years"))
+        except (TypeError, ValueError):
+            return None
+        return v if v > 0 else None
+
+    def measured_capacity(self, key: str) -> float | None:
+        """The real (measured) capacity of a battery unit in kWh from the shared unit of the battery monitor, only to SHOW; None when there is none."""
+        v_ems = self.ems_capacity(key)
+        if v_ems is not None:
+            return v_ems
+        e = self.shared(self.unit_map.get("capaciteit_gemeten", "").format(unit=str(key).lower()), "capaciteit_gemeten")
+        if e is not None and e["reden"] == "":
+            return e["waarde"]
+        spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
+        v = number(self._state, getattr(spec, "measured", None))
+        return v if v is not None and v > 0 else None
+
+    def read(self, kind: str) -> Reading:
+        """The source with its origin. A usable shared unit of the suite is used by itself, with the own measurement as fallback (and the label says so);
+        a unit that is too slow or does not exist changes nothing: the own measurement or the sensor you chose."""
+        e = self.ems_unit(kind)
+        own_r = self._read_chosen(kind)
+        if e is None or e["reden"] == "traag":
+            return own_r
+        if e["reden"] == "":
+            return Reading(kind, e["id"], EMS, ACTUEEL, False, e["waarde"])
+        if own_r.waarde is not None:
+            return Reading(kind, own_r.entiteit, EMS, own_r.kwaliteit, True, own_r.waarde)
+        return Reading(kind, e["id"], EMS, NIET_ACTUEEL, False, None)
+
+    def _read_chosen(self, kind: str) -> Reading:
+        if kind not in POWER:
+            return Reading(kind, "", EIGEN, ONTBREEKT)
+        main, own = self._entity(kind)
+        if not main and not own:
+            return Reading(kind, "", EIGEN, ONTBREEKT)
+        chk = kind == "net"  # only the grid meter is judged on its age
+        if not main:  # only an own measurement is chosen
+            v, q, age = self._usable(own, chk)
+            return Reading(kind, own, EIGEN, q, False, v, age)
+        origin = EMS if is_ems(main) else EIGEN
+        v, q, age = self._usable(main, chk)
+        if v is not None:
+            return Reading(kind, main, origin, q, False, v, age)
+        if own and own != main:  # the chosen sensor failed (EMS unit, or any sensor that has no value or is outdated): the own measurement, and it says so
+            v2, q2, age2 = self._usable(own, chk)
+            if v2 is not None:
+                return Reading(kind, own, origin, q2, True, v2, age2)
+        return Reading(kind, main, origin, q, False, None, age)
+
+    def power(self, kind: str) -> float | None:
+        return self.read(kind).waarde
+
+    def entity_ids(self) -> list[str]:
+        """Every sensor that is read (to track their changes): the chosen ones, the own measurements and the shared units named by the suite."""
+        out: list[str] = []
+        for k in POWER:
+            out += [e for e in (*self._entity(k), self.suite_id(k)) if e and e not in out]
+        out += [e for e in (self.suite_id(k) for k in ("huis", "laadsessie", "prijs", "zonvoorspelling")) if e and e not in out]
+        if self.ev_switch_id() and self.ev_switch_id() not in out:
+            out.append(self.ev_switch_id())  # the on/off sensor of the car
+        for u in self.units if self.verbonden else ():
+            out += [x for x in (self.unit_entity(w, u.key) for w in ("soc", "vermogen", "capaciteit_gemeten")) if x and x not in out]
+        return out
+
+    def alerts(self) -> list[dict[str, Any]]:
+        """The chosen sources that have failed: ``probleem`` is ``ontbreekt`` (no value) or ``verouderd`` (the grid meter is not updated any more), ``minuten`` the age when known,
+        ``terugval`` whether the own measurement replaces it, ``veilig_standby`` whether the batteries wait (the grid meter without a replacement). Empty when all is well."""
+        out: list[dict[str, Any]] = []
+        for k in ("net", "zon", "laadpaal"):
+            if not self.has(k):
+                continue
+            r = self.read(k)
+            if r.waarde is not None and not r.terugval:
+                continue
+            main, _own = self._entity(k)
+            q, age = r.kwaliteit, r.leeftijd_s
+            if r.terugval and main:  # a replacement is used: why was the chosen sensor not used
+                _v, q, age = self._usable(main, k == "net")
+            out.append({"soort": k, "probleem": "verouderd" if q == NIET_ACTUEEL else "ontbreekt", "minuten": None if age is None or q != NIET_ACTUEEL else int(age // 60),
+                        "entiteit": main or r.entiteit, "terugval": r.terugval and r.waarde is not None, "veilig_standby": k == "net" and r.waarde is None})
+        return out
+
+    # ---- the overview shown in the panel
+    @staticmethod
+    def _note(e: dict[str, Any]) -> dict[str, Any]:
+        return {"id": e["id"], "cadans_seconden": e["cadans_seconden"], "kwaliteit": e["kwaliteit"], "bruikbaar": e["reden"] == "", "reden": e["reden"]}
+
+    def report(self, units: list[Any], adapter_units: tuple[Any, ...], house: float | None, house_source: str = "berekend", ev_session: bool | None = None) -> list[dict[str, Any]]:
+        """One row per source: what it is, the sensor, its origin, its quality and its value. ``units``: the unit readings of the battery."""
+        rows: list[dict[str, Any]] = []
+        for k in ("net", "zon", "laadpaal"):
+            if not self.has(k):
+                continue
+            r = self.read(k)
+            row = {"soort": k, "entiteit": r.entiteit, "herkomst": r.herkomst, "kwaliteit": r.kwaliteit, "terugval": r.terugval, "waarde": None if r.waarde is None else round(r.waarde)}
+            if r.leeftijd_s is not None and r.kwaliteit == NIET_ACTUEEL:
+                row["leeftijd_min"] = int(r.leeftijd_s // 60)
+            e = self.ems_unit(k)
+            if e is not None:  # the suite has a unit for this source: say which one, how often it is calculated and whether Pro can use it
+                row["ems_beschikbaar"] = self._note(e)
+            rows.append(row)
+        hrow = {"soort": "huis", "entiteit": self.suite_map.get("huis", "") if house_source == EMS else "", "herkomst": house_source, "kwaliteit": ACTUEEL if house is not None else ONTBREEKT,
+                "terugval": False, "waarde": None if house is None else round(house)}
+        he = self.ems_unit("huis")
+        if he is not None:
+            hrow["ems_beschikbaar"] = self._note(he)
+        rows.append(hrow)
+        # the charging session of HESC (audit decision 22-11-2026): only when HESC is there. The row names the unit that is really used (``ems.ev.laadt`` by its ems_naam, else the fixed name when that
+        # entity exists); a fixed name that does not exist (sensor.ems_laadpaal_sessie) is never shown as a source; without HESC the row is not there at all (neutral)
+        se = self.shared(self.suite_map["laadsessie"], "laadsessie", "text") if self.suite_map.get("laadsessie") else None
+        if se is not None or ev_session is not None:
+            ses_ent = self.ems_gebruikt.get("ems.ev.laadt") or (self.suite_map.get("laadsessie", "") if se is not None and ev_session is not None else "")
+            srow = {"soort": "laadsessie", "entiteit": ses_ent if ev_session is not None else "", "herkomst": EMS if ev_session is not None else EIGEN,
+                    "kwaliteit": ACTUEEL, "terugval": False, "waarde": None}
+            if se is not None:
+                srow["ems_beschikbaar"] = self._note(se)
+            rows.append(srow)
+        names = {u.key: u for u in adapter_units}
+        for u in units:
+            spec = names.get(u.key)
+            ok = u.soc is not None and u.power_w is not None
+            used = [w for w, own in (("soc", getattr(spec, "soc", None)), ("vermogen", getattr(spec, "power", None))) if own and self.get_state(own) != self._state(own)]
+            uid = u.key.lower()
+            row = {"soort": f"batterij_{uid}", "entiteit": getattr(spec, "soc", "") or "", "herkomst": EIGEN, "kwaliteit": ACTUEEL if ok else ONTBREEKT, "terugval": False,
+                   "waarde": None if u.power_w is None else round(u.power_w)}
+            ses = [self.shared(self.unit_entity(w, uid), k) for w, k in (("soc", "batterij_soc"), ("vermogen", "batterij_vermogen")) if w in self.unit_map]
+            ses = [x for x in ses if x is not None]
+            if ses:
+                row["ems_beschikbaar"] = self._note(max(ses, key=lambda x: 0 if x["reden"] == "" else 1 if x["reden"] == "uitval" else 2))
+                if used:
+                    row["herkomst"], row["entiteit"] = EMS, self.unit_entity("soc", uid)
+                elif any(x["reden"] == "uitval" for x in ses):
+                    row["herkomst"], row["terugval"] = EMS, True
+            mc = self.measured_capacity(u.key)
+            row["gemeten_kwh"] = None if mc is None else round(mc, 2)
+            if self.ems_lees is not None:  # connected to the EMS: say per figure where it comes from (koppeling v1.1, section 5.5)
+                cy = self.ems_cycles(u.key)
+                pre = getattr(spec, "monitor", None)
+                own_cy = number(self._state, pre + "cycles") if pre else None  # the own value of the battery monitor (marstek_capacity_monitor) when the EMS has none
+                row["gemeten_bron"] = None if mc is None else ("ems" if self.ems_capacity(u.key) is not None else "eigen")
+                row["cycli"] = None if (cy if cy is not None else own_cy) is None else round(cy if cy is not None else own_cy, 1)
+                row["cycli_bron"] = None if row["cycli"] is None else ("ems" if cy is not None else "eigen")
+            rows.append(row)
+        vr = self.voorrang_info()
+        if vr is not None:  # connected to the EMS (step B): where the priority for the car and the home battery comes from
+            rows.append({"soort": "voorrang", "entiteit": vr.get("entiteit") or "", "herkomst": EMS if vr.get("waarde") else EIGEN, "kwaliteit": ACTUEEL if vr.get("waarde") else ONTBREEKT,
+                         "terugval": False, "waarde": None, "voorrang_bron": "ems" if vr.get("waarde") else "eigen"})
+        p = self.price_id
+        pv = str(self._state(p) or "") if p else ""
+        prow = {"soort": "prijs", "entiteit": p, "herkomst": EMS if p and p == self.suite_map.get("prijs") else EIGEN, "kwaliteit": ACTUEEL if p and pv not in BAD else ONTBREEKT,
+                "terugval": False, "waarde": None}
+        pe = self.shared(self.suite_map.get("prijs", ""), "prijs", "attr:raw_today")
+        if pe is not None:
+            prow["ems_beschikbaar"] = self._note(pe)
+            if pe["reden"] == "uitval":
+                prow["herkomst"], prow["terugval"] = EMS, True
+        rows.append(prow)
+        fc = [e for e in self.forecast_ids if self._state(e) is not None]
+        frow = {"soort": "zonvoorspelling", "entiteit": ", ".join(self.forecast_ids), "herkomst": EMS if self.forecast_ids and self.forecast_ids[0] == self.suite_map.get("zonvoorspelling") else EIGEN,
+                "kwaliteit": ACTUEEL if fc else ONTBREEKT, "terugval": False, "waarde": None}
+        fe = self.shared(self.suite_map.get("zonvoorspelling", ""), "zonvoorspelling", "attr:detailedForecast")
+        if fe is not None:
+            frow["ems_beschikbaar"] = self._note(fe)
+            if fe["reden"] == "uitval":
+                frow["herkomst"], frow["terugval"] = EMS, True
+        rows.append(frow)
+        return rows
+
+
+# ---- the message in Home Assistant (Meldingen) when a source fails, in plain language
+_NAMES = {"nl": {"net": "netmeter", "zon": "zonsensor", "laadpaal": "laadpaalsensor"}, "en": {"net": "grid meter", "zon": "solar sensor", "laadpaal": "EV charger sensor"},
+          "de": {"net": "Netzzähler", "zon": "Solarsensor", "laadpaal": "Ladestationssensor"}}
+
+
+def melding_tekst(a: dict[str, Any], lang: str = "nl") -> dict[str, str]:
+    """Title and text of the message for one failed source (alert of ``SourceLayer.alerts``). No technical words but the name of the sensor."""
+    lg = lang if lang in _NAMES else "en"
+    naam = _NAMES[lg].get(a["soort"], a["soort"])
+    ent, minuten = a.get("entiteit") or "", a.get("minuten")
+    if lg == "nl":
+        wat = f"is al {minuten} minuten niet bijgewerkt" if a["probleem"] == "verouderd" and minuten is not None else "is te oud" if a["probleem"] == "verouderd" else "geeft geen waarde meer"
+        gevolg = ("Pro gebruikt nu je eigen meting als vervanging." if a.get("terugval") else "Pro laat de batterijen veilig in stand-by tot de meting terug is." if a.get("veilig_standby")
+                  else "Pro rekent verder zonder deze meting.")
+        return {"titel": f"Batterijplan Pro: de {naam} valt weg", "tekst": f"De {naam} ({ent}) {wat}. {gevolg} Kies zo nodig een andere sensor in Instellingen, onder Sensoren. Deze melding verdwijnt vanzelf als de meting terug is."}
+    if lg == "de":
+        wat = f"wurde seit {minuten} Minuten nicht aktualisiert" if a["probleem"] == "verouderd" and minuten is not None else "ist veraltet" if a["probleem"] == "verouderd" else "liefert keinen Wert mehr"
+        gevolg = ("Pro nutzt jetzt deine eigene Messung als Ersatz." if a.get("terugval") else "Pro lässt die Batterien sicher im Standby, bis die Messung zurück ist." if a.get("veilig_standby")
+                  else "Pro rechnet ohne diese Messung weiter.")
+        return {"titel": f"Batterijplan Pro: {naam} fällt aus", "tekst": f"Der {naam} ({ent}) {wat}. {gevolg} Wähle bei Bedarf einen anderen Sensor unter Einstellungen, Sensoren. Diese Meldung verschwindet von selbst, wenn die Messung zurück ist."}
+    wat = f"has not been updated for {minuten} minutes" if a["probleem"] == "verouderd" and minuten is not None else "is outdated" if a["probleem"] == "verouderd" else "no longer gives a value"
+    gevolg = ("Pro now uses your own measurement instead." if a.get("terugval") else "Pro keeps the batteries safely on standby until the measurement is back." if a.get("veilig_standby")
+              else "Pro carries on without this measurement.")
+    return {"titel": f"Batterijplan Pro: the {naam} dropped out", "tekst": f"The {naam} ({ent}) {wat}. {gevolg} Choose another sensor in Settings, under Sensors, if needed. This message goes away by itself when the measurement is back."}
+
+
+class SourceWatch:
+    """When to tell and when to take the message away. A failure must last ``AFTER_S`` seconds before Pro tells it (a blink is not a failure), it is told once per event, and the message
+    goes away when the source is back. ``step(now, alerts)`` returns the actions: ("maak", notification id, alert) and ("weg", notification id, None)."""
+
+    AFTER_S = 120.0
+
+    def __init__(self) -> None:
+        self.first: dict[str, float] = {}
+        self.told: set[str] = set()
+
+    def step(self, now: float, alerts: list[dict[str, Any]]) -> list[tuple[str, str, Any]]:
+        out: list[tuple[str, str, Any]] = []
+        present = {a["soort"]: a for a in alerts}
+        for soort, a in present.items():
+            t0 = self.first.setdefault(soort, now)
+            if soort not in self.told and now - t0 >= self.AFTER_S:
+                self.told.add(soort)
+                out.append(("maak", f"batterijplan_pro_bron_{soort}", a))
+        for soort in [k for k in self.first if k not in present]:
+            del self.first[soort]
+            if soort in self.told:
+                self.told.discard(soort)
+                out.append(("weg", f"batterijplan_pro_bron_{soort}", None))
+        return out

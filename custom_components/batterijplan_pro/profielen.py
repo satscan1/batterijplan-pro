@@ -1,0 +1,379 @@
+"""Battery profiles of Batterijplan Pro (no Home Assistant imports): one profile per battery model, and what is known per kind of control .
+
+A profile is data. It says how a model is recognised and steered, and what is known of it beforehand. Every field names its source in ``Profile.bron`` ("opdracht": the order of the user
+of 20-11-2026; "bestaand": already in Pro and checked against real hardware; "ontwerp": a choice of Pro itself, not measured yet; "onbekend": not found anywhere, so ``None``).
+A field that is ``None`` is unknown: it shows as "unknown, fill in" and Pro never calculates with an invented number. Only Marstek has entity names (``roles``) and is ``gecontroleerd``:
+for every other brand no entity names exist in this code base, so the user chooses them (``custom_profile``) until a checked profile arrives (the "Nieuw apparaat" message).
+
+Four kinds of control (``KINDS``): 1 one set point in W, 2 forced charge or discharge (mode + power, sometimes a target level), 3 work mode + limits, 4 read only. Marstek is kind 1 by decision, but its
+writes stay what they are (mode + forcible action + two forcible powers): ``schrijfwijze`` is "marstek" and ``executor.commands`` writes it exactly as before (test_marstek_ongewijzigd.py).
+
+``batteries.MARSTEK`` is built from the Marstek profiles here with the same regular expressions, letter for letter.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+# ---- kinds of control -------------------------------------------------------------------------------------------------------------------------------------------------------------
+KIND_SETPOINT, KIND_FORCED, KIND_WORKMODE, KIND_READONLY = 1, 2, 3, 4
+KINDS: dict[int, dict[str, Any]] = {
+    # reaction_s: how long a battery of this kind takes to follow a new order (design value, not measured; Pro should measure it later)
+    # min_interval_s: the shortest time between two writes to one unit; per_second: can Nul op de Meter regulate per second (else only per quarter, with slow follow-up)
+    KIND_SETPOINT: {"naam": "instelpunt", "reactie_s": 3.0, "min_interval_s": 5.0, "per_seconde": True, "bron": "ontwerp"},
+    KIND_FORCED: {"naam": "geforceerd", "reactie_s": 30.0, "min_interval_s": 60.0, "per_seconde": False, "bron": "ontwerp"},
+    KIND_WORKMODE: {"naam": "werkmodus", "reactie_s": 120.0, "min_interval_s": 900.0, "per_seconde": False, "bron": "ontwerp"},
+    KIND_READONLY: {"naam": "alleen_uitlezen", "reactie_s": None, "min_interval_s": None, "per_seconde": None, "bron": "ontwerp"},
+}
+WRITE_WAYS = ("marstek", "instelpunt", "geforceerd", "werkmodus", "modbus_anker", "dienst", "geen")
+SIGN_CHARGE_PLUS, SIGN_CHARGE_MINUS = "+laden", "-laden"  # the sign of the battery power a brand reports: Pro itself always counts plus = charging
+SUPPLIER_KEY = "leverancier"  # a battery the supplier steers (Tibber Smart Battery on Solis, Zonneplan Nexus): read only, calculated along
+
+NUMERIC_FIELDS = ("capacity_kwh", "max_charge_w", "max_discharge_w", "soc_min", "soc_max", "standby_w", "rte", "warranty_cycles", "warranty_years", "reaction_s", "min_step_w", "phases")
+INFO_FIELDS = ("capacity_kwh", "max_charge_w", "max_discharge_w", "soc_min", "soc_max", "standby_w", "rte", "warranty_cycles", "warranty_years", "reaction_s", "min_step_w", "phases")
+
+
+@dataclass(frozen=True)
+class Reg:
+    """How a brand is recognised in the entity registry (not by entity id, which depends on the name of the device): the platform, the model of the device, and per role the domain and the
+    keys (the translation key, or the end of the unique id, or the original name, written in lower case with underscores). Entities are grouped per device; an entity belongs to the role of its
+    LONGEST matching key. ``require``: the roles a device must have to count as a battery of this brand."""
+
+    platforms: tuple[str, ...] = ()  # () = any platform (a brand that is set up with a package of Modbus and template entities)
+    device_model: str = ""  # pattern of the model of the device ("" = any)
+    zonder_apparaat: bool = False  # entities without a device count too (a package of template entities has none)
+    require: tuple[str, ...] = ("soc",)
+    roles: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)  # role -> ("domain" or "domain|domain", keys)
+
+
+@dataclass(frozen=True)
+class Profile:
+    """One battery model. ``None`` = unknown."""
+
+    key: str
+    merk: str  # brand key
+    merk_label: str
+    model: str
+    variant: str = ""
+    soort: int = KIND_READONLY
+    schrijfwijze: str = "geen"
+    transport: str = "ha"  # ha (entities of an integration of the user) | modbus (an own Modbus TCP connection)
+    roles: dict[str, tuple[str, str]] = field(default_factory=dict)  # role -> (entity domain, end of the object id); empty = the user chooses the entities
+    match: str = ""  # pattern in the text of the device (name, model) that recognises this model
+    naam_hint: str = ""  # pattern in the text of a device that hints at the brand (only used to preselect a profile, never to steer)
+    capacity_kwh: float | None = None
+    max_charge_w: float | None = None
+    max_discharge_w: float | None = None
+    soc_min: float | None = None
+    soc_max: float | None = None
+    standby_w: float | None = None
+    rte: float | None = None  # start value of the round-trip efficiency (factory); Pro learns the real one from the counters later
+    warranty_cycles: float | None = None
+    warranty_years: float | None = None
+    reaction_s: float | None = None
+    min_step_w: float | None = None
+    phases: str | None = None  # "1", "3" or "1/3" (a choice)
+    teken_batterijvermogen: str = SIGN_CHARGE_PLUS
+    ronde: int = 1
+    leverancier: bool = False  # steered by the supplier: read only, label "gestuurd door je leverancier"
+    gecontroleerd: bool = False  # entities and limits checked against a real installation
+    modbus: dict[str, Any] | None = None  # register map of an own Modbus connection
+    registry: Reg | None = None  # recognition in the entity registry (platform + keys per device); None = Marstek (by the end of the entity id) or an own Modbus connection
+    opties: dict[str, str] = field(default_factory=dict)  # known option texts of the select entities: charge, discharge, stop, self, sturen (the option that hands control to Pro), los (the option that gives it back)
+    diensten: dict[str, str] = field(default_factory=dict)  # control by actions of the integration: charge, discharge, charge_soc, discharge_soc, stop -> "domain.service"
+    teken_instelpunt: str | None = None  # the sign of the set point: "+laden" (plus = charging) or "-laden"; None = unknown, then the unit is only read until the user chooses it
+    eenheid_besturing_w: float | None = None  # watts per unit of the power number that is written when its own unit says nothing (1000 when the number is in kW)
+    bijzonderheden: str = ""
+    bron: dict[str, str] = field(default_factory=dict)  # per field: opdracht | bestaand | ontwerp | onbekend
+
+    def kind(self) -> dict[str, Any]:
+        return KINDS[self.soort]
+
+    def value(self, name: str) -> Any:
+        """The value of a numeric field; the reaction time falls back on the one of the kind (design value)."""
+        v = getattr(self, name)
+        if v is None and name == "reaction_s":
+            return self.kind()["reactie_s"]
+        return v
+
+    def source(self, name: str) -> str:
+        if getattr(self, name) is None:
+            return "ontwerp" if name == "reaction_s" and self.kind()["reactie_s"] is not None else "onbekend"
+        return self.bron.get(name, "onbekend")
+
+    @property
+    def can_write(self) -> bool:
+        return self.soort != KIND_READONLY and self.schrijfwijze != "geen" and not self.leverancier
+
+    def label(self) -> str:
+        return " ".join(x for x in (self.merk_label, self.model, self.variant) if x)
+
+    def as_dict(self) -> dict[str, Any]:
+        """What the screens show: every field with its source; unknown stays None (the card says "unknown, fill in")."""
+        out: dict[str, Any] = {"key": self.key, "merk": self.merk, "merk_label": self.merk_label, "model": self.model, "variant": self.variant, "label": self.label(), "soort": self.soort,
+                               "schrijfwijze": self.schrijfwijze, "transport": self.transport, "ronde": self.ronde, "leverancier": self.leverancier, "gecontroleerd": self.gecontroleerd,
+                               "kan_sturen": self.can_write, "teken_batterijvermogen": self.teken_batterijvermogen, "bijzonderheden": self.bijzonderheden, "entiteiten_vast": bool(self.roles)}
+        for f in INFO_FIELDS:
+            out[f] = self.value(f)
+            out[f + "_bron"] = self.source(f)
+        return out
+
+
+def _r(domain: str, tail: str) -> tuple[str, str]:
+    return domain, tail
+
+
+def _k(domain: str, *keys: str) -> tuple[str, tuple[str, ...]]:
+    return domain, keys
+
+
+# ---- Marstek: the roles and the models of batteries.MARSTEK (regular expressions letter for letter as they were) -----------------------------------------------------------------------
+MARSTEK_ROLES: dict[str, tuple[str, str]] = {
+    "soc": _r("sensor", r"_marstek_battery_state_of_charge"), "power": _r("sensor", r"_marstek_battery_power"), "total": _r("sensor", r"_marstek_battery_total_energy"),
+    "cutoff": _r("number", r"_marstek_discharging_cutoff_capacity"), "max_charge": _r("number", r"_marstek_max_charge_power"),
+    "max_discharge": _r("number", r"_marstek_max_discharge_power"),
+    "ctl_mode": _r("select", r"_marstek_rs485_control_mode"), "ctl_action": _r("select", r"_marstek_forcible_charge_discharge"),
+    "ctl_charge_w": _r("number", r"_marstek_forcible_charge_power"), "ctl_discharge_w": _r("number", r"_marstek_forcible_discharge_power"),
+    "temp": _r("sensor", r"_marstek_min_cell_temperature"),
+    "energy_in": _r("sensor", r"_marstek_total_charging_energy"), "energy_out": _r("sensor", r"_marstek_total_discharging_energy"),
+}
+_MB = {"capacity_kwh": "bestaand", "max_charge_w": "bestaand", "max_discharge_w": "bestaand", "standby_w": "bestaand", "soc_min": "onbekend"}
+_M = dict(merk="marstek", merk_label="Marstek", soort=KIND_SETPOINT, schrijfwijze="marstek", roles=MARSTEK_ROLES, standby_w=25.0, gecontroleerd=True, naam_hint=r"marstek|venus",
+          bijzonderheden="Writes mode + forcible action + two forcible powers (kind 1 by decision, written as before). Warranty: table in warranty.py.", bron={**_MB, "standby_w": "bestaand"})
+# the order is the order of the words of the types: the first that matches counts (as in batteries.MARSTEK.types)
+MARSTEK_MODELS: tuple[Profile, ...] = (
+    Profile(key="marstek_b2500_v2", model="B2500", variant="v2", match=r"b2500", capacity_kwh=2.24, **_M),
+    Profile(key="marstek_venus_e_v4", model="Venus E", variant="v4", match=r"venus_?e_?(v_?4|4_0)", capacity_kwh=5.024, **_M),
+    Profile(key="marstek_venus_e_max", model="Venus E", variant="Max", match=r"venus_?e_?max", capacity_kwh=10.048, **_M),
+    Profile(key="marstek_venus_e_pro", model="Venus E", variant="Pro", match=r"venus_?e_?pro", capacity_kwh=2.08, **_M),
+    Profile(key="marstek_venus_e_v3", model="Venus E", variant="v3", match=r"vnse3|venus_?e_?(v_?3|3_0|gen_?3)", capacity_kwh=5.12, max_charge_w=2500.0, max_discharge_w=2500.0, **_M),
+    Profile(key="marstek_venus_d", model="Venus D", match=r"vnsd|venus_?d($|_)", capacity_kwh=2.56, **_M),
+    Profile(key="marstek_venus_c", model="Venus C", match=r"venus_?c($|_)", capacity_kwh=2.56, **_M),
+    Profile(key="marstek_venus_e", model="Venus E", variant="v1/v2", match=r"(^|_)hmg($|_)|venus_?e_?(v_?[12]|2_0)", capacity_kwh=5.12, **_M),
+)
+MARSTEK_TYPE_NAMES = {"marstek_b2500_v2": "B2500 v2", "marstek_venus_e_v4": "Venus E v4", "marstek_venus_e_max": "Venus E Max", "marstek_venus_e_pro": "Venus E Pro", "marstek_venus_e_v3": "Venus E v3",
+                      "marstek_venus_d": "Venus D", "marstek_venus_c": "Venus C", "marstek_venus_e": "Venus E"}  # the type names batteries.MARSTEK has always used (warranty.py looks them up)
+
+# ---- Anker SOLIX over an own Modbus TCP connection ---------------------------------------------------------------------
+ANKER_MODBUS: dict[str, Any] = {
+    "poort": 502, "een_verbinding": True,  # only ONE Modbus connection at a time: a second one is refused
+    "besturing": 10064, "besturing_aan": 3, "besturing_uit": 0,  # 3 = Pro steers, 0 = the battery regulates itself (self-consumption)
+    "vermogen_schrijven": 10071, "vermogen_breedte": "int32", "teken_schrijven": "laden=-P ontladen=+P stop=0",
+    "grens_laden": 10036, "grens_ontladen": 10038,
+    "soc": 10014, "batterijvermogen": 10008, "batterijvermogen_teken": "omgekeerd", "huis": 10010, "net": 10012, "zon": 10002,
+    "teller_laden": 10262, "teller_ontladen": 10264, "teller_factor_kwh": 0.1,
+    "time_out_schrijf_nul": True, "terug_naar_zelfverbruik_s": 30.0, "poll_s": 10.0, "poll_min_s": 5.0,
+}
+_AB = {"soort": "opdracht", "schrijfwijze": "opdracht", "modbus": "opdracht"}
+_A = dict(merk="anker", merk_label="Anker SOLIX", soort=KIND_SETPOINT, schrijfwijze="modbus_anker", transport="modbus", naam_hint=r"anker|solix|solarbank", modbus=ANKER_MODBUS,
+          teken_batterijvermogen=SIGN_CHARGE_MINUS, gecontroleerd=False, bron=_AB,
+          bijzonderheden="Own Modbus TCP connection (port 502), register map delivered by the user, not tested on hardware. Only one Modbus connection at a time.")
+
+# ---- the other round-1 profiles: kind and way of writing from the order of the user (20-11-2026); the registry keys, option texts and actions are those of the public source of the common
+# integrations (delivered by the user as knowledge, 20-11-2026: "bron": "opdracht"); capacity and limits per model stay UNKNOWN (None) --------------------------------------------------------------
+_O = {"soort": "opdracht", "schrijfwijze": "opdracht", "registry": "opdracht", "opties": "opdracht"}
+HUAWEI_REG = Reg(("huawei_solar",), r"^batteries$", False, ("soc", "power"), {
+    "soc": _k("sensor", "storage_state_of_capacity"), "power": _k("sensor", "storage_charge_discharge_power"), "status": _k("sensor", "storage_running_status"),
+    "ctl_work_mode": _k("select", "storage_working_mode_settings"), "max_charge": _k("number", "storage_maximum_charging_power"), "max_discharge": _k("number", "storage_maximum_discharging_power"),
+    "soc_max_batt": _k("number", "storage_charging_cutoff_capacity"), "cutoff": _k("number", "storage_discharging_cutoff_capacity"), "grid_charge_w": _k("number", "storage_power_of_charge_from_grid"),
+    "grid_charge_switch": _k("switch", "storage_charge_from_grid_function")})
+SESSY_REG = Reg(("sessy",), "", False, ("soc", "power_charge", "power_discharge"), {
+    "soc": _k("sensor", "state_of_charge"), "power_charge": _k("sensor", "charge_power"), "power_discharge": _k("sensor", "discharge_power"), "status": _k("sensor", "battery_system_state"),
+    "ctl_work_mode": _k("select", "battery_strategy", "power_strategy"), "ctl_setpoint_w": _k("number", "power_setpoint"), "cutoff": _k("number", "minimum_state_of_charge"),
+    "grid_target_w": _k("number", "grid_target")})
+ZENDURE_REG = Reg((), "", False, ("soc", "power_charge", "power_discharge", "ctl_setpoint_w"), {  # the platform name of the official integration is not given: any platform, recognised by its own keys
+    "soc": _k("sensor", "electric_level"), "power_charge": _k("sensor", "output_pack_power"), "power_discharge": _k("sensor", "pack_input_power"), "huis_uit_w": _k("sensor", "output_home_power"),
+    "ctl_work_mode": _k("select", "operation"), "ctl_setpoint_w": _k("number", "manual_power"), "max_charge": _k("number", "input_limit"), "max_discharge": _k("number", "output_limit"),
+    "cutoff": _k("number", "min_soc"), "soc_max_batt": _k("number", "soc_set"), "ac_mode": _k("select", "ac_mode")})
+ANKER_REG = Reg(("anker_solix_official",), "", False, ("soc", "power_charge", "power_discharge"), {
+    "soc": _k("sensor", "battery_soc"), "power_charge": _k("sensor", "battery_charging_power"), "power_discharge": _k("sensor", "battery_discharging_power"),
+    "energy_in": _k("sensor", "cumulative_charge_energy"), "energy_out": _k("sensor", "cumulative_discharge_energy"),
+    "max_charge": _k("number|sensor", "max_charge_power"), "max_discharge": _k("number|sensor", "max_discharge_power"),
+    "ctl_work_mode": _k("select", "operating_mode"), "ctl_direction": _k("select", "battery_power_direction"), "ctl_setpoint_w": _k("number", "battery_power_setpoint"),
+    "soc_max_batt": _k("number", "charging_limit_soc"), "cutoff": _k("number", "discharge_limit_soc")})
+SUNGROW_REG = Reg((), "", True, ("soc", "ctl_work_mode", "ctl_action"), {  # normally a package of Modbus and template entities: no platform, no device
+    "soc": _k("sensor", "battery_level"), "power": _k("sensor", "battery_power"),
+    "ctl_work_mode": _k("select", "ems_mode", "uid_ems_mode"), "ctl_action": _k("select", "battery_forced_charge_discharge"), "ctl_power_w": _k("number", "battery_forced_charge_discharge_power"),
+    "max_charge": _k("number", "battery_max_charge_power"), "max_discharge": _k("number", "battery_max_discharge_power")})
+FOXESS_REG = Reg(("foxess_modbus",), "", False, ("soc", "ctl_action"), {
+    "soc": _k("sensor", "battery_soc"), "ctl_work_mode": _k("select", "work_mode"), "ctl_action": _k("select", "force_charge_mode"),
+    "ctl_charge_w": _k("number", "force_charge_power"), "ctl_discharge_w": _k("number", "force_discharge_power"),  # these two numbers are in kW
+    "soc_max_batt": _k("number", "force_charge_max_soc"), "cutoff": _k("number", "min_soc"), "soc_max": _k("number", "max_soc"), "cutoff_grid": _k("number", "min_soc_on_grid")})
+_Z = dict(merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=None,
+          opties={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
+          bijzonderheden="HEMS in the Zendure app must be OFF, otherwise two systems steer at once. Charge power = output_pack_power, discharge power = pack_input_power. The sign of the set point manual_power is not given: unknown until the user chooses it.")
+_ANK_REG = dict(merk="anker", merk_label="Anker SOLIX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"anker|solix|solarbank", registry=ANKER_REG, bron=_O,
+                opties={"sturen": "third_party_control", "charge": "charge", "discharge": "discharge"},
+                bijzonderheden="Through entities of the official Anker SOLIX integration: operating_mode third_party_control hands control to Pro, battery_power_direction (charge or discharge) plus the set point battery_power_setpoint (a power, never negative).")
+PROFILES_OTHER: tuple[Profile, ...] = (
+    Profile(key="zendure_solarflow_800", model="SolarFlow", variant="800", **_Z),
+    Profile(key="zendure_solarflow_1600_ac_plus", model="SolarFlow", variant="1600 AC+", **_Z),
+    Profile(key="zendure_solarflow_2400_ac", model="SolarFlow", variant="2400 AC", **_Z),
+    Profile(key="zendure_solarflow_ac_plus", model="SolarFlow", variant="AC+", **_Z),
+    Profile(key="zendure_solarflow_pro", model="SolarFlow", variant="Pro", **_Z),
+    Profile(key="anker_solarbank_max_ac", model="Solarbank", variant="Max AC", **_A),
+    Profile(key="anker_solarbank_4_e5000_pro", model="Solarbank 4", variant="E5000 Pro", **_A),
+    Profile(key="anker_solix_official", model="Solarbank", variant="via de officiële integratie", **_ANK_REG),
+    Profile(key="sessy", merk="sessy", merk_label="Sessy", model="Sessy", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"sessy", registry=SESSY_REG, bron=_O, teken_instelpunt=None,
+            bijzonderheden="Power from Charge Power and Discharge Power (the plain Power sensor is not used: its sign is not given). Power Strategy is a select, Power Setpoint a number; the sign of the set point is not given: unknown until the user chooses it."),
+    Profile(key="huawei_luna2000", merk="huawei", merk_label="Huawei", model="SUN2000 + LUNA2000", soort=KIND_FORCED, schrijfwijze="dienst", naam_hint=r"huawei|sun2000|luna2000", registry=HUAWEI_REG, bron=_O,
+            diensten={"charge": "huawei_solar.forcible_charge", "discharge": "huawei_solar.forcible_discharge", "charge_soc": "huawei_solar.forcible_charge_soc",
+                      "discharge_soc": "huawei_solar.forcible_discharge_soc", "stop": "huawei_solar.stop_forcible_charge"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
+            bijzonderheden="Steered by actions of the integration (device_id, duration in minutes, power), allowed by decision of the user 20-11-2026: forcible_charge, forcible_discharge, forcible_charge_soc, forcible_discharge_soc, stop_forcible_charge. The battery device has the model Batteries."),
+    Profile(key="sungrow_sh", merk="sungrow", merk_label="Sungrow", model="SH", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"sungrow", registry=SUNGROW_REG, bron=_O,
+            opties={"sturen": "Forced mode", "los": "Self-consumption mode (default)", "stop": "Stop (default)", "charge": "Forced charge", "discharge": "Forced discharge"}, teken_batterijvermogen="onbekend",
+            bijzonderheden="Normally a package of Modbus and template entities (no platform, no device). EMS mode Forced mode, then the forced charge or discharge select and the forced power. The sign of Battery power is not given: unknown, the power is not used until the user chooses it."),
+    Profile(key="foxess", merk="foxess", merk_label="Fox ESS", model="Fox ESS", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"fox_?ess|foxess", registry=FOXESS_REG, bron=_O, eenheid_besturing_w=1000.0,
+            teken_batterijvermogen="onbekend", bijzonderheden="The forced powers force_charge_power and force_discharge_power are in kW (Pro converts to W by the unit of the number, else x1000). The option texts of force_charge_mode are taken from the entity itself. No battery power entity is given: the power is not read."),
+    Profile(key="solis", merk="solis", merk_label="Solis", model="Solis", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"solis", ronde=2, bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
+            bijzonderheden="Round 2: prepared, not checked. No entity keys are known yet: the user chooses the entities."),
+)
+SUPPLIER_PROFILE = Profile(key=SUPPLIER_KEY, merk="leverancier", merk_label="Leverancier", model="Gestuurd door je leverancier", soort=KIND_READONLY, schrijfwijze="geen", leverancier=True, bron={"soort": "opdracht"},
+                           bijzonderheden="The supplier decides when to charge and discharge (for example Tibber Smart Battery on Solis, Zonneplan Nexus). Pro writes nothing and calculates the behaviour along.")
+PROFILES: tuple[Profile, ...] = (*MARSTEK_MODELS, *PROFILES_OTHER, SUPPLIER_PROFILE)
+
+
+def by_key(key: str) -> Profile | None:
+    return next((p for p in PROFILES if p.key == key), None)
+
+
+def guess_in(candidates: list[Profile], text: str) -> list[Profile]:
+    """The first profile among ``candidates`` whose variant (for example "1600 AC+") stands in the text of the device; empty when none does (the caller then takes the first model)."""
+    t = re.sub(r"[^a-z0-9]+", "_", str(text or "").lower()).strip("_")
+    return [p for p in candidates if p.variant and re.search(r"(^|_)" + re.sub(r"[^a-z0-9]+", "_", p.variant.lower()).strip("_") + r"($|_)", t)][:1]
+
+
+def models_of(merk: str) -> list[Profile]:
+    return [p for p in PROFILES if p.merk == merk]
+
+
+def brands() -> list[tuple[str, str]]:
+    """(key, label) of every brand, in the order of the profiles."""
+    seen: dict[str, str] = {}
+    for p in PROFILES:
+        seen.setdefault(p.merk, p.merk_label)
+    return list(seen.items())
+
+
+def guess(text: str) -> Profile | None:
+    """The profile a device text (name, model, maker) hints at: the first model whose own pattern matches, else the first model of a brand whose name hint matches. Only a suggestion for the user."""
+    t = re.sub(r"[^a-z0-9]+", "_", str(text or "").lower()).strip("_")
+    for p in PROFILES:
+        if p.match and re.search(p.match, t):
+            return p
+    for p in PROFILES:
+        if p.naam_hint and re.search(p.naam_hint, t):
+            return p
+    return None
+
+
+# ---- batteries.Brand for Marstek ------------------------------------------------------------------------------------------------------------------------------------------------------
+def marstek_roles() -> dict[str, tuple[str, str]]:
+    return dict(MARSTEK_ROLES)
+
+
+def marstek_types() -> tuple[tuple[str, str, float | None], ...]:
+    """(pattern, type name, nominal kWh) in the order of the words of the types."""
+    return tuple((p.match, MARSTEK_TYPE_NAMES[p.key], p.capacity_kwh) for p in MARSTEK_MODELS)
+
+
+def marstek_type_max_w() -> dict[str, float]:
+    """Highest charge and discharge power per type, only what is certain."""
+    return {MARSTEK_TYPE_NAMES[p.key]: float(p.max_charge_w) for p in MARSTEK_MODELS if p.max_charge_w and p.max_charge_w == p.max_discharge_w}
+
+
+# ---- a device the user adds by hand (unknown model) --------------------------------------------------------------------------------------------------------------------------------------
+USER_ROLES = ("soc", "power", "power_charge", "power_discharge", "ctl_direction", "ctl_mode", "ctl_action", "ctl_charge_w", "ctl_discharge_w", "ctl_setpoint_w", "ctl_power_w", "ctl_target_soc", "ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w",
+              "cutoff", "max_charge", "max_discharge", "energy_in", "energy_out", "temp")
+ROLES_PER_KIND: dict[int, tuple[str, ...]] = {  # which control roles a kind uses (every other role is for reading)
+    KIND_SETPOINT: ("ctl_setpoint_w",), KIND_FORCED: ("ctl_action", "ctl_power_w", "ctl_target_soc"), KIND_WORKMODE: ("ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w"), KIND_READONLY: (),
+}
+_ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+_OPTION_WORDS: dict[str, tuple[str, ...]] = {  # words of an option text of a select entity that say what the option does (nothing is invented: only options the entity itself offers are proposed)
+    "charge": ("charge", "laden", "laad", "force_charge", "forced_charge", "forcible_charge", "opladen", "laden_net"),
+    "discharge": ("discharge", "ontlad", "force_discharge", "forced_discharge", "forcible_discharge", "ontladen"),
+    "stop": ("stop", "idle", "standby", "stand_by", "hold", "vasthouden", "off", "uit", "none", "geen"),
+    "self": ("self", "zelf", "auto", "eigen", "self_consumption", "self_use", "zelfverbruik", "normal", "default"),
+}
+
+
+def propose_options(options: list[str] | tuple[str, ...]) -> dict[str, str | None]:
+    """From the options a select entity itself offers: the option for charge, discharge, stop and self-consumption (None where no option fits). The user can change every choice."""
+    out: dict[str, str | None] = {k: None for k in _OPTION_WORDS}
+    norm = {o: re.sub(r"[^a-z0-9]+", "_", str(o).lower()).strip("_") for o in options}
+    for what in ("discharge", "charge", "stop", "self"):  # "discharge" first: it contains "charge"
+        for o, n in norm.items():
+            if o in out.values():
+                continue
+            if any(w == n or w in n for w in _OPTION_WORDS[what]) and not (what == "charge" and "discharge" in n) and not (what == "charge" and "ontlad" in n):
+                out[what] = o
+                break
+    return out
+
+
+def custom_profile(data: dict[str, Any]) -> tuple[Profile | None, list[str]]:
+    """A profile from what the user filled in for an unknown device: ``{"merk", "model", "soort", "entiteiten": {role: entity_id}, "opties": {...}, <numeric fields>}``.
+    Returns (profile, problems); a profile only when nothing is wrong. Nothing is invented: a field the user left empty stays unknown."""
+    problems: list[str] = []
+    merk = str(data.get("merk") or "").strip()[:40]
+    model = str(data.get("model") or "").strip()[:40]
+    if not merk or not model:
+        problems.append("merk_model")
+    try:
+        soort = int(data.get("soort"))
+    except (TypeError, ValueError):
+        soort = 0
+    if soort not in KINDS:
+        problems.append("soort")
+        soort = KIND_READONLY
+    ents = {str(k): str(v) for k, v in (data.get("entiteiten") or {}).items() if v}
+    for role, eid in ents.items():
+        if role not in USER_ROLES:
+            problems.append(f"rol:{role}")
+        elif not _ENTITY.match(eid):
+            problems.append(f"entiteit:{role}")
+    if not ents.get("soc") or not (ents.get("power") or (ents.get("power_charge") and ents.get("power_discharge"))):
+        problems.append("soc_vermogen")  # a battery needs at least its charge level and its power
+    nums: dict[str, float | None] = {}
+    for f in NUMERIC_FIELDS:
+        v = data.get(f)
+        try:
+            nums[f] = float(v) if v not in (None, "", 0, "0") else None
+        except (TypeError, ValueError):
+            nums[f] = None
+            problems.append(f"getal:{f}")
+    if problems:
+        return None, problems
+    roles = {r: (e.split(".", 1)[0], "^" + re.escape(e.split(".", 1)[1]) + "$") for r, e in ents.items()}
+    way = {KIND_SETPOINT: "instelpunt", KIND_FORCED: "geforceerd", KIND_WORKMODE: "werkmodus", KIND_READONLY: "geen"}[soort]
+    lev = bool(data.get("leverancier"))  # the user says the supplier steers this battery: read only, calculated along, label "gestuurd door je leverancier"
+    can = soort != KIND_READONLY and bool(ents.get(ROLES_PER_KIND[soort][0])) and not lev  # no entity for the first control role of the kind: the device is only read
+    sign = data.get("teken") if data.get("teken") in (SIGN_CHARGE_PLUS, SIGN_CHARGE_MINUS) else SIGN_CHARGE_PLUS  # the sign of the battery power: what the user chose, else plus = charging (the form shows the present reading so the user can check it; sturen only after confirmation)
+    ts = data.get("teken_instelpunt") if data.get("teken_instelpunt") in (SIGN_CHARGE_PLUS, SIGN_CHARGE_MINUS) else None
+    opts = {k: str(v) for k, v in (data.get("opties") or {}).items() if v and k in ("charge", "discharge", "stop", "self", "sturen", "los")}
+    return Profile(key="eigen", merk="eigen", merk_label=merk, model=model, soort=soort if can else KIND_READONLY, schrijfwijze=way if can else "geen", roles=roles,
+                   teken_batterijvermogen=sign, teken_instelpunt=ts, opties=opts, leverancier=lev, gecontroleerd=False, bron={f: "eigen" for f, v in nums.items() if v is not None},
+                   **nums), []
+
+
+_PRIVATE = re.compile(r"(https?://\S+|\b\d{1,3}(?:\.\d{1,3}){3}\b|[\w.+-]+@[\w-]+\.[\w.-]+|\b[0-9a-f]{8,}\b|\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b)", re.I)
+
+
+def _clean(text: Any, limit: int = 40) -> str:
+    return _PRIVATE.sub("…", str(text or "").strip())[:limit]
+
+
+def share_payload(profile: Profile, version: str, entities: dict[str, str] | None = None, options: dict[str, str | None] | None = None) -> dict[str, Any]:
+    """The anonymous "Nieuw apparaat" message: brand, model, kind, per role only the DOMAIN of the entity (never its name), the numbers the user filled in, and the version of Pro.
+    No device names, entity ids, addresses, keys or user names. The user sees this before anything is sent."""
+    ents = entities if entities is not None else {r: f"{d}.x" for r, (d, _t) in profile.roles.items()}
+    return {"soort_melding": "nieuw_apparaat", "merk": _clean(profile.merk_label), "model": _clean(profile.model), "variant": _clean(profile.variant),
+            "soort": profile.soort, "schrijfwijze": profile.schrijfwijze, "teken_batterijvermogen": profile.teken_batterijvermogen,
+            "rollen": {r: str(e).split(".", 1)[0] for r, e in sorted(ents.items())},
+            "opties": {k: bool(v) for k, v in sorted((options or {}).items())},  # which options were matched, not the option texts (those could carry a name)
+            "gegevens": {f: getattr(profile, f) for f in NUMERIC_FIELDS if getattr(profile, f) is not None}, "versie_pro": _clean(version, 30)}
+
+
+def with_overrides(profile: Profile, **kw: Any) -> Profile:
+    return replace(profile, **kw)
