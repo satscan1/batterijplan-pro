@@ -1,0 +1,43 @@
+# 05 · Problemen oplossen
+
+*[Terug naar de README](../README.nl.md) · English: [05-troubleshooting.md](05-troubleshooting.md) · Deutsch: [05-troubleshooting.de.md](05-troubleshooting.de.md)*
+
+## Waarom ontlaadt de batterij niet?
+
+Dat is vaak bewust. De meest voorkomende redenen:
+
+- Pro staat op **Schaduw**: hij stuurt niets.
+- Het plan **houdt de lading vast** voor een duurder moment.
+- Het **prijsverschil is te klein**: er gaat een deel verloren bij laden en ontladen, en daarbovenop moet minstens 2 cent per kWh overblijven.
+- Er is **zonoverschot**: dan plant Pro geen ontladen.
+- De **auto laadt**: de batterij ontlaadt dan niet in de auto.
+- De batterij staat op de **laagste lading**, of de rest is je **minimale reserve**.
+- De regel **Ontladen** of **Terugleveren** staat uit. Bij een nieuwe installatie staat terugleveren uit.
+- Terugleveren zou geld kosten (negatieve terugleverprijs).
+- Een meting ontbreekt: zonder netmeting of laadstand doet Pro niets met de batterij.
+
+De briefing op het hoofdscherm en het rapport laten zien wat Pro doet.
+
+## Waarom laadt Pro niet van het net?
+
+Laden van het net loont alleen als opslaan en later gebruiken goedkoper is dan op dat latere moment inkopen. Het speelt vooral bij een dynamisch contract. Controleer ook of de regel **Laden** aan staat.
+
+## Ik zie een rode melding
+
+- **Sturen** in rood: geen fout. Pro stuurt de batterijen.
+- **"Zonder netmeting staan de batterijen op stand-by"**: de sensor van je netmeter geeft geen waarde. Herstel die sensor of kies een andere bij Instellingen, Sensoren.
+- Een bron met **ontbreekt**: zoek opnieuw of kies een andere sensor.
+- **EMS-koppeling** rood: de koppeling staat aan, maar er wordt door fouten niets gedeeld. Controleer de andere app of zet de koppeling uit.
+- Een rode kaart van Home Assistant dat een onderdeel niet bestaat, vlak na installeren of bijwerken: herstart Home Assistant en ververs de browser (op de telefoon: de app sluiten en opnieuw openen).
+
+Oranje **Sturen geblokkeerd** betekent dat iets anders de batterij stuurt of dat Pro nog opstart. Zet de andere sturing uit. Is Pro tijdens het sturen uitgestapt, dan begint hij na 30 rustige minuten vanzelf weer, hooguit één keer per dag; daarna zet je de schakelaar zelf opnieuw op Sturen.
+
+## Een batterij staat niet op het scherm
+
+Pro zoekt de batterijen bij het starten, tot negen. Herstart Home Assistant. Ontbreekt hij daarna nog, kijk dan bij Instellingen, Standaard, Batterijprofielen.
+
+## Melden
+
+Kom je er niet uit? [Meld het](https://github.com/satscan1/batterijplan-pro/issues), of gebruik de knop **Rapport** in Pro. Het rapport bevat sensornamen: lees het na voordat je het deelt.
+
+Verder: [06 · Contracten](06-contracts.nl.md)
