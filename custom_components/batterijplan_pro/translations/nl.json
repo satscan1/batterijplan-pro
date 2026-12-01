@@ -1,0 +1,838 @@
+{
+  "config": {
+    "step": {
+      "bronnen": {
+        "title": "Bronnen",
+        "description": "Kies de vermogenssensoren van je installatie. Pro leest ze alleen.",
+        "data": {
+          "sensor_net": "Sensor netvermogen (+ = afname)",
+          "sensor_zon": "Sensor zonnevermogen (optioneel)",
+          "sensor_ev": "Sensor laadpaal (optioneel)",
+          "sensor_ev_aan": "Auto laadt: aan/uit-sensor (optioneel; hoofdbron, aan = laadt)",
+          "sensor_zon_vandaag": "Sensor zonvoorspelling vandaag (optioneel)",
+          "sensor_zon_morgen": "Sensor zonvoorspelling morgen (optioneel)",
+          "sensor_net_eigen": "Eigen netsensor, terugval als een EMS-bron uitvalt (optioneel)",
+          "sensor_zon_eigen": "Eigen zonsensor, terugval als een EMS-bron uitvalt (optioneel)",
+          "sensor_ev_eigen": "Eigen laadpaalsensor, terugval als een EMS-bron uitvalt (optioneel)"
+        }
+      },
+      "batterij": {
+        "title": "Batterij",
+        "description": "Pro stuurt de batterij nooit tenzij je Sturen kiest. Per eenheid een eigen regel; 0 = uit de eigen entiteiten van die eenheid. Het totaal wordt berekend.",
+        "data": {
+          "rendement": "Rendement heen en terug",
+          "prijsverschil": "Ontladen en terugleveren bij een prijsverschil van minstens (ct)",
+          "marge": "Veiligheidsmarge (kWh in reserve)",
+          "minimale_reserve_kwh": "Minimale reserve (kWh, 0 = geen reserve)",
+          "standaard_vermogen_w": "Vermogen per eenheid zonder limiet-entiteit",
+          "mt1_capaciteit_kwh": "Batterij 1 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt1_max_laden_w": "Batterij 1 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt1_max_ontladen_w": "Batterij 1 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt1_soc_min": "Batterij 1 – laagste lading (%, 0 = uit de eenheid)",
+          "mt1_soc_max": "Batterij 1 – hoogste lading (%, 0 = 100)",
+          "mt1_garantie_cycli": "Batterij 1 – garantiecycli (0 = automatisch uit het model)",
+          "mt1_garantie_jaren": "Batterij 1 – garantiejaren (0 = automatisch uit het model)",
+          "mt1_standby_w": "Batterij 1 – standby-verbruik (W, 0 = geen filter)",
+          "mt1_rendement": "Batterij 1 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt2_capaciteit_kwh": "Batterij 2 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt2_max_laden_w": "Batterij 2 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt2_max_ontladen_w": "Batterij 2 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt2_soc_min": "Batterij 2 – laagste lading (%, 0 = uit de eenheid)",
+          "mt2_soc_max": "Batterij 2 – hoogste lading (%, 0 = 100)",
+          "mt2_garantie_cycli": "Batterij 2 – garantiecycli (0 = automatisch uit het model)",
+          "mt2_garantie_jaren": "Batterij 2 – garantiejaren (0 = automatisch uit het model)",
+          "mt2_standby_w": "Batterij 2 – standby-verbruik (W, 0 = geen filter)",
+          "mt2_rendement": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+        }
+      },
+      "contract": {
+        "title": "Contract",
+        "description": "Vast of dynamisch. Het land komt uit Home Assistant.",
+        "data": {
+          "contract_soort": "Contract",
+          "vlaanderen": "Vlaams capaciteitstarief",
+          "contract_start": "Ingangsdatum energiecontract (DD-MM-JJJJ, leeg = onbekend)"
+        }
+      },
+      "vast": {
+        "title": "Vast contract",
+        "description": "Enkel of dubbel tarief, en wat je voor teruglevering krijgt.",
+        "data": {
+          "tarief": "Tarief",
+          "terugleverprijs_vast": "Terugleververgoeding (EUR/kWh)"
+        }
+      },
+      "vast_enkel": {
+        "title": "Vaste prijs",
+        "description": "Je prijs per kWh inclusief BTW.",
+        "data": {
+          "prijs_vast": "Prijs per kWh"
+        }
+      },
+      "vast_dubbel": {
+        "title": "Dubbel tarief",
+        "description": "Prijzen per kWh inclusief BTW en de daluren.",
+        "data": {
+          "prijs_dag": "Normaaltarief per kWh",
+          "prijs_nacht": "Daltarief per kWh"
+        }
+      },
+      "dynamisch": {
+        "title": "Dynamisch contract",
+        "description": "Prijzen komen van Nord Pool. Kies wat die prijs bevat.",
+        "data": {
+          "prijs_sensor": "Prijssensor (leeg = automatisch)",
+          "prijs_basis": "Wat de prijs bevat",
+          "btw": "BTW",
+          "opslag": "Inkoopopslag leverancier per kWh excl. BTW",
+          "energiebelasting": "Energiebelasting per kWh excl. BTW (0 = zit al in de prijs)",
+          "teruglever_toeslag": "Teruglevertoeslag (EUR/kWh)",
+          "teruglever_opslag_pct": "Teruglevering = marktprijs plus een percentage (%, 0 = geen)",
+          "teruglever_bonus": "Bonus teruglevering overdag",
+          "bonus_van": "Overdag vanaf (uur)",
+          "bonus_tot": "Overdag tot (uur)",
+          "teruglever_vast": "Vast terugleveringstarief, alleen Duitsland (EUR/kWh)"
+        }
+      },
+      "vlaanderen": {
+        "title": "Vlaanderen",
+        "description": "Capaciteitstarief op de maandpiek van de kwartiersafname.",
+        "data": {
+          "capaciteitstarief": "Capaciteitstarief (EUR/kW/jaar)",
+          "eigen_grens_w": "Eigen afnamegrens (kW, 0 = geen)",
+          "sensor_maandpiek": "Sensor maandpiek (optioneel; leeg = Pro houdt de piek zelf bij)"
+        }
+      },
+      "user": {
+        "title": "Batterijplan Pro instellen",
+        "description": "Er is een vorige versie aanwezig. Neem je de instellingen daarvan eenmalig over (contract, prijzen, daluren, Vlaanderen, sensoren), of begin je opnieuw? Daarna leest Pro de instellingen van de vorige versie niet meer.",
+        "menu_options": {
+          "takeover": "Overnemen uit de vorige versie",
+          "start": "Opnieuw beginnen"
+        }
+      },
+      "start": {
+        "title": "Batterijplan Pro installeren?",
+        "description": "Pro start in Schaduw: hij rekent mee en stuurt niets. De paar vragen (contract, prijzen, Vlaanderen, wat Pro vond) volgen één voor één in het eigen paneel van Pro; sensoren en batterijen zoekt Pro zelf."
+      },
+      "takeover": {
+        "title": "Overnemen uit de vorige versie",
+        "description": "De instellingen van de vorige versie worden eenmalig overgenomen (contract, prijzen, daluren, Vlaanderen, sensoren). De eerste start in het eigen paneel van Pro toont ze ingevuld; Pro start in Schaduw."
+      }
+    },
+    "abort": {
+      "already_configured": "Batterijplan Pro is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "bronnen": {
+        "title": "Bronnen",
+        "description": "Kies de vermogenssensoren van je installatie. Pro leest ze alleen.",
+        "data": {
+          "sensor_net": "Sensor netvermogen (+ = afname)",
+          "sensor_zon": "Sensor zonnevermogen (optioneel)",
+          "sensor_ev": "Sensor laadpaal (optioneel)",
+          "sensor_ev_aan": "Auto laadt: aan/uit-sensor (optioneel; hoofdbron, aan = laadt)",
+          "sensor_zon_vandaag": "Sensor zonvoorspelling vandaag (optioneel)",
+          "sensor_zon_morgen": "Sensor zonvoorspelling morgen (optioneel)",
+          "sensor_net_eigen": "Eigen netsensor, terugval als een EMS-bron uitvalt (optioneel)",
+          "sensor_zon_eigen": "Eigen zonsensor, terugval als een EMS-bron uitvalt (optioneel)",
+          "sensor_ev_eigen": "Eigen laadpaalsensor, terugval als een EMS-bron uitvalt (optioneel)"
+        }
+      },
+      "batterij": {
+        "title": "Batterij",
+        "description": "Pro stuurt de batterij nooit tenzij je Sturen kiest. Per eenheid een eigen regel; 0 = uit de eigen entiteiten van die eenheid. Het totaal wordt berekend.",
+        "data": {
+          "rendement": "Rendement heen en terug",
+          "prijsverschil": "Ontladen en terugleveren bij een prijsverschil van minstens (ct)",
+          "marge": "Veiligheidsmarge (kWh in reserve)",
+          "minimale_reserve_kwh": "Minimale reserve (kWh, 0 = geen reserve)",
+          "standaard_vermogen_w": "Vermogen per eenheid zonder limiet-entiteit",
+          "mt1_capaciteit_kwh": "Batterij 1 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt1_max_laden_w": "Batterij 1 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt1_max_ontladen_w": "Batterij 1 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt1_soc_min": "Batterij 1 – laagste lading (%, 0 = uit de eenheid)",
+          "mt1_soc_max": "Batterij 1 – hoogste lading (%, 0 = 100)",
+          "mt1_garantie_cycli": "Batterij 1 – garantiecycli (0 = automatisch uit het model)",
+          "mt1_garantie_jaren": "Batterij 1 – garantiejaren (0 = automatisch uit het model)",
+          "mt1_standby_w": "Batterij 1 – standby-verbruik (W, 0 = geen filter)",
+          "mt1_rendement": "Batterij 1 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)",
+          "mt2_capaciteit_kwh": "Batterij 2 – nominale capaciteit (kWh, 0 = uit de eenheid)",
+          "mt2_max_laden_w": "Batterij 2 – laadvermogen (W, 0 = uit de eenheid)",
+          "mt2_max_ontladen_w": "Batterij 2 – ontlaadvermogen (W, 0 = uit de eenheid)",
+          "mt2_soc_min": "Batterij 2 – laagste lading (%, 0 = uit de eenheid)",
+          "mt2_soc_max": "Batterij 2 – hoogste lading (%, 0 = 100)",
+          "mt2_garantie_cycli": "Batterij 2 – garantiecycli (0 = automatisch uit het model)",
+          "mt2_garantie_jaren": "Batterij 2 – garantiejaren (0 = automatisch uit het model)",
+          "mt2_standby_w": "Batterij 2 – standby-verbruik (W, 0 = geen filter)",
+          "mt2_rendement": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+        }
+      },
+      "contract": {
+        "title": "Contract",
+        "description": "Vast of dynamisch. Het land komt uit Home Assistant.",
+        "data": {
+          "contract_soort": "Contract",
+          "vlaanderen": "Vlaams capaciteitstarief",
+          "contract_start": "Ingangsdatum energiecontract (DD-MM-JJJJ, leeg = onbekend)"
+        }
+      },
+      "vast": {
+        "title": "Vast contract",
+        "description": "Enkel of dubbel tarief, en wat je voor teruglevering krijgt.",
+        "data": {
+          "tarief": "Tarief",
+          "terugleverprijs_vast": "Terugleververgoeding (EUR/kWh)"
+        }
+      },
+      "vast_enkel": {
+        "title": "Vaste prijs",
+        "description": "Je prijs per kWh inclusief BTW.",
+        "data": {
+          "prijs_vast": "Prijs per kWh"
+        }
+      },
+      "vast_dubbel": {
+        "title": "Dubbel tarief",
+        "description": "Prijzen per kWh inclusief BTW en de daluren.",
+        "data": {
+          "prijs_dag": "Normaaltarief per kWh",
+          "prijs_nacht": "Daltarief per kWh"
+        }
+      },
+      "dynamisch": {
+        "title": "Dynamisch contract",
+        "description": "Prijzen komen van Nord Pool. Kies wat die prijs bevat.",
+        "data": {
+          "prijs_sensor": "Prijssensor (leeg = automatisch)",
+          "prijs_basis": "Wat de prijs bevat",
+          "btw": "BTW",
+          "opslag": "Inkoopopslag leverancier per kWh excl. BTW",
+          "energiebelasting": "Energiebelasting per kWh excl. BTW (0 = zit al in de prijs)",
+          "teruglever_toeslag": "Teruglevertoeslag (EUR/kWh)",
+          "teruglever_opslag_pct": "Teruglevering = marktprijs plus een percentage (%, 0 = geen)",
+          "teruglever_bonus": "Bonus teruglevering overdag",
+          "bonus_van": "Overdag vanaf (uur)",
+          "bonus_tot": "Overdag tot (uur)",
+          "teruglever_vast": "Vast terugleveringstarief, alleen Duitsland (EUR/kWh)"
+        }
+      },
+      "vlaanderen": {
+        "title": "Vlaanderen",
+        "description": "Capaciteitstarief op de maandpiek van de kwartiersafname.",
+        "data": {
+          "capaciteitstarief": "Capaciteitstarief (EUR/kW/jaar)",
+          "eigen_grens_w": "Eigen afnamegrens (kW, 0 = geen)",
+          "sensor_maandpiek": "Sensor maandpiek (optioneel; leeg = Pro houdt de piek zelf bij)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "prijs_land": {
+      "options": {
+        "auto": "Automatisch (uit Home Assistant)",
+        "nl": "Nederland",
+        "be": "België",
+        "de": "Duitsland",
+        "at": "Oostenrijk",
+        "fr": "Frankrijk",
+        "es": "Spanje",
+        "fi": "Finland"
+      }
+    },
+    "contract_soort": {
+      "options": {
+        "vast": "Vast",
+        "dynamisch": "Dynamisch"
+      }
+    },
+    "tarief": {
+      "options": {
+        "enkel": "Enkel tarief",
+        "dubbel": "Dubbel tarief (normaal / dal)"
+      }
+    },
+    "prijs_basis": {
+      "options": {
+        "excl": "Exclusief BTW",
+        "incl": "Inclusief BTW",
+        "all-in": "All-in (alles inbegrepen)"
+      }
+    },
+    "stuurmodus": {
+      "options": {
+        "schaduw": "Schaduw: stuurt niets",
+        "sturen": "Sturen: Pro stuurt de batterijen"
+      }
+    },
+    "vast_soort": {
+      "options": {
+        "vast": "Vast (een prijs voor de looptijd)",
+        "variabel": "Variabel (de leverancier past de prijs aan)"
+      }
+    },
+    "teruglever_basis": {
+      "options": {
+        "automatisch": "Automatisch (volgt je land)",
+        "markt": "Marktprijs",
+        "markt_opslag": "Marktprijs plus toeslag",
+        "vast": "Vast bedrag",
+        "maandindex": "Maandindex",
+        "afname_zonder_eb": "Afnameprijs zonder energiebelasting"
+      }
+    },
+    "bonus_jaar": {
+      "options": {
+        "kalender": "Kalenderjaar",
+        "contract": "Contractjaar"
+      }
+    },
+    "slijtage_wissel": {
+      "options": {
+        "dag": "Per dag",
+        "week": "Per week"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "plan": {
+        "name": "Plan"
+      },
+      "batterij": {
+        "name": "Batterij"
+      },
+      "verschil_vandaag": {
+        "name": "Schaduwverschil vandaag"
+      },
+      "verschil_totaal": {
+        "name": "Schaduwverschil totaal"
+      },
+      "piek_maand": {
+        "name": "Piek deze maand"
+      },
+      "kwartier": {
+        "name": "Lopend kwartier"
+      },
+      "uitvoering": {
+        "name": "Wat Pro nu doet"
+      },
+      "tot_bruikbaar": {
+        "name": "Totale bruikbare capaciteit"
+      },
+      "tot_capaciteit": {
+        "name": "Totale nominale capaciteit"
+      },
+      "tot_laden": {
+        "name": "Totaal laadvermogen"
+      },
+      "tot_ontladen": {
+        "name": "Totaal ontlaadvermogen"
+      },
+      "nom_leren": {
+        "name": "Nul op de Meter: geleerde regeling"
+      },
+      "auto_bron": {
+        "name": "Auto laadt: bron in gebruik"
+      },
+      "maandpiek_nu": {
+        "name": "Hoogste kwartierpiek deze maand"
+      },
+      "piekgrens_nu": {
+        "name": "Grens voor piekafvlakking nu"
+      },
+      "plan_health": {
+        "name": "Plan: gezondheidsrecord"
+      },
+      "verschil_vandaag_health": {
+        "name": "Schaduwverschil vandaag: gezondheidsrecord"
+      },
+      "verschil_totaal_health": {
+        "name": "Schaduwverschil totaal: gezondheidsrecord"
+      },
+      "bronnen": {
+        "name": "Bronnen: eigen meting of via EMS"
+      },
+      "live": {
+        "name": "Live: stroomverdeling"
+      },
+      "dag": {
+        "name": "Dagoverzicht: zelfvoorziening"
+      },
+      "ems_plan": {
+        "name": "EMS: plan nu"
+      },
+      "ems_voordeel_vandaag": {
+        "name": "EMS: voordeel vandaag"
+      },
+      "ems_voordeel_totaal": {
+        "name": "EMS: voordeel totaal"
+      },
+      "ems_ruimte": {
+        "name": "EMS: ruimte in de batterijen"
+      },
+      "ems_waarde_opslaan_nu": {
+        "name": "EMS: waarde opslaan nu"
+      },
+      "ems_plan_health": {
+        "name": "EMS: plan nu (gezondheid)"
+      },
+      "ems_voordeel_vandaag_health": {
+        "name": "EMS: voordeel vandaag (gezondheid)"
+      },
+      "ems_voordeel_totaal_health": {
+        "name": "EMS: voordeel totaal (gezondheid)"
+      },
+      "ems_ruimte_health": {
+        "name": "EMS: ruimte in de batterijen (gezondheid)"
+      },
+      "ems_waarde_opslaan_nu_health": {
+        "name": "EMS: waarde opslaan nu (gezondheid)"
+      },
+      "laatste_backup": {
+        "name": "Laatste back-up"
+      },
+      "eenheid_mt1": {
+        "name": "Batterij 1 – Pro laat hem nu doen"
+      },
+      "grenzen_mt1": {
+        "name": "Batterij 1 – In gebruik"
+      },
+      "bruikbaar_mt1": {
+        "name": "Batterij 1 – Bruikbare capaciteit"
+      },
+      "slijtage_mt1": {
+        "name": "Batterij 1 – Slijtage (30 dagen)"
+      },
+      "eenheid_mt2": {
+        "name": "Batterij 2 – Pro laat hem nu doen"
+      },
+      "grenzen_mt2": {
+        "name": "Batterij 2 – In gebruik"
+      },
+      "bruikbaar_mt2": {
+        "name": "Batterij 2 – Bruikbare capaciteit"
+      },
+      "slijtage_mt2": {
+        "name": "Batterij 2 – Slijtage (30 dagen)"
+      }
+    },
+    "button": {
+      "backup_maken": {
+        "name": "Back-up maken"
+      },
+      "backup_terugzetten": {
+        "name": "Back-up terugzetten"
+      },
+      "afstelling_standaard": {
+        "name": "Afstelling naar standaardwaarden"
+      },
+      "nom_leren_reset": {
+        "name": "Nul op de Meter leren: terug naar standaard"
+      }
+    },
+    "select": {
+      "stuurmodus": {
+        "name": "Modus: Schaduw / Sturen",
+        "state": {
+          "schaduw": "Schaduw: stuurt niets",
+          "sturen": "Sturen: Pro stuurt de batterijen"
+        }
+      },
+      "slijtage_wissel": {
+        "name": "Slijtage verdelen: welke batterij voorgaat, wisselt per dag of per week",
+        "state": {
+          "dag": "Per dag",
+          "week": "Per week"
+        }
+      },
+      "contract_soort": {
+        "name": "Contract",
+        "state": {
+          "vast": "Vast",
+          "dynamisch": "Dynamisch"
+        }
+      },
+      "tarief": {
+        "name": "Tarief",
+        "state": {
+          "enkel": "Enkel tarief",
+          "dubbel": "Dubbel tarief (normaal / dal)"
+        }
+      },
+      "prijs_basis": {
+        "name": "Wat de prijs bevat",
+        "state": {
+          "excl": "Exclusief BTW",
+          "incl": "Inclusief BTW",
+          "all-in": "All-in (alles inbegrepen)"
+        }
+      },
+      "prijs_land": {
+        "name": "Land (prijzen en daluren)",
+        "state": {
+          "auto": "Automatisch (uit Home Assistant)",
+          "nl": "Nederland",
+          "be": "België",
+          "de": "Duitsland",
+          "at": "Oostenrijk",
+          "fr": "Frankrijk",
+          "es": "Spanje",
+          "fi": "Finland"
+        }
+      },
+      "vast_soort": {
+        "name": "Vast contract: soort",
+        "state": {
+          "vast": "Vast (een prijs voor de looptijd)",
+          "variabel": "Variabel (de leverancier past de prijs aan)"
+        }
+      },
+      "teruglever_basis": {
+        "name": "Teruglevering: waarover je betaald wordt",
+        "state": {
+          "automatisch": "Automatisch (volgt je land)",
+          "markt": "Marktprijs",
+          "markt_opslag": "Marktprijs plus toeslag",
+          "vast": "Vast bedrag",
+          "maandindex": "Maandindex",
+          "afname_zonder_eb": "Afnameprijs zonder energiebelasting"
+        }
+      },
+      "bonus_jaar": {
+        "name": "Het jaar van dat plafond",
+        "state": {
+          "kalender": "Kalenderjaar",
+          "contract": "Contractjaar"
+        }
+      }
+    },
+    "switch": {
+      "slijtage_aan": {
+        "name": "Slijtage gelijk verdelen tussen batterij-eenheden"
+      },
+      "slijtage_meerekenen": {
+        "name": "Slijtage meerekenen"
+      },
+      "experiment_capaciteit": {
+        "name": "Experiment Capaciteit: toon in het menu"
+      },
+      "experiment_slijtage": {
+        "name": "Experiment Slijtage verdelen: toon in Instellingen"
+      },
+      "prijsverschil_auto": {
+        "name": "Prijsverschil zelf aanpassen"
+      },
+      "bonus_auto": {
+        "name": "Bonus overdag: zonsopkomst tot zonsondergang (automatisch)"
+      },
+      "setup_done": {
+        "name": "Eerste start klaar (zet uit om hem opnieuw te doen)"
+      },
+      "stuur_mt1": {
+        "name": "Batterij 1 sturen"
+      },
+      "stuur_mt2": {
+        "name": "Batterij 2 sturen"
+      },
+      "vlaanderen": {
+        "name": "Vlaams capaciteitstarief"
+      },
+      "bonus_aan": {
+        "name": "Terugleverbonus in procent: aan"
+      },
+      "bonus_alleen_positief": {
+        "name": "Bonus alleen bij een positieve basis"
+      },
+      "bonus_ook_batterij": {
+        "name": "Bonus ook voor stroom uit de batterij"
+      },
+      "teruglever_bodem_aan": {
+        "name": "Bodem op de terugleverprijs: aan"
+      },
+      "eeg_geen_bij_negatief": {
+        "name": "Geen vergoeding bij een negatieve marktprijs (nieuwe installaties)"
+      },
+      "nettarief_aan": {
+        "name": "Tijdsafhankelijk nettarief: aan"
+      },
+      "alles_tonen": {
+        "name": "Toon elk onderdeel van het contract"
+      },
+      "ems_aansluiten": {
+        "name": "Aansluiten op EMS"
+      },
+      "ems_gevraagd": {
+        "name": "Vraag over aansluiten op EMS beantwoord"
+      },
+      "regel_laden": {
+        "name": "Regel: laden van het net"
+      },
+      "regel_ontladen": {
+        "name": "Regel: ontladen"
+      },
+      "regel_vasthouden": {
+        "name": "Regel: vasthouden voor later"
+      },
+      "regel_terugleveren": {
+        "name": "Regel: terugleveren"
+      },
+      "regel_piekafvlakking": {
+        "name": "Regel: piekafvlakking (Vlaanderen)"
+      },
+      "regel_auto": {
+        "name": "Regel: auto laadt, batterij ontlaadt niet"
+      },
+      "nom_aan": {
+        "name": "Nul-op-de-meter-regeling"
+      },
+      "nom_uurgeschiedenis": {
+        "name": "Uurgeschiedenis Nul op de Meter"
+      }
+    },
+    "text": {
+      "bevestigd_mt1": {
+        "name": "Door Pro gevonden batterij Batterij 1: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "bevestigd_mt2": {
+        "name": "Door Pro gevonden batterij Batterij 2: bevestigd om te sturen (apparaat-id, leeg = niet bevestigd)"
+      },
+      "sensor_net": {
+        "name": "Sensor netvermogen (+ = afname)"
+      },
+      "sensor_zon": {
+        "name": "Sensor zonnevermogen (optioneel)"
+      },
+      "sensor_ev": {
+        "name": "Sensor laadpaal (optioneel)"
+      },
+      "sensor_ev_aan": {
+        "name": "Auto laadt: aan/uit-sensor (optioneel; hoofdbron, aan = laadt)"
+      },
+      "sensor_zon_vandaag": {
+        "name": "Sensor zonvoorspelling vandaag (optioneel)"
+      },
+      "sensor_zon_morgen": {
+        "name": "Sensor zonvoorspelling morgen (optioneel)"
+      },
+      "prijs_sensor": {
+        "name": "Prijssensor (leeg = automatisch)"
+      },
+      "contract_start": {
+        "name": "Ingangsdatum energiecontract (DD-MM-JJJJ, leeg = onbekend)"
+      },
+      "leverancier": {
+        "name": "Energieleverancier (alleen ter info)"
+      },
+      "sensor_maandpiek": {
+        "name": "Sensor maandpiek (optioneel; leeg = Pro houdt de piek zelf bij)"
+      },
+      "sensor_net_eigen": {
+        "name": "Eigen netsensor, terugval als een EMS-bron uitvalt (optioneel)"
+      },
+      "sensor_zon_eigen": {
+        "name": "Eigen zonsensor, terugval als een EMS-bron uitvalt (optioneel)"
+      },
+      "sensor_ev_eigen": {
+        "name": "Eigen laadpaalsensor, terugval als een EMS-bron uitvalt (optioneel)"
+      }
+    },
+    "number": {
+      "rendement": {
+        "name": "Rendement heen en terug"
+      },
+      "prijsverschil": {
+        "name": "Ontladen en terugleveren bij een prijsverschil van minstens (ct)"
+      },
+      "marge": {
+        "name": "Veiligheidsmarge (kWh in reserve)"
+      },
+      "minimale_reserve_kwh": {
+        "name": "Minimale reserve (kWh, 0 = geen reserve)"
+      },
+      "standaard_vermogen_w": {
+        "name": "Vermogen per eenheid zonder limiet-entiteit"
+      },
+      "mt1_capaciteit_kwh": {
+        "name": "Batterij 1 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt1_max_laden_w": {
+        "name": "Batterij 1 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt1_max_ontladen_w": {
+        "name": "Batterij 1 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt1_soc_min": {
+        "name": "Batterij 1 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt1_soc_max": {
+        "name": "Batterij 1 – hoogste lading (%, 0 = 100)"
+      },
+      "mt1_garantie_cycli": {
+        "name": "Batterij 1 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt1_garantie_jaren": {
+        "name": "Batterij 1 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt1_standby_w": {
+        "name": "Batterij 1 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt1_rendement": {
+        "name": "Batterij 1 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "mt2_capaciteit_kwh": {
+        "name": "Batterij 2 – nominale capaciteit (kWh, 0 = uit de eenheid)"
+      },
+      "mt2_max_laden_w": {
+        "name": "Batterij 2 – laadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt2_max_ontladen_w": {
+        "name": "Batterij 2 – ontlaadvermogen (W, 0 = uit de eenheid)"
+      },
+      "mt2_soc_min": {
+        "name": "Batterij 2 – laagste lading (%, 0 = uit de eenheid)"
+      },
+      "mt2_soc_max": {
+        "name": "Batterij 2 – hoogste lading (%, 0 = 100)"
+      },
+      "mt2_garantie_cycli": {
+        "name": "Batterij 2 – garantiecycli (0 = automatisch uit het model)"
+      },
+      "mt2_garantie_jaren": {
+        "name": "Batterij 2 – garantiejaren (0 = automatisch uit het model)"
+      },
+      "mt2_standby_w": {
+        "name": "Batterij 2 – standby-verbruik (W, 0 = geen filter)"
+      },
+      "mt2_rendement": {
+        "name": "Batterij 2 – rendement heen en terug (%, 0 = automatisch uit de eigen tellers)"
+      },
+      "prijs_vast": {
+        "name": "Prijs per kWh"
+      },
+      "prijs_dag": {
+        "name": "Normaaltarief per kWh"
+      },
+      "prijs_nacht": {
+        "name": "Daltarief per kWh"
+      },
+      "terugleverprijs_vast": {
+        "name": "Terugleververgoeding (EUR/kWh)"
+      },
+      "btw": {
+        "name": "BTW"
+      },
+      "opslag": {
+        "name": "Inkoopopslag leverancier per kWh excl. BTW"
+      },
+      "energiebelasting": {
+        "name": "Energiebelasting per kWh excl. BTW (0 = zit al in de prijs)"
+      },
+      "teruglever_opslag_pct": {
+        "name": "Teruglevering = marktprijs plus een percentage (%, 0 = geen)"
+      },
+      "teruglever_toeslag": {
+        "name": "Teruglevertoeslag (EUR/kWh)"
+      },
+      "teruglever_bonus": {
+        "name": "Bonus teruglevering overdag"
+      },
+      "bonus_van": {
+        "name": "Overdag vanaf (uur)"
+      },
+      "bonus_tot": {
+        "name": "Overdag tot (uur)"
+      },
+      "teruglever_vast": {
+        "name": "Vast terugleveringstarief, alleen Duitsland (EUR/kWh)"
+      },
+      "teruglever_maandindex": {
+        "name": "Maandindex voor teruglevering (EUR/kWh)"
+      },
+      "toeslag_trap_kwh": {
+        "name": "Toeslag geldt tot zoveel teruglevering per jaar (kWh, 0 = een toeslag)"
+      },
+      "toeslag_boven": {
+        "name": "Toeslag daarboven (EUR/kWh, negatief = kosten)"
+      },
+      "bonus_max_kwh": {
+        "name": "Bonus tot zoveel teruglevering per jaar (kWh, 0 = geen plafond)"
+      },
+      "bonus_max_basis": {
+        "name": "Bonus over de basis tot hoogstens (EUR/kWh, 0 = geen maximum)"
+      },
+      "teruglever_bodem": {
+        "name": "Terugleverprijs nooit lager dan (EUR/kWh, 0 = nooit negatief)"
+      },
+      "teruglever_beginstand_kwh": {
+        "name": "Dit jaar al teruggeleverd voordat Pro telde (kWh)"
+      },
+      "nettarief_hoog": {
+        "name": "Nettarief binnen de uren (EUR/kWh excl. btw)"
+      },
+      "nettarief_laag": {
+        "name": "Nettarief buiten de uren (EUR/kWh excl. btw)"
+      },
+      "nettarief_van": {
+        "name": "Nettarief-uren: van (uur)"
+      },
+      "nettarief_tot": {
+        "name": "Nettarief-uren: tot (uur)"
+      },
+      "vaste_kosten_maand": {
+        "name": "Vaste vergoeding per maand (EUR, alleen getoond)"
+      },
+      "invoedgrens_pct": {
+        "name": "Invoedgrens (% van het piekvermogen van de panelen)"
+      },
+      "zon_kwp": {
+        "name": "Piekvermogen van de panelen (kWp)"
+      },
+      "capaciteitstarief": {
+        "name": "Capaciteitstarief (EUR/kW/jaar)"
+      },
+      "eigen_grens": {
+        "name": "Eigen afnamegrens (kW, 0 = geen)"
+      },
+      "auto_aan_w": {
+        "name": "Auto laadt: aan boven (W)"
+      },
+      "auto_aan_s": {
+        "name": "Auto laadt: aan na (seconden)"
+      },
+      "auto_uit_w": {
+        "name": "Auto laadt: uit onder (W)"
+      },
+      "auto_uit_min": {
+        "name": "Auto laadt: uit na (minuten)"
+      },
+      "nom_doel_w": {
+        "name": "Gewenst netvermogen (W, + = afname)"
+      },
+      "nom_hysterese_w": {
+        "name": "Dode zone rond 0 W (hysterese, W)"
+      },
+      "nom_idle_s": {
+        "name": "Rusttijd tussen aanpassingen (s)"
+      },
+      "nom_kp": {
+        "name": "Regelaar P (kp)"
+      },
+      "nom_ki": {
+        "name": "Regelaar I (ki)"
+      },
+      "nom_kd": {
+        "name": "Regelaar D (kd)"
+      },
+      "nom_demping_fout": {
+        "name": "Demping van het foutsignaal (%)"
+      },
+      "nom_demping_uit": {
+        "name": "Demping van de uitgang (%)"
+      }
+    }
+  }
+}

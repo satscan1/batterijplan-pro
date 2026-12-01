@@ -1,0 +1,838 @@
+{
+  "config": {
+    "step": {
+      "bronnen": {
+        "title": "Quellen",
+        "description": "Wähle die Leistungssensoren deiner Anlage. Pro liest sie nur.",
+        "data": {
+          "sensor_net": "Sensor Netzleistung (+ = Bezug)",
+          "sensor_zon": "Sensor Solarleistung (optional)",
+          "sensor_ev": "Sensor Ladestation (optional)",
+          "sensor_ev_aan": "Auto lädt: Ein/Aus-Sensor (optional; Hauptquelle, an = lädt)",
+          "sensor_zon_vandaag": "Sensor Solarprognose heute (optional)",
+          "sensor_zon_morgen": "Sensor Solarprognose morgen (optional)",
+          "sensor_net_eigen": "Eigener Netzsensor, Rückfall bei EMS-Ausfall (optional)",
+          "sensor_zon_eigen": "Eigener Solarsensor, Rückfall bei EMS-Ausfall (optional)",
+          "sensor_ev_eigen": "Eigener Ladestations-Sensor, Rückfall bei EMS-Ausfall (optional)"
+        }
+      },
+      "batterij": {
+        "title": "Batterie",
+        "description": "Pro steuert die Batterie nie, außer du wählst Steuern. Je Einheit eine eigene Zeile; 0 = aus den eigenen Entitäten der Einheit. Die Summe wird berechnet.",
+        "data": {
+          "rendement": "Wirkungsgrad hin und zurück",
+          "prijsverschil": "Entladen und Einspeisen ab einem Preisunterschied von mindestens (ct)",
+          "marge": "Sicherheitsmarge (kWh in Reserve)",
+          "minimale_reserve_kwh": "Mindestreserve (kWh, 0 = keine Reserve)",
+          "standaard_vermogen_w": "Leistung je Einheit ohne Limit-Entität",
+          "mt1_capaciteit_kwh": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt1_max_laden_w": "Batterie 1 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt1_max_ontladen_w": "Batterie 1 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt1_soc_min": "Batterie 1 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt1_soc_max": "Batterie 1 – höchster Ladestand (%, 0 = 100)",
+          "mt1_garantie_cycli": "Batterie 1 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt1_garantie_jaren": "Batterie 1 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt1_standby_w": "Batterie 1 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt1_rendement": "Batterie 1 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt2_capaciteit_kwh": "Batterie 2 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt2_max_laden_w": "Batterie 2 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt2_max_ontladen_w": "Batterie 2 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt2_soc_min": "Batterie 2 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt2_soc_max": "Batterie 2 – höchster Ladestand (%, 0 = 100)",
+          "mt2_garantie_cycli": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt2_garantie_jaren": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt2_standby_w": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+        }
+      },
+      "contract": {
+        "title": "Vertrag",
+        "description": "Fest oder dynamisch. Das Land kommt aus Home Assistant.",
+        "data": {
+          "contract_soort": "Vertrag",
+          "vlaanderen": "Flämischer Kapazitätstarif",
+          "contract_start": "Startdatum des Energievertrags (TT.MM.JJJJ, leer = unbekannt)"
+        }
+      },
+      "vast": {
+        "title": "Festvertrag",
+        "description": "Ein- oder Zweitarif und was du für Einspeisung bekommst.",
+        "data": {
+          "tarief": "Tarif",
+          "terugleverprijs_vast": "Einspeisevergütung (EUR/kWh)"
+        }
+      },
+      "vast_enkel": {
+        "title": "Fester Preis",
+        "description": "Dein Preis je kWh inklusive MwSt.",
+        "data": {
+          "prijs_vast": "Preis je kWh"
+        }
+      },
+      "vast_dubbel": {
+        "title": "Zweitarif",
+        "description": "Preise je kWh inklusive MwSt. und die Niedertarifzeiten.",
+        "data": {
+          "prijs_dag": "Normaltarif je kWh",
+          "prijs_nacht": "Niedertarif je kWh"
+        }
+      },
+      "dynamisch": {
+        "title": "Dynamischer Vertrag",
+        "description": "Preise kommen von Nord Pool. Wähle, was der Preis enthält.",
+        "data": {
+          "prijs_sensor": "Preissensor (leer = automatisch)",
+          "prijs_basis": "Was der Preis enthält",
+          "btw": "MwSt.",
+          "opslag": "Einkaufsaufschlag des Lieferanten je kWh ohne MwSt.",
+          "energiebelasting": "Energiesteuer je kWh ohne MwSt. (0 = schon im Preis)",
+          "teruglever_toeslag": "Einspeisezuschlag (EUR/kWh)",
+          "teruglever_opslag_pct": "Einspeisung = Marktpreis plus ein Prozentsatz (%, 0 = keiner)",
+          "teruglever_bonus": "Einspeisebonus tagsüber",
+          "bonus_van": "Tagsüber ab (Stunde)",
+          "bonus_tot": "Tagsüber bis (Stunde)",
+          "teruglever_vast": "Fester Einspeisetarif, nur Deutschland (EUR/kWh)"
+        }
+      },
+      "vlaanderen": {
+        "title": "Flandern",
+        "description": "Kapazitätstarif auf die Monatsspitze des Viertelstundenbezugs.",
+        "data": {
+          "capaciteitstarief": "Kapazitätstarif (EUR/kW/Jahr)",
+          "eigen_grens_w": "Eigene Bezugsgrenze (kW, 0 = keine)",
+          "sensor_maandpiek": "Sensor Monatsspitze (optional; leer = Pro führt die Spitze selbst)"
+        }
+      },
+      "user": {
+        "title": "Batterijplan Pro einrichten",
+        "description": "Eine Vorversion ist vorhanden. Einstellungen einmalig übernehmen (Vertrag, Preise, Niedertarifzeiten, Flandern, Sensoren) oder neu beginnen? Danach liest Pro die Einstellungen der Vorversion nicht mehr.",
+        "menu_options": {
+          "takeover": "Aus der Vorversion übernehmen",
+          "start": "Neu beginnen"
+        }
+      },
+      "start": {
+        "title": "Batterijplan Pro installieren?",
+        "description": "Pro startet im Schatten: er rechnet mit und steuert nichts. Die wenigen Fragen (Vertrag, Preise, Flandern, was Pro fand) folgen einzeln im eigenen Panel von Pro; Sensoren und Batterien sucht Pro selbst."
+      },
+      "takeover": {
+        "title": "Aus der Vorversion übernehmen",
+        "description": "Die Einstellungen der Vorversion werden einmalig übernommen (Vertrag, Preise, Niedertarifzeiten, Flandern, Sensoren). Der erste Start im eigenen Panel von Pro zeigt sie ausgefüllt; Pro startet im Schatten."
+      }
+    },
+    "abort": {
+      "already_configured": "Batterijplan Pro ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "bronnen": {
+        "title": "Quellen",
+        "description": "Wähle die Leistungssensoren deiner Anlage. Pro liest sie nur.",
+        "data": {
+          "sensor_net": "Sensor Netzleistung (+ = Bezug)",
+          "sensor_zon": "Sensor Solarleistung (optional)",
+          "sensor_ev": "Sensor Ladestation (optional)",
+          "sensor_ev_aan": "Auto lädt: Ein/Aus-Sensor (optional; Hauptquelle, an = lädt)",
+          "sensor_zon_vandaag": "Sensor Solarprognose heute (optional)",
+          "sensor_zon_morgen": "Sensor Solarprognose morgen (optional)",
+          "sensor_net_eigen": "Eigener Netzsensor, Rückfall bei EMS-Ausfall (optional)",
+          "sensor_zon_eigen": "Eigener Solarsensor, Rückfall bei EMS-Ausfall (optional)",
+          "sensor_ev_eigen": "Eigener Ladestations-Sensor, Rückfall bei EMS-Ausfall (optional)"
+        }
+      },
+      "batterij": {
+        "title": "Batterie",
+        "description": "Pro steuert die Batterie nie, außer du wählst Steuern. Je Einheit eine eigene Zeile; 0 = aus den eigenen Entitäten der Einheit. Die Summe wird berechnet.",
+        "data": {
+          "rendement": "Wirkungsgrad hin und zurück",
+          "prijsverschil": "Entladen und Einspeisen ab einem Preisunterschied von mindestens (ct)",
+          "marge": "Sicherheitsmarge (kWh in Reserve)",
+          "minimale_reserve_kwh": "Mindestreserve (kWh, 0 = keine Reserve)",
+          "standaard_vermogen_w": "Leistung je Einheit ohne Limit-Entität",
+          "mt1_capaciteit_kwh": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt1_max_laden_w": "Batterie 1 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt1_max_ontladen_w": "Batterie 1 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt1_soc_min": "Batterie 1 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt1_soc_max": "Batterie 1 – höchster Ladestand (%, 0 = 100)",
+          "mt1_garantie_cycli": "Batterie 1 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt1_garantie_jaren": "Batterie 1 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt1_standby_w": "Batterie 1 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt1_rendement": "Batterie 1 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
+          "mt2_capaciteit_kwh": "Batterie 2 – Nennkapazität (kWh, 0 = aus der Einheit)",
+          "mt2_max_laden_w": "Batterie 2 – Ladeleistung (W, 0 = aus der Einheit)",
+          "mt2_max_ontladen_w": "Batterie 2 – Entladeleistung (W, 0 = aus der Einheit)",
+          "mt2_soc_min": "Batterie 2 – niedrigster Ladestand (%, 0 = aus der Einheit)",
+          "mt2_soc_max": "Batterie 2 – höchster Ladestand (%, 0 = 100)",
+          "mt2_garantie_cycli": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)",
+          "mt2_garantie_jaren": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)",
+          "mt2_standby_w": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)",
+          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+        }
+      },
+      "contract": {
+        "title": "Vertrag",
+        "description": "Fest oder dynamisch. Das Land kommt aus Home Assistant.",
+        "data": {
+          "contract_soort": "Vertrag",
+          "vlaanderen": "Flämischer Kapazitätstarif",
+          "contract_start": "Startdatum des Energievertrags (TT.MM.JJJJ, leer = unbekannt)"
+        }
+      },
+      "vast": {
+        "title": "Festvertrag",
+        "description": "Ein- oder Zweitarif und was du für Einspeisung bekommst.",
+        "data": {
+          "tarief": "Tarif",
+          "terugleverprijs_vast": "Einspeisevergütung (EUR/kWh)"
+        }
+      },
+      "vast_enkel": {
+        "title": "Fester Preis",
+        "description": "Dein Preis je kWh inklusive MwSt.",
+        "data": {
+          "prijs_vast": "Preis je kWh"
+        }
+      },
+      "vast_dubbel": {
+        "title": "Zweitarif",
+        "description": "Preise je kWh inklusive MwSt. und die Niedertarifzeiten.",
+        "data": {
+          "prijs_dag": "Normaltarif je kWh",
+          "prijs_nacht": "Niedertarif je kWh"
+        }
+      },
+      "dynamisch": {
+        "title": "Dynamischer Vertrag",
+        "description": "Preise kommen von Nord Pool. Wähle, was der Preis enthält.",
+        "data": {
+          "prijs_sensor": "Preissensor (leer = automatisch)",
+          "prijs_basis": "Was der Preis enthält",
+          "btw": "MwSt.",
+          "opslag": "Einkaufsaufschlag des Lieferanten je kWh ohne MwSt.",
+          "energiebelasting": "Energiesteuer je kWh ohne MwSt. (0 = schon im Preis)",
+          "teruglever_toeslag": "Einspeisezuschlag (EUR/kWh)",
+          "teruglever_opslag_pct": "Einspeisung = Marktpreis plus ein Prozentsatz (%, 0 = keiner)",
+          "teruglever_bonus": "Einspeisebonus tagsüber",
+          "bonus_van": "Tagsüber ab (Stunde)",
+          "bonus_tot": "Tagsüber bis (Stunde)",
+          "teruglever_vast": "Fester Einspeisetarif, nur Deutschland (EUR/kWh)"
+        }
+      },
+      "vlaanderen": {
+        "title": "Flandern",
+        "description": "Kapazitätstarif auf die Monatsspitze des Viertelstundenbezugs.",
+        "data": {
+          "capaciteitstarief": "Kapazitätstarif (EUR/kW/Jahr)",
+          "eigen_grens_w": "Eigene Bezugsgrenze (kW, 0 = keine)",
+          "sensor_maandpiek": "Sensor Monatsspitze (optional; leer = Pro führt die Spitze selbst)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "prijs_land": {
+      "options": {
+        "auto": "Automatisch (aus Home Assistant)",
+        "nl": "Niederlande",
+        "be": "Belgien",
+        "de": "Deutschland",
+        "at": "Österreich",
+        "fr": "Frankreich",
+        "es": "Spanien",
+        "fi": "Finnland"
+      }
+    },
+    "contract_soort": {
+      "options": {
+        "vast": "Fest",
+        "dynamisch": "Dynamisch"
+      }
+    },
+    "tarief": {
+      "options": {
+        "enkel": "Eintarif",
+        "dubbel": "Zweitarif (normal / Niedertarif)"
+      }
+    },
+    "prijs_basis": {
+      "options": {
+        "excl": "Ohne MwSt.",
+        "incl": "Inklusive MwSt.",
+        "all-in": "All-in (alles inklusive)"
+      }
+    },
+    "stuurmodus": {
+      "options": {
+        "schaduw": "Schatten: steuert nichts",
+        "sturen": "Steuern: Pro steuert die Batterien"
+      }
+    },
+    "vast_soort": {
+      "options": {
+        "vast": "Fest (ein Preis für die Laufzeit)",
+        "variabel": "Variabel (der Lieferant ändert den Preis)"
+      }
+    },
+    "teruglever_basis": {
+      "options": {
+        "automatisch": "Automatisch (folgt deinem Land)",
+        "markt": "Marktpreis",
+        "markt_opslag": "Marktpreis plus Zuschlag",
+        "vast": "Fester Betrag",
+        "maandindex": "Monatsindex",
+        "afname_zonder_eb": "Bezugspreis ohne Energiesteuer"
+      }
+    },
+    "bonus_jaar": {
+      "options": {
+        "kalender": "Kalenderjahr",
+        "contract": "Vertragsjahr"
+      }
+    },
+    "slijtage_wissel": {
+      "options": {
+        "dag": "Pro Tag",
+        "week": "Pro Woche"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "plan": {
+        "name": "Plan"
+      },
+      "batterij": {
+        "name": "Batterie"
+      },
+      "verschil_vandaag": {
+        "name": "Schattenunterschied heute"
+      },
+      "verschil_totaal": {
+        "name": "Schattenunterschied gesamt"
+      },
+      "piek_maand": {
+        "name": "Spitze diesen Monat"
+      },
+      "kwartier": {
+        "name": "Laufende Viertelstunde"
+      },
+      "uitvoering": {
+        "name": "Was Pro jetzt tut"
+      },
+      "tot_bruikbaar": {
+        "name": "Gesamte nutzbare Kapazität"
+      },
+      "tot_capaciteit": {
+        "name": "Gesamte Nennkapazität"
+      },
+      "tot_laden": {
+        "name": "Gesamte Ladeleistung"
+      },
+      "tot_ontladen": {
+        "name": "Gesamte Entladeleistung"
+      },
+      "nom_leren": {
+        "name": "Null am Zähler: gelernte Regelung"
+      },
+      "auto_bron": {
+        "name": "Auto lädt: Quelle in Gebrauch"
+      },
+      "maandpiek_nu": {
+        "name": "Höchste Viertelstundenspitze diesen Monat"
+      },
+      "piekgrens_nu": {
+        "name": "Grenze für die Spitzenglättung jetzt"
+      },
+      "plan_health": {
+        "name": "Plan: Gesundheitsstatus"
+      },
+      "verschil_vandaag_health": {
+        "name": "Schattenunterschied heute: Gesundheitsstatus"
+      },
+      "verschil_totaal_health": {
+        "name": "Schattenunterschied gesamt: Gesundheitsstatus"
+      },
+      "bronnen": {
+        "name": "Quellen: eigene Messung oder über EMS"
+      },
+      "live": {
+        "name": "Live: Leistungsfluss"
+      },
+      "dag": {
+        "name": "Tagesübersicht: Autarkie"
+      },
+      "ems_plan": {
+        "name": "EMS: Plan jetzt"
+      },
+      "ems_voordeel_vandaag": {
+        "name": "EMS: Vorteil heute"
+      },
+      "ems_voordeel_totaal": {
+        "name": "EMS: Vorteil gesamt"
+      },
+      "ems_ruimte": {
+        "name": "EMS: Platz in den Batterien"
+      },
+      "ems_waarde_opslaan_nu": {
+        "name": "EMS: Wert des Speicherns jetzt"
+      },
+      "ems_plan_health": {
+        "name": "EMS: Plan jetzt (Zustand)"
+      },
+      "ems_voordeel_vandaag_health": {
+        "name": "EMS: Vorteil heute (Zustand)"
+      },
+      "ems_voordeel_totaal_health": {
+        "name": "EMS: Vorteil gesamt (Zustand)"
+      },
+      "ems_ruimte_health": {
+        "name": "EMS: Platz in den Batterien (Zustand)"
+      },
+      "ems_waarde_opslaan_nu_health": {
+        "name": "EMS: Wert des Speicherns jetzt (Zustand)"
+      },
+      "laatste_backup": {
+        "name": "Letzte Sicherung"
+      },
+      "eenheid_mt1": {
+        "name": "Batterie 1 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt1": {
+        "name": "Batterie 1 – In Gebrauch"
+      },
+      "bruikbaar_mt1": {
+        "name": "Batterie 1 – Nutzbare Kapazität"
+      },
+      "slijtage_mt1": {
+        "name": "Batterie 1 – Verschleiß (30 Tage)"
+      },
+      "eenheid_mt2": {
+        "name": "Batterie 2 – Pro lässt ihn jetzt tun"
+      },
+      "grenzen_mt2": {
+        "name": "Batterie 2 – In Gebrauch"
+      },
+      "bruikbaar_mt2": {
+        "name": "Batterie 2 – Nutzbare Kapazität"
+      },
+      "slijtage_mt2": {
+        "name": "Batterie 2 – Verschleiß (30 Tage)"
+      }
+    },
+    "button": {
+      "backup_maken": {
+        "name": "Sicherung erstellen"
+      },
+      "backup_terugzetten": {
+        "name": "Sicherung wiederherstellen"
+      },
+      "afstelling_standaard": {
+        "name": "Feineinstellung auf Standardwerte"
+      },
+      "nom_leren_reset": {
+        "name": "Null am Zähler lernen: zurück auf Standard"
+      }
+    },
+    "select": {
+      "stuurmodus": {
+        "name": "Modus: Schatten / Steuern",
+        "state": {
+          "schaduw": "Schatten: steuert nichts",
+          "sturen": "Steuern: Pro steuert die Batterien"
+        }
+      },
+      "slijtage_wissel": {
+        "name": "Verschleiß verteilen: welche Batterie vorangeht, wechselt pro Tag oder pro Woche",
+        "state": {
+          "dag": "Pro Tag",
+          "week": "Pro Woche"
+        }
+      },
+      "contract_soort": {
+        "name": "Vertrag",
+        "state": {
+          "vast": "Fest",
+          "dynamisch": "Dynamisch"
+        }
+      },
+      "tarief": {
+        "name": "Tarif",
+        "state": {
+          "enkel": "Eintarif",
+          "dubbel": "Zweitarif (normal / Niedertarif)"
+        }
+      },
+      "prijs_basis": {
+        "name": "Was der Preis enthält",
+        "state": {
+          "excl": "Ohne MwSt.",
+          "incl": "Inklusive MwSt.",
+          "all-in": "All-in (alles inklusive)"
+        }
+      },
+      "prijs_land": {
+        "name": "Land (Preise und Niedertarifzeiten)",
+        "state": {
+          "auto": "Automatisch (aus Home Assistant)",
+          "nl": "Niederlande",
+          "be": "Belgien",
+          "de": "Deutschland",
+          "at": "Österreich",
+          "fr": "Frankreich",
+          "es": "Spanien",
+          "fi": "Finnland"
+        }
+      },
+      "vast_soort": {
+        "name": "Fester Vertrag: Art",
+        "state": {
+          "vast": "Fest (ein Preis für die Laufzeit)",
+          "variabel": "Variabel (der Lieferant ändert den Preis)"
+        }
+      },
+      "teruglever_basis": {
+        "name": "Einspeisung: worauf du bezahlt wirst",
+        "state": {
+          "automatisch": "Automatisch (folgt deinem Land)",
+          "markt": "Marktpreis",
+          "markt_opslag": "Marktpreis plus Zuschlag",
+          "vast": "Fester Betrag",
+          "maandindex": "Monatsindex",
+          "afname_zonder_eb": "Bezugspreis ohne Energiesteuer"
+        }
+      },
+      "bonus_jaar": {
+        "name": "Das Jahr dieser Grenze",
+        "state": {
+          "kalender": "Kalenderjahr",
+          "contract": "Vertragsjahr"
+        }
+      }
+    },
+    "switch": {
+      "slijtage_aan": {
+        "name": "Verschleiß zwischen Batterie-Einheiten ausgleichen"
+      },
+      "slijtage_meerekenen": {
+        "name": "Verschleiß einrechnen"
+      },
+      "experiment_capaciteit": {
+        "name": "Experiment Kapazität: im Menü zeigen"
+      },
+      "experiment_slijtage": {
+        "name": "Experiment Verschleiß verteilen: in den Einstellungen zeigen"
+      },
+      "prijsverschil_auto": {
+        "name": "Preisunterschied selbst anpassen"
+      },
+      "bonus_auto": {
+        "name": "Tagesbonus: Sonnenaufgang bis Sonnenuntergang (automatisch)"
+      },
+      "setup_done": {
+        "name": "Erster Start abgeschlossen (ausschalten, um ihn neu zu starten)"
+      },
+      "stuur_mt1": {
+        "name": "Batterie 1 steuern"
+      },
+      "stuur_mt2": {
+        "name": "Batterie 2 (Abstellraum) steuern"
+      },
+      "vlaanderen": {
+        "name": "Flämischer Kapazitätstarif"
+      },
+      "bonus_aan": {
+        "name": "Einspeisebonus in Prozent: an"
+      },
+      "bonus_alleen_positief": {
+        "name": "Bonus nur bei positiver Basis"
+      },
+      "bonus_ook_batterij": {
+        "name": "Bonus auch für Strom aus der Batterie"
+      },
+      "teruglever_bodem_aan": {
+        "name": "Untergrenze für den Einspeisepreis: an"
+      },
+      "eeg_geen_bij_negatief": {
+        "name": "Keine Vergütung bei negativem Marktpreis (neue Anlagen)"
+      },
+      "nettarief_aan": {
+        "name": "Zeitabhängiges Netzentgelt: an"
+      },
+      "alles_tonen": {
+        "name": "Jeden Teil des Vertrags zeigen"
+      },
+      "ems_aansluiten": {
+        "name": "Mit dem EMS verbinden"
+      },
+      "ems_gevraagd": {
+        "name": "Frage zum Verbinden mit dem EMS beantwortet"
+      },
+      "regel_laden": {
+        "name": "Regel: Laden aus dem Netz"
+      },
+      "regel_ontladen": {
+        "name": "Regel: Entladen"
+      },
+      "regel_vasthouden": {
+        "name": "Regel: Ladung für später halten"
+      },
+      "regel_terugleveren": {
+        "name": "Regel: Einspeisen"
+      },
+      "regel_piekafvlakking": {
+        "name": "Regel: Spitzenkappung (Flandern)"
+      },
+      "regel_auto": {
+        "name": "Regel: Auto lädt, Batterie entlädt nicht"
+      },
+      "nom_aan": {
+        "name": "Null-am-Zähler-Regelung"
+      },
+      "nom_uurgeschiedenis": {
+        "name": "Stundenhistorie Null am Zähler"
+      }
+    },
+    "text": {
+      "bevestigd_mt1": {
+        "name": "Von Pro gefundene Batterie Batterie 1: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "bevestigd_mt2": {
+        "name": "Von Pro gefundene Batterie Batterie 2: zum Steuern bestätigt (Geräte-ID, leer = nicht bestätigt)"
+      },
+      "sensor_net": {
+        "name": "Sensor Netzleistung (+ = Bezug)"
+      },
+      "sensor_zon": {
+        "name": "Sensor Solarleistung (optional)"
+      },
+      "sensor_ev": {
+        "name": "Sensor Ladestation (optional)"
+      },
+      "sensor_ev_aan": {
+        "name": "Auto lädt: Ein/Aus-Sensor (optional; Hauptquelle, an = lädt)"
+      },
+      "sensor_zon_vandaag": {
+        "name": "Sensor Solarprognose heute (optional)"
+      },
+      "sensor_zon_morgen": {
+        "name": "Sensor Solarprognose morgen (optional)"
+      },
+      "prijs_sensor": {
+        "name": "Preissensor (leer = automatisch)"
+      },
+      "contract_start": {
+        "name": "Startdatum des Energievertrags (TT.MM.JJJJ, leer = unbekannt)"
+      },
+      "leverancier": {
+        "name": "Energielieferant (nur zur Anzeige)"
+      },
+      "sensor_maandpiek": {
+        "name": "Sensor Monatsspitze (optional; leer = Pro führt die Spitze selbst)"
+      },
+      "sensor_net_eigen": {
+        "name": "Eigener Netzsensor, Rückfall bei EMS-Ausfall (optional)"
+      },
+      "sensor_zon_eigen": {
+        "name": "Eigener Solarsensor, Rückfall bei EMS-Ausfall (optional)"
+      },
+      "sensor_ev_eigen": {
+        "name": "Eigener Ladestations-Sensor, Rückfall bei EMS-Ausfall (optional)"
+      }
+    },
+    "number": {
+      "rendement": {
+        "name": "Wirkungsgrad hin und zurück"
+      },
+      "prijsverschil": {
+        "name": "Entladen und Einspeisen ab einem Preisunterschied von mindestens (ct)"
+      },
+      "marge": {
+        "name": "Sicherheitsmarge (kWh in Reserve)"
+      },
+      "minimale_reserve_kwh": {
+        "name": "Mindestreserve (kWh, 0 = keine Reserve)"
+      },
+      "standaard_vermogen_w": {
+        "name": "Leistung je Einheit ohne Limit-Entität"
+      },
+      "mt1_capaciteit_kwh": {
+        "name": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt1_max_laden_w": {
+        "name": "Batterie 1 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt1_max_ontladen_w": {
+        "name": "Batterie 1 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt1_soc_min": {
+        "name": "Batterie 1 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt1_soc_max": {
+        "name": "Batterie 1 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt1_garantie_cycli": {
+        "name": "Batterie 1 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt1_garantie_jaren": {
+        "name": "Batterie 1 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt1_standby_w": {
+        "name": "Batterie 1 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt1_rendement": {
+        "name": "Batterie 1 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "mt2_capaciteit_kwh": {
+        "name": "Batterie 2 – Nennkapazität (kWh, 0 = aus der Einheit)"
+      },
+      "mt2_max_laden_w": {
+        "name": "Batterie 2 – Ladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt2_max_ontladen_w": {
+        "name": "Batterie 2 – Entladeleistung (W, 0 = aus der Einheit)"
+      },
+      "mt2_soc_min": {
+        "name": "Batterie 2 – niedrigster Ladestand (%, 0 = aus der Einheit)"
+      },
+      "mt2_soc_max": {
+        "name": "Batterie 2 – höchster Ladestand (%, 0 = 100)"
+      },
+      "mt2_garantie_cycli": {
+        "name": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)"
+      },
+      "mt2_garantie_jaren": {
+        "name": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)"
+      },
+      "mt2_standby_w": {
+        "name": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)"
+      },
+      "mt2_rendement": {
+        "name": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
+      },
+      "prijs_vast": {
+        "name": "Preis je kWh"
+      },
+      "prijs_dag": {
+        "name": "Normaltarif je kWh"
+      },
+      "prijs_nacht": {
+        "name": "Niedertarif je kWh"
+      },
+      "terugleverprijs_vast": {
+        "name": "Einspeisevergütung (EUR/kWh)"
+      },
+      "btw": {
+        "name": "MwSt."
+      },
+      "opslag": {
+        "name": "Einkaufsaufschlag des Lieferanten je kWh ohne MwSt."
+      },
+      "energiebelasting": {
+        "name": "Energiesteuer je kWh ohne MwSt. (0 = schon im Preis)"
+      },
+      "teruglever_opslag_pct": {
+        "name": "Einspeisung = Marktpreis plus ein Prozentsatz (%, 0 = keiner)"
+      },
+      "teruglever_toeslag": {
+        "name": "Einspeisezuschlag (EUR/kWh)"
+      },
+      "teruglever_bonus": {
+        "name": "Einspeisebonus tagsüber"
+      },
+      "bonus_van": {
+        "name": "Tagsüber ab (Stunde)"
+      },
+      "bonus_tot": {
+        "name": "Tagsüber bis (Stunde)"
+      },
+      "teruglever_vast": {
+        "name": "Fester Einspeisetarif, nur Deutschland (EUR/kWh)"
+      },
+      "teruglever_maandindex": {
+        "name": "Monatsindex für Einspeisung (EUR/kWh)"
+      },
+      "toeslag_trap_kwh": {
+        "name": "Zuschlag gilt bis zu dieser Einspeisung pro Jahr (kWh, 0 = ein Zuschlag)"
+      },
+      "toeslag_boven": {
+        "name": "Zuschlag darüber (EUR/kWh, negativ = Kosten)"
+      },
+      "bonus_max_kwh": {
+        "name": "Bonus bis zu dieser Einspeisung pro Jahr (kWh, 0 = keine Grenze)"
+      },
+      "bonus_max_basis": {
+        "name": "Bonus auf die Basis bis höchstens (EUR/kWh, 0 = kein Maximum)"
+      },
+      "teruglever_bodem": {
+        "name": "Einspeisepreis nie niedriger als (EUR/kWh, 0 = nie negativ)"
+      },
+      "teruglever_beginstand_kwh": {
+        "name": "Dieses Jahr schon eingespeist, bevor Pro zählte (kWh)"
+      },
+      "nettarief_hoog": {
+        "name": "Netzentgelt innerhalb der Stunden (EUR/kWh ohne MwSt.)"
+      },
+      "nettarief_laag": {
+        "name": "Netzentgelt außerhalb der Stunden (EUR/kWh ohne MwSt.)"
+      },
+      "nettarief_van": {
+        "name": "Netzentgelt-Stunden: von (Uhr)"
+      },
+      "nettarief_tot": {
+        "name": "Netzentgelt-Stunden: bis (Uhr)"
+      },
+      "vaste_kosten_maand": {
+        "name": "Feste Gebühr pro Monat (EUR, nur angezeigt)"
+      },
+      "invoedgrens_pct": {
+        "name": "Einspeisegrenze (% der Spitzenleistung der Module)"
+      },
+      "zon_kwp": {
+        "name": "Spitzenleistung der Module (kWp)"
+      },
+      "capaciteitstarief": {
+        "name": "Kapazitätstarif (EUR/kW/Jahr)"
+      },
+      "eigen_grens": {
+        "name": "Eigene Bezugsgrenze (kW, 0 = keine)"
+      },
+      "auto_aan_w": {
+        "name": "Auto lädt: an über (W)"
+      },
+      "auto_aan_s": {
+        "name": "Auto lädt: an nach (Sekunden)"
+      },
+      "auto_uit_w": {
+        "name": "Auto lädt: aus unter (W)"
+      },
+      "auto_uit_min": {
+        "name": "Auto lädt: aus nach (Minuten)"
+      },
+      "nom_doel_w": {
+        "name": "Gewünschte Netzleistung (W, + = Bezug)"
+      },
+      "nom_hysterese_w": {
+        "name": "Totzone um 0 W (Hysterese, W)"
+      },
+      "nom_idle_s": {
+        "name": "Ruhezeit zwischen Änderungen (s)"
+      },
+      "nom_kp": {
+        "name": "Regler P (kp)"
+      },
+      "nom_ki": {
+        "name": "Regler I (ki)"
+      },
+      "nom_kd": {
+        "name": "Regler D (kd)"
+      },
+      "nom_demping_fout": {
+        "name": "Dämpfung des Fehlersignals (%)"
+      },
+      "nom_demping_uit": {
+        "name": "Dämpfung des Ausgangs (%)"
+      }
+    }
+  }
+}
