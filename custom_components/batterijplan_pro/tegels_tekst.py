@@ -79,9 +79,9 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
      "What Pro does not know shows as unknown, fill in; Pro never calculates with a made-up number. A device of an unknown model you describe here yourself, an Anker on its own Modbus connection gets its address here",
      "Pro zeigt für jede gefundene Batterie: welches Profil dazugehört, wie Pro sie ansteuert (Sollwert, erzwungenes Laden oder Entladen, Arbeitsmodus mit Grenzen oder nur lesen), wie schnell sie reagiert und ob Null am Zähler pro Sekunde oder nur pro Viertelstunde möglich ist. "
      "Was Pro nicht weiß, steht als unbekannt da, bitte ausfüllen; Pro rechnet nie mit einer erfundenen Zahl. Ein Gerät eines unbekannten Modells beschreibst du hier selbst, ein Anker an einer eigenen Modbus-Verbindung bekommt hier seine Adresse"),
-    (", en onder Simulatie bootst Pro tot negen batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)",
-     ", and under Simulation Pro imitates up to nine batteries to show what it would write. In the simulation nothing is ever sent to a battery. (job G, demo board only)",
-     ", und unter Simulation ahmt Pro bis zu neun Batterien nach, um zu zeigen, was es schreiben würde. In der Simulation wird nie etwas an eine Batterie gesendet. (Auftrag G, nur Demoboard)"),
+    (", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)",
+     ", and under Simulation Pro imitates batteries to show what it would write. In the simulation nothing is ever sent to a battery. (job G, demo board only)",
+     ", und unter Simulation ahmt Pro Batterien nach, um zu zeigen, was es schreiben würde. In der Simulation wird nie etwas an eine Batterie gesendet. (Auftrag G, nur Demoboard)"),
     ("Pro stuurt meldingen naar de mobiele app: bij problemen (sensor of bron weg, netmeter weg, batterij niet bereikbaar, opdracht niet uitgevoerd, Modbus bezet, besparing onder Nul op de Meter) en elke dag een korte update. "
      "Je kiest de toestellen, zet elke soort melding apart aan of uit en stelt het tijdstip van de update in. Elke melding komt één keer, daarna volgt een melding als het weer goed is. "
      "Zonder gekozen toestel wordt er niets verstuurd. Tik op een melding en het juiste venster van Pro opent.",
