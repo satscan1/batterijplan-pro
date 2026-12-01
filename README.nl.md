@@ -31,7 +31,6 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 - **Nul op de Meter.** Houdt de meter zo dicht mogelijk bij nul: zon opslaan en je huis voeden uit de batterij.
 - **Slim laden en ontladen.** Maakt per kwartier een plan en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
 - **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
-- **Tot negen batterijen.** Eén gaat voor, bij meer vraag komen er bij, en ze verdelen de slijtage.
 - **Slijtage meerekenen.** Met de gemeten waarden van Marstek Capacity Monitor, of met een bedrag per kWh dat je zelf invult.
 - **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen houdt Pro je maandpiek laag (peak shaving) voor het capaciteitstarief.
 - **Laat zien wat het oplevert.** Per dag, week, maand, kwartaal en jaar, bovenop Nul op de Meter.
