@@ -9,11 +9,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import ProConfigEntry
 from .entity import ProSettingEntity
-from .settings import BY_PLATFORM
+from .settings import for_units
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(ProSwitch(entry.runtime_data, d) for d in BY_PLATFORM["switch"])
+    async_add_entities(ProSwitch(entry.runtime_data, d) for d in for_units("switch", entry.runtime_data.unit_keys()))
 
 
 class ProSwitch(ProSettingEntity, SwitchEntity):

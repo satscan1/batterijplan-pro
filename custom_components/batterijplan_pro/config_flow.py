@@ -22,7 +22,7 @@ from .const import (
     CONF_OWN_LIMIT, CONF_PRICE_BASIS, CONF_PRICE_DAY, CONF_PRICE_FIXED, CONF_PRICE_NIGHT, CONF_PRICE_SENSOR, CONF_ROUND_TRIP, CONF_SENSOR_EV,
     CONF_SENSOR_EV_OWN, CONF_SENSOR_EV_ON, CONF_SENSOR_PEAK, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, CONF_STORAGE_FEE, CONF_TARIFF,
     CONF_MIN_SPREAD, CONF_VAT, CONTRACT_FIXED, DEFAULTS, DOMAIN, NAME, NORDPOOL_DOMAIN, SELECT_OPTIONS, STEP_FIELDS, TARIFF_DUAL,
-    TWOX_DOMAIN, UNIT_FIELDS, UNIT_KEYS, unit_opt,
+    TWOX_DOMAIN, UNIT_FIELDS, UNIT_KEYS, unit_opt, BASE_UNIT_KEYS, unit_of_key,
 )
 
 SENSOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
@@ -66,10 +66,12 @@ def field_selector(key: str) -> Any:
         min=lo, max=hi, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX))
 
 
-def step_schema(step_id: str, values: dict[str, Any], country: str | None = None) -> vol.Schema:
+def step_schema(step_id: str, values: dict[str, Any], country: str | None = None, units: tuple[str, ...] = BASE_UNIT_KEYS) -> vol.Schema:
     """The form of one step. Optional fields use ``suggested_value`` so an empty field stays empty."""
     fields: dict[Any, Any] = {}
     for key in STEP_FIELDS[step_id]:
+        if unit_of_key(key) not in ("", *units):  # no fields for a battery that is not there
+            continue
         v = migrate.form_value(key, values, country)
         if key == CONF_OWN_LIMIT and v not in (None, ""):
             v = round(float(v) / 1000, 3)
@@ -110,7 +112,12 @@ class _SettingsSteps:
     _values: dict[str, Any]
 
     def _form(self, step_id: str) -> ConfigFlowResult:
-        return self.async_show_form(step_id=step_id, data_schema=step_schema(step_id, self._values, self.hass.config.country))  # type: ignore[attr-defined]
+        return self.async_show_form(step_id=step_id, data_schema=step_schema(step_id, self._values, self.hass.config.country, self._units()))  # type: ignore[attr-defined]
+
+    def _units(self) -> tuple[str, ...]:
+        """The batteries of the running entry (the options form); the two base units while Pro is being set up."""
+        coord = getattr(getattr(self, "config_entry", None), "runtime_data", None) if isinstance(self, OptionsFlow) else None
+        return coord.unit_keys() if coord is not None else BASE_UNIT_KEYS
 
     async def _step(self, step_id: str, user_input: dict[str, Any] | None, nxt: Any) -> ConfigFlowResult:
         if user_input is None:

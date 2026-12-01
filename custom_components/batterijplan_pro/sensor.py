@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ems_koppeling
-from .const import CARD_VERSIONS_KEY, ISSUE_TRACKER, REPORT_URL, UNIT_KEYS, VERSION
+from .const import CARD_VERSIONS_KEY, ISSUE_TRACKER, REPORT_URL, UNIT_KEYS, VERSION, unit_of_key
 from .coordinator import ProConfigEntry
 from .entity import ProEntity
 
@@ -69,7 +69,8 @@ UNRECORDED = frozenset({"prijs_volgende_kwartieren", "meldingen", "punten", "kwa
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     coord = entry.runtime_data
     ems = [ProEmsSensor(coord, key) for key in ems_koppeling.all_sensor_keys()] if coord.ems_aan else []  # koppeling v1.1: only while connected to the EMS (off = these sensors do not exist)
-    async_add_entities([*(ProSensor(coord, d) for d in SENSORS), ProBackupSensor(coord), *ems])
+    units = coord.unit_keys()
+    async_add_entities([*(ProSensor(coord, d) for d in SENSORS if unit_of_key(d.key) in ("", *units)), ProBackupSensor(coord), *ems])
 
 
 class ProSensor(ProEntity, SensorEntity):

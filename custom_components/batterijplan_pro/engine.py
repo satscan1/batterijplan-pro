@@ -20,7 +20,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
         CONF_FEED_IN_FIXED, CONF_FEED_IN_PRICE, CONF_FLANDERS, CONF_MARGIN, 
         CONF_OWN_LIMIT, CONF_PRICE_BASIS, CONF_PRICE_DAY, CONF_PRICE_FIXED, CONF_PRICE_NIGHT, CONF_ROUND_TRIP, CONF_SENSOR_EV,
-        SPREAD_FLOOR_CT, CONF_WEAR_COUNT, CONF_SENSOR_NET, CONF_SENSOR_PEAK, CONF_SENSOR_SOLAR, CONF_STORAGE_FEE, CONF_TARIFF, CONF_MIN_SPREAD, CONF_SPREAD_AUTO, CONF_VAT,
+        SPREAD_FLOOR_CT, CONF_WEAR_COUNT, CONF_WEAR_CT, CONF_SENSOR_NET, CONF_SENSOR_PEAK, CONF_SENSOR_SOLAR, CONF_STORAGE_FEE, CONF_TARIFF, CONF_MIN_SPREAD, CONF_SPREAD_AUTO, CONF_VAT,
         CONFIRM_UNIT_KEYS, DEFAULTS, STEER_UNIT_KEYS, TARIFF_DUAL, unit_opt, CONF_WEAR_ROTATION, CONF_WEAR_ON, CONF_EV_OFF_MIN, CONF_EV_OFF_W, CONF_EV_ON_S, CONF_EV_ON_W, CONF_RULE_EV, CONF_RULE_CHARGE, CONF_RULE_DISCHARGE, CONF_RULE_FEED_IN, CONF_RULE_HOLD, CONF_RULE_PEAK,
         CONF_NOM_HIST,
     )
@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
         CONF_FEED_IN_FIXED, CONF_FEED_IN_PRICE, CONF_FLANDERS, CONF_MARGIN,
         CONF_OWN_LIMIT, CONF_PRICE_BASIS, CONF_PRICE_DAY, CONF_PRICE_FIXED, CONF_PRICE_NIGHT, CONF_ROUND_TRIP, CONF_SENSOR_EV,
-        SPREAD_FLOOR_CT, CONF_WEAR_COUNT, CONF_SENSOR_NET, CONF_SENSOR_PEAK, CONF_SENSOR_SOLAR, CONF_STORAGE_FEE, CONF_TARIFF, CONF_MIN_SPREAD, CONF_SPREAD_AUTO, CONF_VAT,
+        SPREAD_FLOOR_CT, CONF_WEAR_COUNT, CONF_WEAR_CT, CONF_SENSOR_NET, CONF_SENSOR_PEAK, CONF_SENSOR_SOLAR, CONF_STORAGE_FEE, CONF_TARIFF, CONF_MIN_SPREAD, CONF_SPREAD_AUTO, CONF_VAT,
         CONFIRM_UNIT_KEYS, DEFAULTS, STEER_UNIT_KEYS, TARIFF_DUAL, unit_opt, CONF_WEAR_ROTATION, CONF_WEAR_ON, CONF_EV_OFF_MIN, CONF_EV_OFF_W, CONF_EV_ON_S, CONF_EV_ON_W, CONF_RULE_EV, CONF_RULE_CHARGE, CONF_RULE_DISCHARGE, CONF_RULE_FEED_IN, CONF_RULE_HOLD, CONF_RULE_PEAK,
         CONF_NOM_HIST,
     )
@@ -134,7 +134,7 @@ class Engine:
         self.takeover: dict[str, Any] | None = None  # what was taken over once from 2.x (set by the coordinator; shown in the panel)
         self.started_on: str = ""  # the day Pro first started
         self.sources = sources.SourceLayer(lambda e: self.state(e), lambda e: self.attrs(e), lambda: self.pro, age=age)  # every source is read through this layer
-        self.voorrang: dict[str, Any] | None = None  # step B: the rule of the Hub's priority at the last control cycle (None = not connected)
+        self.voorrang: dict[str, Any] | None = None  # step B: the rule of the coordination's priority at the last control cycle (None = not connected)
         self.ev = ev.EvDetector()  # recognises that the car charges (from the charger sensor)
         self._backfilled = False  # the stored shadow days get their references once, as soon as the battery spec is known
         self.backfilled = 0  # how many stored quarters got them
@@ -294,7 +294,7 @@ class Engine:
     def read_battery(self) -> battery.BatteryReading:
         self.sources.units = tuple(getattr(self.adapter, "units", ()))  # the layer serves the unit entities (a shared unit can stand in for them)
         ems = {}
-        for u in getattr(self.adapter, "units", ()):  # (C-10, 23-11-2026) the usable capacity of the battery monitor via the EMS: connected and current; else the own value
+        for u in getattr(self.adapter, "units", ()):  # (C-10, 23-11-2026) the usable capacity of Marstek Capacity Monitor via the EMS: connected and current; else the own value
             f = self.sources.ems_capacity_factor(u.key)
             if f is not None:
                 ems[u.key] = f
@@ -719,7 +719,7 @@ class Engine:
         return out
 
     def lead_totals(self, keys: list[str]) -> dict[str, float] | None:
-        """The total cycles since purchase per unit (via the EMS, else the own battery monitor) for the order of the leaders; None unless every unit has one (then the plain rotation by the calendar)."""
+        """The total cycles since purchase per unit (via the EMS, else the own Marstek Capacity Monitor) for the order of the leaders; None unless every unit has one (then the plain rotation by the calendar)."""
         out = {k: self.sources.cycles_total(k)[0] for k in keys}
         return out if out and all(v is not None for v in out.values()) else None
 
@@ -842,7 +842,7 @@ class Engine:
             u = next(x for x in units if x.key == key)  # the regulator and the spread work with these limits
             u.max_charge_w, u.max_discharge_w = min(u.max_charge_w, mc), min(u.max_discharge_w, md)
         # what Pro ASKS of the battery uses the measurement as it was (``power_raw_w``), not the standby-filtered one 
-        vr = self.sources.voorrang_info()  # step B: the priority of the Hub (None = not connected: the rule as before, the car charges means stand-by)
+        vr = self.sources.voorrang_info()  # step B: the priority of the coordination (None = not connected: the rule as before, the car charges means stand-by)
         bes = ems_koppeling.voorrang_besluit(vr, self.ev.active)
         self.voorrang = None if vr is None else {**bes, "waarde": vr.get("waarde"), "reden": vr.get("reden") or ""}
         return executor.ExecInput(now, settings, units, soc_total,
@@ -1158,7 +1158,7 @@ class Engine:
                 "regels": self.rules_view(), "nom_strak": self.nomstat.rows(), "nom_dagen": self.nomstat.days(), "nom_leren": self.leer_view(time.time())}
 
     def voorrang_view(self) -> dict[str, Any]:
-        """Step B, for the board: who has priority now (auto / thuisbatterij / geen), where it comes from (ems | eigen) and the reason of the Hub; own rule = no usable answer of the Hub."""
+        """Step B, for the board: who has priority now (auto / thuisbatterij / geen), where it comes from (ems | eigen) and the reason of the coordination; own rule = no usable answer of the coordination."""
         v = getattr(self, "voorrang", None) or {}
         regel = {"ev": "auto", "thuisbatterij": "thuisbatterij", "beide": "beide", "geen": "geen"}.get(v.get("regel"), "eigen")
         return {"regel": regel, "bron": v.get("bron") or "eigen", "reden": v.get("reden") or "", "auto_laadt": bool(self.ev.active)}
@@ -1295,10 +1295,9 @@ class Engine:
                               **self._found_info(u.key)} for u in r.units]}
 
     def monitor_info(self, key: str) -> dict[str, Any]:
-        """What the battery monitor (marstek_capacity_monitor) says about one unit, to SHOW: cycles, the real capacity, the health. Nothing is made up: a sensor that is missing or has no number
-        is left out; ``bron`` is "Batterijmonitor" as soon as at least one of them is there, else None. No plan, limit or percentage is calculated with it."""
-        spec = next((x for x in getattr(self.adapter, "units", ()) if x.key == key), None)
-        pre = getattr(spec, "monitor", None)
+        """What Marstek Capacity Monitor (marstek_capacity_monitor) says about one unit, to SHOW: cycles, the real capacity, the health. Nothing is made up: a sensor that is missing or has no number
+        is left out; ``bron`` is "Marstek Capacity Monitor" as soon as at least one of them is there, else None. No plan, limit or percentage is calculated with it."""
+        pre = self.sources.monitor_prefix(key)
         get = self.sources.get_state
 
         def num(tail: str) -> float | None:
@@ -1315,11 +1314,11 @@ class Engine:
                "laatste_vol": txt("last_full_charge")}
         h = {"status": txt("warranty_status"), "cel": txt("cell_health"), "celverschil_mv": num("cell_spread"), "soc": txt("soc_health")}
         out["gezondheid"] = h if any(v is not None for v in h.values()) else None
-        out["bron"] = "Batterijmonitor" if any(out[k] is not None for k in ("cycli", "capaciteit_gemeten_kwh", "capaciteit_pct", "gezondheid")) else None
+        out["bron"] = "Marstek Capacity Monitor" if any(out[k] is not None for k in ("cycli", "capaciteit_gemeten_kwh", "capaciteit_pct", "gezondheid")) else None
         return out
 
     def _measured(self, key: str) -> float | None:
-        """The real (measured) capacity of a unit from the battery monitor, in kWh. Shown only: since opdracht C-10 (23-11-2026) Pro calculates with the monitor's USABLE capacity (``bruikbare_capaciteit``,
+        """The real (measured) capacity of a unit from Marstek Capacity Monitor, in kWh. Shown only: since opdracht C-10 (23-11-2026) Pro calculates with the monitor's USABLE capacity (``bruikbare_capaciteit``,
         ``battery.read_unit``), not with the measured one; without the monitor with the own value."""
         u = next((x for x in (self.reading.units if self.reading is not None else ()) if x.key == key), None)
         if u is not None and u.gemeten_kwh is not None:  # (C-11 nazorg, 24-11-2026) the MEASURED capacity of the monitor (``gemeten_capaciteit``), the one Pro calculates with; not the monitor's state (its setting 4.56)
@@ -1328,7 +1327,7 @@ class Engine:
         return None if v is None else round(v, 2)
 
     def _measured_src(self, key: str | None = None) -> str | None:
-        """Where the measured capacity comes from: ``ems`` (the shared unit of the battery monitor), ``eigen`` (the own sensor of the monitor), None (nothing). Without ``key``: all units together
+        """Where the measured capacity comes from: ``ems`` (the shared unit of Marstek Capacity Monitor), ``eigen`` (the own sensor of the monitor), None (nothing). Without ``key``: all units together
         (``ems`` only when every unit has it from the EMS)."""
         r = self.reading
         keys = [key] if key else [u.key for u in (r.units if r is not None else [])]
@@ -1533,10 +1532,17 @@ class Engine:
     def spread_auto(self) -> bool:
         return bool(self.pro.get(CONF_SPREAD_AUTO, True))
 
+    def wear_ct(self) -> float:
+        """The wear (ct per delivered kWh) the user filled in, when it counts: "Slijtage meerekenen" on and no measured values of Marstek Capacity Monitor to keep the cycle budget with (01-12-2026, akkoord
+        the user). Pro never calculates this amount itself."""
+        if not self.pro.get(CONF_WEAR_COUNT, False) or self.cycle_budget(1.0) is not None:
+            return 0.0
+        return max(_f(self.pro.get(CONF_WEAR_CT), 0.0), 0.0)
+
     def spread_ct(self) -> float:
-        """The floor (ct per delivered kWh) the plan counts with, on top of the efficiency loss it already counts through the round trip. Fixed ; the setting of the
-        user and the learned advice (``spread_auto``, ``spread``) are put aside and not used."""
-        return SPREAD_FLOOR_CT
+        """The floor (ct per delivered kWh) the plan counts with, on top of the efficiency loss it already counts through the round trip: the fixed 2 ct , plus the wear of
+        the user (``wear_ct``). The setting of the user and the learned advice (``spread_auto``, ``spread``) are put aside and not used."""
+        return round(SPREAD_FLOOR_CT + self.wear_ct(), 3)
 
     def plan_params(self) -> planner.PlanParams:
         """The rules and the threshold of the live plan as plan parameters (the capacity replay plans with the same rules)."""
@@ -1588,7 +1594,7 @@ class Engine:
                 "gebruikt": {"cycli": None if tot is None else round(tot, 1), "bron": tbron, "pct": None if tot is None or not cyc else round(100 * tot / cyc, 1)}}
 
     def cycle_budget(self, horizon_days: float) -> dict[str, Any] | None:
-        """The cycle budget of the warranty for the switch "Slijtage meerekenen" (warranty.cycle_budget), with the cycles and the age from the battery monitor; None when something is unknown."""
+        """The cycle budget of the warranty for the switch "Slijtage meerekenen" (warranty.cycle_budget), with the cycles and the age from Marstek Capacity Monitor; None when something is unknown."""
         r = self.reading
         units = [{"id": u.key, "nominal_kwh": u.nominal, "usable_kwh": u.usable_kwh, "set_cycles": self.pro.get(unit_opt(u.key, "garantie_cycli")), "set_years": self.pro.get(unit_opt(u.key, "garantie_jaren")),
                   "cycles_total": self.sources.cycles_total(u.key)[0], "age_years": self.sources.monitor_age_years(u.key)} for u in (list(r.units) if r is not None and r.ok else [])]

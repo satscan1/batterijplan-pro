@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util.hass_dict import HassKey
 
 from . import dashboard as layout
-from .const import DOMAIN, NAME
+from .const import BASE_UNIT_KEYS, DOMAIN, NAME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,18 +34,29 @@ class ProDashboard:
         self._raw: dict[str, dict[str, Any]] = {}
         self._json: dict[str, Any] = {}
         self._lovelace: Any = None
+        self._built: tuple[str, ...] = ()
         self.panel_registered = False
 
+    def _units(self) -> tuple[str, ...]:
+        """The batteries of the running entry (the two base units when there is none)."""
+        for entry in self.hass.config_entries.async_entries(DOMAIN):
+            coord = getattr(entry, "runtime_data", None)
+            if coord is not None:
+                return coord.unit_keys()
+        return BASE_UNIT_KEYS
+
     async def async_load_files(self) -> None:
-        """One configuration per language, with the row names of the translation files."""
+        """One configuration per language, with the row names of the translation files and one line per battery that is there."""
+        units = self._units()
         def _read() -> dict[str, dict[str, Any]]:
             out: dict[str, dict[str, Any]] = {}
             for lang in layout.LANGS:
                 tr = json.loads((TRANSLATIONS_DIR / f"{lang}.json").read_text(encoding="utf-8"))
-                out[lang] = layout.build(lang, tr)
+                out[lang] = layout.build(lang, tr, units)
             return out
 
         self._raw = await self.hass.async_add_executor_job(_read)
+        self._built, self._json = units, {}
 
     def language(self, lang: str | None = None) -> str:
         code = (lang or self.hass.config.language or "en").replace("_", "-").split("-")[0].lower()
@@ -121,7 +132,7 @@ class ProDashboard:
         if self._address_taken(data):
             _LOGGER.info("Address /%s is already in use: Batterijplan Pro does not add its own tab", DASHBOARD_URL)
             return
-        if not self._raw:
+        if not self._raw or self._built != self._units():
             await self.async_load_files()
         if self._address_taken(data):  # the await above gave other code a chance
             return
@@ -156,6 +167,8 @@ async def async_setup_dashboard(hass: HomeAssistant) -> None:
     if dash is None:
         dash = hass.data[DATA_DASHBOARD] = ProDashboard(hass)
     try:
+        if dash.panel_registered and dash._built != dash._units():  # after a reload with another number of batteries the screen is made again
+            await dash.async_load_files()
         await dash.register_panel()
     except Exception:
         _LOGGER.exception("Batterijplan Pro could not add its tab")

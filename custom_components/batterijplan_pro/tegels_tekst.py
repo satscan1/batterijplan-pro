@@ -12,11 +12,11 @@ from __future__ import annotations
 # (Nederlands, Engels, Duits)
 _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Pro kan zijn gegevens delen met andere SatScan-apps (het EMS) en de capaciteit en de cycli van de batterijen daar lezen. Standaard staat dit uit: dan werkt Pro zoals altijd, zonder extra sensoren en zonder iets van andere apps te lezen. "
-     "Vindt Pro een andere SatScan-app of een sensor met het kenmerk ems_naam, dan vraagt hij of hij mag aansluiten; bij nee blijft het uit en vraagt hij het niet nog eens. Pro publiceert en leest alleen: er wordt niets mee aangestuurd.",
+     "Vindt Pro een andere SatScan-app, dan vraagt hij of hij mag aansluiten; bij nee blijft het uit en vraagt hij het niet nog eens. Pro publiceert en leest alleen: er wordt niets mee aangestuurd.",
      "Pro can share its data with other SatScan apps (the EMS) and read the capacity and the cycles of the batteries there. This is off by default: Pro then works as it always did, without extra sensors and without reading anything from other apps. "
-     "If Pro finds another SatScan app or a sensor with the attribute ems_naam, it asks whether it may connect; with no it stays off and does not ask again. Pro only publishes and reads: nothing is controlled with it.",
+     "If Pro finds another SatScan app, it asks whether it may connect; with no it stays off and does not ask again. Pro only publishes and reads: nothing is controlled with it.",
      "Pro kann seine Daten mit anderen SatScan-Apps (dem EMS) teilen und dort die Kapazität und die Zyklen der Batterien lesen. Standardmäßig ist dies aus: Pro arbeitet dann wie immer, ohne zusätzliche Sensoren und ohne etwas aus anderen Apps zu lesen. "
-     "Findet Pro eine andere SatScan-App oder einen Sensor mit dem Attribut ems_naam, fragt es, ob es sich verbinden darf; bei Nein bleibt es aus und fragt nicht noch einmal. Pro veröffentlicht und liest nur: damit wird nichts gesteuert."),
+     "Findet Pro eine andere SatScan-App, fragt es, ob es sich verbinden darf; bei Nein bleibt es aus und fragt nicht noch einmal. Pro veröffentlicht und liest nur: damit wird nichts gesteuert."),
     # ---- (23-11-2026) de tegel Laadpaal / auto in Basis
     ("Laadpaal / auto", "Charger / car", "Ladestation / Auto"),
     ("Heb je een laadpaal of een elektrische auto? Zet dit dan op ja: Pro houdt er dan rekening mee dat de batterij niet leegloopt in je auto zolang die laadt. Heb je geen auto, zet het dan op nee. "
@@ -31,6 +31,7 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Bronnen", "Sources", "Quellen"),
     ("Sensoren", "Sensors", "Sensoren"),
     ("Batterijen", "Batteries", "Batterien"),
+    ("Batterij", "Battery", "Batterie"),
     ("Batterijprofielen", "Battery profiles", "Batterieprofile"),
     ("Meldingen", "Notifications", "Benachrichtigungen"),
     ("Aansluiten op EMS", "Connect to the EMS", "Mit dem EMS verbinden"),
@@ -90,9 +91,9 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
      "Pro sendet Benachrichtigungen an die mobile App: bei Problemen (Sensor oder Quelle weg, Netzzähler weg, Batterie nicht erreichbar, Befehl nicht ausgeführt, Modbus belegt, Ersparnis unter Null am Zähler) und täglich ein kurzes Update. "
      "Du wählst die Geräte, schaltest jede Art von Benachrichtigung einzeln an oder aus und stellst die Uhrzeit des Updates ein. Jede Benachrichtigung kommt einmal, danach folgt eine, wenn alles wieder in Ordnung ist. "
      "Ohne gewähltes Gerät wird nichts gesendet. Tippe auf eine Benachrichtigung, und das passende Fenster von Pro öffnet sich."),
-    ("Pro laat de batterijen om beurten voorgaan, zodat ze even veel slijtage krijgen en elke batterij af en toe helemaal vol en leeg raakt. In de zomer wisselt dat elke 30 minuten, in het voor- en najaar elke dag en in de winter elke week.",
-     "Pro lets the batteries take turns going first, so that they wear equally and every battery is now and then completely full and empty. In summer this changes every 30 minutes, in spring and autumn every day and in winter every week.",
-     "Pro lässt die Batterien abwechselnd vorangehen, damit sie gleich viel Verschleiß bekommen und jede Batterie ab und zu ganz voll und ganz leer wird. Im Sommer wechselt das alle 30 Minuten, im Frühjahr und Herbst jeden Tag und im Winter jede Woche."),
+    ("Bij weinig vraag werkt één batterij; bij meer vraag komen er batterijen bij. Welke batterij voorgaat, wisselt per dag of per week (jouw keuze). Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop.",
+     "At low demand one battery works; as the demand grows, more batteries join. Which battery goes first changes per day or per week (your choice). If Pro knows the cycles of all batteries and they can deliver the same power, the battery with the fewest cycles goes first more often.",
+     "Bei wenig Bedarf arbeitet eine Batterie; bei mehr Bedarf kommen Batterien dazu. Welche Batterie vorangeht, wechselt je Tag oder je Woche (deine Wahl). Kennt Pro die Zyklen aller Batterien und können sie gleich viel Leistung liefern, geht die Batterie mit den wenigsten Zyklen öfter voran."),
     ("Capaciteit (knop in het menu)", "Capacity (button in the menu)", "Kapazität (Schaltfläche im Menü)"),
     ("Slijtage verdelen (tegel in Instellingen)", "Balance the wear (tile in Settings)", "Verschleiß verteilen (Kachel in den Einstellungen)"),
     ("Het capaciteitsadvies leert pas na een tijd en is nog een experiment.", "The capacity advice only learns after a while and is still an experiment.", "Die Kapazitätsempfehlung lernt erst nach einiger Zeit und ist noch ein Experiment."),

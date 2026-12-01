@@ -69,7 +69,7 @@ class ExecInput:
     ev_unknown: bool = False  # a charger sensor is chosen but gives no value and the car was not charging: the rule does nothing
     stage: Any = None  # wear.Stager: which units work (one at low demand, the second above a limit); None = all units that can, share together
     nom_vast: bool = False  # fixed contract without peak shaving: there is no plan to follow, the batteries do exactly what Nul op de Meter does (the car rule still applies)
-    geen_net: bool = False  # the Hub says nobody has priority (step B): the plan is followed but nothing is charged from the grid
+    geen_net: bool = False  # the coordination says nobody has priority (step B): the plan is followed but nothing is charged from the grid
     volg: tuple[float | None, float | None] = (None, None)  # (charge, discharge) what the batteries really give of what is asked (powerlearn.ratio, averaged over the units); the regulator starts from it
     unit_since: dict[str, tuple[str, float]] | None = None  # per unit that works now: (charge | discharge, since when); the start and stop limits of ``spread`` go by it
     unit_idle: dict[str, float] | None = None  # per unit that waits with its relay on (asked IDLE_W): since when; after IDLE_RELAIS_S ``spread`` switches it off
@@ -271,7 +271,7 @@ def decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     elif inp.ev_unknown:
         reasons.append("auto_onbekend")
 
-    # the Hub (priority "geen"): follow the plan, but no charging from the grid (solar surplus is still taken in)
+    # the coordination (priority "geen"): follow the plan, but no charging from the grid (solar surplus is still taken in)
     if inp.geen_net and mode == "laden_net" and source == "plan":
         mode, u = "stand_by", absorb()
         reasons.append("voorrang_geen")

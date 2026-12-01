@@ -74,9 +74,10 @@ class SourceLayer:
         self.units: tuple[Any, ...] = ()  # the unit specs of the battery adapter (their soc and power entities can be served by shared units)
         self.ems_lees: "Callable[[str], tuple[float | None, str]] | None" = None  # koppeling v1.1 (21-11-2026): ems_naam -> (number, entity id) of another app; None = not connected: nothing is read from other apps
         self.ems_tekst: "Callable[[str], tuple[str | None, str, dict[str, Any]]] | None" = None  # ems_naam -> (text, entity id, attributes); None = not connected
-        self.ems_voorrang: "Callable[[], dict[str, Any]] | None" = None  # the answer of the Hub (``ems_koppeling.lees_voorrang``); None = not connected: Pro uses its own rule
+        self.ems_voorrang: "Callable[[], dict[str, Any]] | None" = None  # the answer of the coordination (``ems_koppeling.lees_voorrang``); None = not connected: Pro uses its own rule
         self._unit_found: dict[str, dict[str, str]] = {}
         self.ems_gebruikt: dict[str, str] = {}  # ems_naam -> the entity id that served it just now (for ``bronnen`` of the shared units)
+        self.ems_batterij: dict[str, str] = {}  # unit key -> the battery id Marstek Capacity Monitor uses for the same battery (``ems_koppeling.battery_ids``; only while connected)
 
     @property
     def verbonden(self) -> bool:
@@ -229,12 +230,29 @@ class SourceLayer:
         return self._unit_found.get(what, {}).get(u) or self.unit_map.get(what, "").format(unit=u)
 
     def voorrang_info(self) -> dict[str, Any] | None:
-        """What the Hub says now (None = not connected)."""
+        """What the coordination says now (None = not connected)."""
         return None if self.ems_voorrang is None else self.ems_voorrang()
 
     def net_ids(self) -> set[str]:
         """The sensors of the grid meter now: the chosen one, its own measurement and the shared unit (found by ``ems_naam`` or the fixed name). A change of one of them starts a fast control step."""
         return {e for e in (*self._entity("net"), self.suite_id("net")) if e}
+
+    def monitor_battery(self, key: str) -> str:
+        """The battery id of Marstek Capacity Monitor for a unit. A unit set up by hand (it names its own monitor sensors) always has its own name; a battery Pro found itself gets the one found by its
+        sensors or its device, else the unit key in lower case; "" when that id belongs to another unit."""
+        if any(str(getattr(u, "key", "")) == str(key) and getattr(u, "monitor", None) for u in self.units):
+            return str(key).lower()
+        return self.ems_batterij.get(key, str(key).lower())
+
+    def monitor_prefix(self, key: str) -> str | None:
+        """The start of the sensor names of Marstek Capacity Monitor for a unit: the one of a set-up unit, else (a battery Pro found, only while connected to the EMS) of the monitor's battery that was
+        found for it; None = none."""
+        spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
+        pre = getattr(spec, "monitor", None)
+        if pre:
+            return pre
+        b = self.ems_batterij.get(key) if self.ems_lees is not None else None
+        return f"sensor.marstek_{b}_" if b else None
 
     def ems_capacity_factor(self, key: str) -> dict[str, Any] | None:
         """The measured capacity of a unit via the EMS, as the figures the battery reading needs (decision C of the Koppelstandaard, 22-11-2026): only when connected, the shared unit is current
@@ -243,7 +261,7 @@ class SourceLayer:
         3 % less than the monitor's setting holds 3 % less in the plan, whatever band Pro uses. None = use the own value."""
         if self.ems_tekst is None:
             return None
-        v, eid, a = self.ems_tekst(ems_koppeling.capacity_name(key))
+        v, eid, a = self.ems_tekst(ems_koppeling.capacity_name(self.monitor_battery(key)))
         # (opdracht C-10 coordinator, 23-11-2026) the monitor OWNS the usable capacity: Pro uses its ``bruikbare_capaciteit`` per battery (also when its own state is the setting, not a
         # measurement); ``gemeten`` is only passed on to show (None when the monitor says it is not measured). None = no current monitor: Pro calculates its own usable capacity.
         if v is None:
@@ -253,33 +271,31 @@ class SourceLayer:
         gem, bruik = number(lambda _e: str(a.get("gemeten_capaciteit")), "x"), number(lambda _e: str(a.get("bruikbare_capaciteit")), "x")
         if gem is None or gem <= 0:
             return None
-        self.ems_gebruikt[ems_koppeling.capacity_name(key)] = eid
+        self.ems_gebruikt[ems_koppeling.capacity_name(self.monitor_battery(key))] = eid
         return {"gemeten": gem, "bruikbaar": bruik, "entiteit": eid}
 
     def ems_capacity(self, key: str) -> float | None:
         """kWh via ``ems.batterij.capaciteit_<unit>`` of another app, only when connected (shown; the plan uses it through ``ems_capacity_factor``)."""
-        v = self._ems(ems_koppeling.capacity_name(key))
+        v = self._ems(ems_koppeling.capacity_name(self.monitor_battery(key)))
         return v if v is not None and v > 0 else None
 
     def ems_cycles(self, key: str) -> float | None:
-        v = self._ems(ems_koppeling.cycles_name(key))
+        v = self._ems(ems_koppeling.cycles_name(self.monitor_battery(key)))
         return v if v is not None and v >= 0 else None
 
     def cycles_total(self, key: str) -> tuple[float | None, str | None]:
-        """The total cycles of a unit since purchase and where they come from: ``ems`` (the shared unit of the battery monitor, connected and current), else ``eigen`` (the own sensor ``cycles`` of the
+        """The total cycles of a unit since purchase and where they come from: ``ems`` (the shared unit of Marstek Capacity Monitor, connected and current), else ``eigen`` (the own sensor ``cycles`` of the
         monitor), else (None, None). Used for the wear and the warranty ; with neither of them Pro counts with its own wear book."""
         v = self.ems_cycles(key)
         if v is not None:
             return v, "ems"
-        spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
-        pre = getattr(spec, "monitor", None)
+        pre = self.monitor_prefix(key)
         own = number(self._state, pre + "cycles") if pre else None
         return (own, "eigen") if own is not None and own >= 0 else (None, None)
 
     def monitor_age_years(self, key: str) -> float | None:
         """The age of the battery in years as the monitor counts it from the purchase date (attribute ``age_years`` of its sensor ``expected_capacity``); None when the monitor is not there or has no purchase date."""
-        spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
-        pre = getattr(spec, "monitor", None)
+        pre = self.monitor_prefix(key)
         if not pre:
             return None
         try:
@@ -289,7 +305,7 @@ class SourceLayer:
         return v if v > 0 else None
 
     def measured_capacity(self, key: str) -> float | None:
-        """The real (measured) capacity of a battery unit in kWh from the shared unit of the battery monitor, only to SHOW; None when there is none."""
+        """The real (measured) capacity of a battery unit in kWh from the shared unit of Marstek Capacity Monitor, only to SHOW; None when there is none."""
         v_ems = self.ems_capacity(key)
         if v_ems is not None:
             return v_ems
@@ -422,7 +438,7 @@ class SourceLayer:
             if self.ems_lees is not None:  # connected to the EMS: say per figure where it comes from (koppeling v1.1, section 5.5)
                 cy = self.ems_cycles(u.key)
                 pre = getattr(spec, "monitor", None)
-                own_cy = number(self._state, pre + "cycles") if pre else None  # the own value of the battery monitor (marstek_capacity_monitor) when the EMS has none
+                own_cy = number(self._state, pre + "cycles") if pre else None  # the own value of Marstek Capacity Monitor (marstek_capacity_monitor) when the EMS has none
                 row["gemeten_bron"] = None if mc is None else ("ems" if self.ems_capacity(u.key) is not None else "eigen")
                 row["cycli"] = None if (cy if cy is not None else own_cy) is None else round(cy if cy is not None else own_cy, 1)
                 row["cycli_bron"] = None if row["cycli"] is None else ("ems" if cy is not None else "eigen")

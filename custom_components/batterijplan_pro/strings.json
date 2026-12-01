@@ -42,7 +42,70 @@
           "mt2_garantie_cycli": "Battery 2 – warranty cycles (0 = automatic from the model)",
           "mt2_garantie_jaren": "Battery 2 – warranty years (0 = automatic from the model)",
           "mt2_standby_w": "Battery 2 – standby use (W, 0 = no filter)",
-          "mt2_rendement": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)"
+          "mt2_rendement": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt3_capaciteit_kwh": "Battery 3 – nominal capacity (kWh, 0 = from the unit)",
+          "mt3_max_laden_w": "Battery 3 – charge power (W, 0 = from the unit)",
+          "mt3_max_ontladen_w": "Battery 3 – discharge power (W, 0 = from the unit)",
+          "mt3_soc_min": "Battery 3 – lowest charge level (%, 0 = from the unit)",
+          "mt3_soc_max": "Battery 3 – highest charge level (%, 0 = 100)",
+          "mt3_garantie_cycli": "Battery 3 – warranty cycles (0 = automatic from the model)",
+          "mt3_garantie_jaren": "Battery 3 – warranty years (0 = automatic from the model)",
+          "mt3_standby_w": "Battery 3 – standby use (W, 0 = no filter)",
+          "mt3_rendement": "Battery 3 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt4_capaciteit_kwh": "Battery 4 – nominal capacity (kWh, 0 = from the unit)",
+          "mt4_max_laden_w": "Battery 4 – charge power (W, 0 = from the unit)",
+          "mt4_max_ontladen_w": "Battery 4 – discharge power (W, 0 = from the unit)",
+          "mt4_soc_min": "Battery 4 – lowest charge level (%, 0 = from the unit)",
+          "mt4_soc_max": "Battery 4 – highest charge level (%, 0 = 100)",
+          "mt4_garantie_cycli": "Battery 4 – warranty cycles (0 = automatic from the model)",
+          "mt4_garantie_jaren": "Battery 4 – warranty years (0 = automatic from the model)",
+          "mt4_standby_w": "Battery 4 – standby use (W, 0 = no filter)",
+          "mt4_rendement": "Battery 4 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt5_capaciteit_kwh": "Battery 5 – nominal capacity (kWh, 0 = from the unit)",
+          "mt5_max_laden_w": "Battery 5 – charge power (W, 0 = from the unit)",
+          "mt5_max_ontladen_w": "Battery 5 – discharge power (W, 0 = from the unit)",
+          "mt5_soc_min": "Battery 5 – lowest charge level (%, 0 = from the unit)",
+          "mt5_soc_max": "Battery 5 – highest charge level (%, 0 = 100)",
+          "mt5_garantie_cycli": "Battery 5 – warranty cycles (0 = automatic from the model)",
+          "mt5_garantie_jaren": "Battery 5 – warranty years (0 = automatic from the model)",
+          "mt5_standby_w": "Battery 5 – standby use (W, 0 = no filter)",
+          "mt5_rendement": "Battery 5 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt6_capaciteit_kwh": "Battery 6 – nominal capacity (kWh, 0 = from the unit)",
+          "mt6_max_laden_w": "Battery 6 – charge power (W, 0 = from the unit)",
+          "mt6_max_ontladen_w": "Battery 6 – discharge power (W, 0 = from the unit)",
+          "mt6_soc_min": "Battery 6 – lowest charge level (%, 0 = from the unit)",
+          "mt6_soc_max": "Battery 6 – highest charge level (%, 0 = 100)",
+          "mt6_garantie_cycli": "Battery 6 – warranty cycles (0 = automatic from the model)",
+          "mt6_garantie_jaren": "Battery 6 – warranty years (0 = automatic from the model)",
+          "mt6_standby_w": "Battery 6 – standby use (W, 0 = no filter)",
+          "mt6_rendement": "Battery 6 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt7_capaciteit_kwh": "Battery 7 – nominal capacity (kWh, 0 = from the unit)",
+          "mt7_max_laden_w": "Battery 7 – charge power (W, 0 = from the unit)",
+          "mt7_max_ontladen_w": "Battery 7 – discharge power (W, 0 = from the unit)",
+          "mt7_soc_min": "Battery 7 – lowest charge level (%, 0 = from the unit)",
+          "mt7_soc_max": "Battery 7 – highest charge level (%, 0 = 100)",
+          "mt7_garantie_cycli": "Battery 7 – warranty cycles (0 = automatic from the model)",
+          "mt7_garantie_jaren": "Battery 7 – warranty years (0 = automatic from the model)",
+          "mt7_standby_w": "Battery 7 – standby use (W, 0 = no filter)",
+          "mt7_rendement": "Battery 7 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt8_capaciteit_kwh": "Battery 8 – nominal capacity (kWh, 0 = from the unit)",
+          "mt8_max_laden_w": "Battery 8 – charge power (W, 0 = from the unit)",
+          "mt8_max_ontladen_w": "Battery 8 – discharge power (W, 0 = from the unit)",
+          "mt8_soc_min": "Battery 8 – lowest charge level (%, 0 = from the unit)",
+          "mt8_soc_max": "Battery 8 – highest charge level (%, 0 = 100)",
+          "mt8_garantie_cycli": "Battery 8 – warranty cycles (0 = automatic from the model)",
+          "mt8_garantie_jaren": "Battery 8 – warranty years (0 = automatic from the model)",
+          "mt8_standby_w": "Battery 8 – standby use (W, 0 = no filter)",
+          "mt8_rendement": "Battery 8 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt9_capaciteit_kwh": "Battery 9 – nominal capacity (kWh, 0 = from the unit)",
+          "mt9_max_laden_w": "Battery 9 – charge power (W, 0 = from the unit)",
+          "mt9_max_ontladen_w": "Battery 9 – discharge power (W, 0 = from the unit)",
+          "mt9_soc_min": "Battery 9 – lowest charge level (%, 0 = from the unit)",
+          "mt9_soc_max": "Battery 9 – highest charge level (%, 0 = 100)",
+          "mt9_garantie_cycli": "Battery 9 – warranty cycles (0 = automatic from the model)",
+          "mt9_garantie_jaren": "Battery 9 – warranty years (0 = automatic from the model)",
+          "mt9_standby_w": "Battery 9 – standby use (W, 0 = no filter)",
+          "mt9_rendement": "Battery 9 – round-trip efficiency (%, 0 = automatic from its own counters)"
         }
       },
       "contract": {
@@ -167,7 +230,70 @@
           "mt2_garantie_cycli": "Battery 2 – warranty cycles (0 = automatic from the model)",
           "mt2_garantie_jaren": "Battery 2 – warranty years (0 = automatic from the model)",
           "mt2_standby_w": "Battery 2 – standby use (W, 0 = no filter)",
-          "mt2_rendement": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)"
+          "mt2_rendement": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt3_capaciteit_kwh": "Battery 3 – nominal capacity (kWh, 0 = from the unit)",
+          "mt3_max_laden_w": "Battery 3 – charge power (W, 0 = from the unit)",
+          "mt3_max_ontladen_w": "Battery 3 – discharge power (W, 0 = from the unit)",
+          "mt3_soc_min": "Battery 3 – lowest charge level (%, 0 = from the unit)",
+          "mt3_soc_max": "Battery 3 – highest charge level (%, 0 = 100)",
+          "mt3_garantie_cycli": "Battery 3 – warranty cycles (0 = automatic from the model)",
+          "mt3_garantie_jaren": "Battery 3 – warranty years (0 = automatic from the model)",
+          "mt3_standby_w": "Battery 3 – standby use (W, 0 = no filter)",
+          "mt3_rendement": "Battery 3 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt4_capaciteit_kwh": "Battery 4 – nominal capacity (kWh, 0 = from the unit)",
+          "mt4_max_laden_w": "Battery 4 – charge power (W, 0 = from the unit)",
+          "mt4_max_ontladen_w": "Battery 4 – discharge power (W, 0 = from the unit)",
+          "mt4_soc_min": "Battery 4 – lowest charge level (%, 0 = from the unit)",
+          "mt4_soc_max": "Battery 4 – highest charge level (%, 0 = 100)",
+          "mt4_garantie_cycli": "Battery 4 – warranty cycles (0 = automatic from the model)",
+          "mt4_garantie_jaren": "Battery 4 – warranty years (0 = automatic from the model)",
+          "mt4_standby_w": "Battery 4 – standby use (W, 0 = no filter)",
+          "mt4_rendement": "Battery 4 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt5_capaciteit_kwh": "Battery 5 – nominal capacity (kWh, 0 = from the unit)",
+          "mt5_max_laden_w": "Battery 5 – charge power (W, 0 = from the unit)",
+          "mt5_max_ontladen_w": "Battery 5 – discharge power (W, 0 = from the unit)",
+          "mt5_soc_min": "Battery 5 – lowest charge level (%, 0 = from the unit)",
+          "mt5_soc_max": "Battery 5 – highest charge level (%, 0 = 100)",
+          "mt5_garantie_cycli": "Battery 5 – warranty cycles (0 = automatic from the model)",
+          "mt5_garantie_jaren": "Battery 5 – warranty years (0 = automatic from the model)",
+          "mt5_standby_w": "Battery 5 – standby use (W, 0 = no filter)",
+          "mt5_rendement": "Battery 5 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt6_capaciteit_kwh": "Battery 6 – nominal capacity (kWh, 0 = from the unit)",
+          "mt6_max_laden_w": "Battery 6 – charge power (W, 0 = from the unit)",
+          "mt6_max_ontladen_w": "Battery 6 – discharge power (W, 0 = from the unit)",
+          "mt6_soc_min": "Battery 6 – lowest charge level (%, 0 = from the unit)",
+          "mt6_soc_max": "Battery 6 – highest charge level (%, 0 = 100)",
+          "mt6_garantie_cycli": "Battery 6 – warranty cycles (0 = automatic from the model)",
+          "mt6_garantie_jaren": "Battery 6 – warranty years (0 = automatic from the model)",
+          "mt6_standby_w": "Battery 6 – standby use (W, 0 = no filter)",
+          "mt6_rendement": "Battery 6 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt7_capaciteit_kwh": "Battery 7 – nominal capacity (kWh, 0 = from the unit)",
+          "mt7_max_laden_w": "Battery 7 – charge power (W, 0 = from the unit)",
+          "mt7_max_ontladen_w": "Battery 7 – discharge power (W, 0 = from the unit)",
+          "mt7_soc_min": "Battery 7 – lowest charge level (%, 0 = from the unit)",
+          "mt7_soc_max": "Battery 7 – highest charge level (%, 0 = 100)",
+          "mt7_garantie_cycli": "Battery 7 – warranty cycles (0 = automatic from the model)",
+          "mt7_garantie_jaren": "Battery 7 – warranty years (0 = automatic from the model)",
+          "mt7_standby_w": "Battery 7 – standby use (W, 0 = no filter)",
+          "mt7_rendement": "Battery 7 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt8_capaciteit_kwh": "Battery 8 – nominal capacity (kWh, 0 = from the unit)",
+          "mt8_max_laden_w": "Battery 8 – charge power (W, 0 = from the unit)",
+          "mt8_max_ontladen_w": "Battery 8 – discharge power (W, 0 = from the unit)",
+          "mt8_soc_min": "Battery 8 – lowest charge level (%, 0 = from the unit)",
+          "mt8_soc_max": "Battery 8 – highest charge level (%, 0 = 100)",
+          "mt8_garantie_cycli": "Battery 8 – warranty cycles (0 = automatic from the model)",
+          "mt8_garantie_jaren": "Battery 8 – warranty years (0 = automatic from the model)",
+          "mt8_standby_w": "Battery 8 – standby use (W, 0 = no filter)",
+          "mt8_rendement": "Battery 8 – round-trip efficiency (%, 0 = automatic from its own counters)",
+          "mt9_capaciteit_kwh": "Battery 9 – nominal capacity (kWh, 0 = from the unit)",
+          "mt9_max_laden_w": "Battery 9 – charge power (W, 0 = from the unit)",
+          "mt9_max_ontladen_w": "Battery 9 – discharge power (W, 0 = from the unit)",
+          "mt9_soc_min": "Battery 9 – lowest charge level (%, 0 = from the unit)",
+          "mt9_soc_max": "Battery 9 – highest charge level (%, 0 = 100)",
+          "mt9_garantie_cycli": "Battery 9 – warranty cycles (0 = automatic from the model)",
+          "mt9_garantie_jaren": "Battery 9 – warranty years (0 = automatic from the model)",
+          "mt9_standby_w": "Battery 9 – standby use (W, 0 = no filter)",
+          "mt9_rendement": "Battery 9 – round-trip efficiency (%, 0 = automatic from its own counters)"
         }
       },
       "contract": {
@@ -418,6 +544,90 @@
       },
       "slijtage_mt2": {
         "name": "Battery 2 – Wear (30 days)"
+      },
+      "eenheid_mt3": {
+        "name": "Battery 3 – Pro would now let it do"
+      },
+      "grenzen_mt3": {
+        "name": "Battery 3 – In use"
+      },
+      "bruikbaar_mt3": {
+        "name": "Battery 3 – Usable capacity"
+      },
+      "slijtage_mt3": {
+        "name": "Battery 3 – Wear (30 days)"
+      },
+      "eenheid_mt4": {
+        "name": "Battery 4 – Pro would now let it do"
+      },
+      "grenzen_mt4": {
+        "name": "Battery 4 – In use"
+      },
+      "bruikbaar_mt4": {
+        "name": "Battery 4 – Usable capacity"
+      },
+      "slijtage_mt4": {
+        "name": "Battery 4 – Wear (30 days)"
+      },
+      "eenheid_mt5": {
+        "name": "Battery 5 – Pro would now let it do"
+      },
+      "grenzen_mt5": {
+        "name": "Battery 5 – In use"
+      },
+      "bruikbaar_mt5": {
+        "name": "Battery 5 – Usable capacity"
+      },
+      "slijtage_mt5": {
+        "name": "Battery 5 – Wear (30 days)"
+      },
+      "eenheid_mt6": {
+        "name": "Battery 6 – Pro would now let it do"
+      },
+      "grenzen_mt6": {
+        "name": "Battery 6 – In use"
+      },
+      "bruikbaar_mt6": {
+        "name": "Battery 6 – Usable capacity"
+      },
+      "slijtage_mt6": {
+        "name": "Battery 6 – Wear (30 days)"
+      },
+      "eenheid_mt7": {
+        "name": "Battery 7 – Pro would now let it do"
+      },
+      "grenzen_mt7": {
+        "name": "Battery 7 – In use"
+      },
+      "bruikbaar_mt7": {
+        "name": "Battery 7 – Usable capacity"
+      },
+      "slijtage_mt7": {
+        "name": "Battery 7 – Wear (30 days)"
+      },
+      "eenheid_mt8": {
+        "name": "Battery 8 – Pro would now let it do"
+      },
+      "grenzen_mt8": {
+        "name": "Battery 8 – In use"
+      },
+      "bruikbaar_mt8": {
+        "name": "Battery 8 – Usable capacity"
+      },
+      "slijtage_mt8": {
+        "name": "Battery 8 – Wear (30 days)"
+      },
+      "eenheid_mt9": {
+        "name": "Battery 9 – Pro would now let it do"
+      },
+      "grenzen_mt9": {
+        "name": "Battery 9 – In use"
+      },
+      "bruikbaar_mt9": {
+        "name": "Battery 9 – Usable capacity"
+      },
+      "slijtage_mt9": {
+        "name": "Battery 9 – Wear (30 days)"
       }
     },
     "button": {
@@ -538,6 +748,27 @@
       "stuur_mt2": {
         "name": "Steer Battery 2"
       },
+      "stuur_mt3": {
+        "name": "Steer Battery 3"
+      },
+      "stuur_mt4": {
+        "name": "Steer Battery 4"
+      },
+      "stuur_mt5": {
+        "name": "Steer Battery 5"
+      },
+      "stuur_mt6": {
+        "name": "Steer Battery 6"
+      },
+      "stuur_mt7": {
+        "name": "Steer Battery 7"
+      },
+      "stuur_mt8": {
+        "name": "Steer Battery 8"
+      },
+      "stuur_mt9": {
+        "name": "Steer Battery 9"
+      },
       "vlaanderen": {
         "name": "Flemish capacity tariff"
       },
@@ -600,6 +831,27 @@
       "bevestigd_mt2": {
         "name": "Battery found by Pro, Battery 2: confirmed to steer (device id, empty = not confirmed)"
       },
+      "bevestigd_mt3": {
+        "name": "Battery found by Pro, Battery 3: confirmed to steer (device id, empty = not confirmed)"
+      },
+      "bevestigd_mt4": {
+        "name": "Battery found by Pro, Battery 4: confirmed to steer (device id, empty = not confirmed)"
+      },
+      "bevestigd_mt5": {
+        "name": "Battery found by Pro, Battery 5: confirmed to steer (device id, empty = not confirmed)"
+      },
+      "bevestigd_mt6": {
+        "name": "Battery found by Pro, Battery 6: confirmed to steer (device id, empty = not confirmed)"
+      },
+      "bevestigd_mt7": {
+        "name": "Battery found by Pro, Battery 7: confirmed to steer (device id, empty = not confirmed)"
+      },
+      "bevestigd_mt8": {
+        "name": "Battery found by Pro, Battery 8: confirmed to steer (device id, empty = not confirmed)"
+      },
+      "bevestigd_mt9": {
+        "name": "Battery found by Pro, Battery 9: confirmed to steer (device id, empty = not confirmed)"
+      },
       "sensor_net": {
         "name": "Grid power sensor (+ = import)"
       },
@@ -656,6 +908,9 @@
       "standaard_vermogen_w": {
         "name": "Power per unit without a limit entity"
       },
+      "slijtage_ct": {
+        "name": "Wear per kWh (ct)"
+      },
       "mt1_capaciteit_kwh": {
         "name": "Battery 1 – nominal capacity (kWh, 0 = from the unit)"
       },
@@ -709,6 +964,195 @@
       },
       "mt2_rendement": {
         "name": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt3_capaciteit_kwh": {
+        "name": "Battery 3 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt3_max_laden_w": {
+        "name": "Battery 3 – charge power (W, 0 = from the unit)"
+      },
+      "mt3_max_ontladen_w": {
+        "name": "Battery 3 – discharge power (W, 0 = from the unit)"
+      },
+      "mt3_soc_min": {
+        "name": "Battery 3 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt3_soc_max": {
+        "name": "Battery 3 – highest charge level (%, 0 = 100)"
+      },
+      "mt3_garantie_cycli": {
+        "name": "Battery 3 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt3_garantie_jaren": {
+        "name": "Battery 3 – warranty years (0 = automatic from the model)"
+      },
+      "mt3_standby_w": {
+        "name": "Battery 3 – standby use (W, 0 = no filter)"
+      },
+      "mt3_rendement": {
+        "name": "Battery 3 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt4_capaciteit_kwh": {
+        "name": "Battery 4 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt4_max_laden_w": {
+        "name": "Battery 4 – charge power (W, 0 = from the unit)"
+      },
+      "mt4_max_ontladen_w": {
+        "name": "Battery 4 – discharge power (W, 0 = from the unit)"
+      },
+      "mt4_soc_min": {
+        "name": "Battery 4 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt4_soc_max": {
+        "name": "Battery 4 – highest charge level (%, 0 = 100)"
+      },
+      "mt4_garantie_cycli": {
+        "name": "Battery 4 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt4_garantie_jaren": {
+        "name": "Battery 4 – warranty years (0 = automatic from the model)"
+      },
+      "mt4_standby_w": {
+        "name": "Battery 4 – standby use (W, 0 = no filter)"
+      },
+      "mt4_rendement": {
+        "name": "Battery 4 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt5_capaciteit_kwh": {
+        "name": "Battery 5 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt5_max_laden_w": {
+        "name": "Battery 5 – charge power (W, 0 = from the unit)"
+      },
+      "mt5_max_ontladen_w": {
+        "name": "Battery 5 – discharge power (W, 0 = from the unit)"
+      },
+      "mt5_soc_min": {
+        "name": "Battery 5 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt5_soc_max": {
+        "name": "Battery 5 – highest charge level (%, 0 = 100)"
+      },
+      "mt5_garantie_cycli": {
+        "name": "Battery 5 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt5_garantie_jaren": {
+        "name": "Battery 5 – warranty years (0 = automatic from the model)"
+      },
+      "mt5_standby_w": {
+        "name": "Battery 5 – standby use (W, 0 = no filter)"
+      },
+      "mt5_rendement": {
+        "name": "Battery 5 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt6_capaciteit_kwh": {
+        "name": "Battery 6 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt6_max_laden_w": {
+        "name": "Battery 6 – charge power (W, 0 = from the unit)"
+      },
+      "mt6_max_ontladen_w": {
+        "name": "Battery 6 – discharge power (W, 0 = from the unit)"
+      },
+      "mt6_soc_min": {
+        "name": "Battery 6 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt6_soc_max": {
+        "name": "Battery 6 – highest charge level (%, 0 = 100)"
+      },
+      "mt6_garantie_cycli": {
+        "name": "Battery 6 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt6_garantie_jaren": {
+        "name": "Battery 6 – warranty years (0 = automatic from the model)"
+      },
+      "mt6_standby_w": {
+        "name": "Battery 6 – standby use (W, 0 = no filter)"
+      },
+      "mt6_rendement": {
+        "name": "Battery 6 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt7_capaciteit_kwh": {
+        "name": "Battery 7 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt7_max_laden_w": {
+        "name": "Battery 7 – charge power (W, 0 = from the unit)"
+      },
+      "mt7_max_ontladen_w": {
+        "name": "Battery 7 – discharge power (W, 0 = from the unit)"
+      },
+      "mt7_soc_min": {
+        "name": "Battery 7 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt7_soc_max": {
+        "name": "Battery 7 – highest charge level (%, 0 = 100)"
+      },
+      "mt7_garantie_cycli": {
+        "name": "Battery 7 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt7_garantie_jaren": {
+        "name": "Battery 7 – warranty years (0 = automatic from the model)"
+      },
+      "mt7_standby_w": {
+        "name": "Battery 7 – standby use (W, 0 = no filter)"
+      },
+      "mt7_rendement": {
+        "name": "Battery 7 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt8_capaciteit_kwh": {
+        "name": "Battery 8 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt8_max_laden_w": {
+        "name": "Battery 8 – charge power (W, 0 = from the unit)"
+      },
+      "mt8_max_ontladen_w": {
+        "name": "Battery 8 – discharge power (W, 0 = from the unit)"
+      },
+      "mt8_soc_min": {
+        "name": "Battery 8 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt8_soc_max": {
+        "name": "Battery 8 – highest charge level (%, 0 = 100)"
+      },
+      "mt8_garantie_cycli": {
+        "name": "Battery 8 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt8_garantie_jaren": {
+        "name": "Battery 8 – warranty years (0 = automatic from the model)"
+      },
+      "mt8_standby_w": {
+        "name": "Battery 8 – standby use (W, 0 = no filter)"
+      },
+      "mt8_rendement": {
+        "name": "Battery 8 – round-trip efficiency (%, 0 = automatic from its own counters)"
+      },
+      "mt9_capaciteit_kwh": {
+        "name": "Battery 9 – nominal capacity (kWh, 0 = from the unit)"
+      },
+      "mt9_max_laden_w": {
+        "name": "Battery 9 – charge power (W, 0 = from the unit)"
+      },
+      "mt9_max_ontladen_w": {
+        "name": "Battery 9 – discharge power (W, 0 = from the unit)"
+      },
+      "mt9_soc_min": {
+        "name": "Battery 9 – lowest charge level (%, 0 = from the unit)"
+      },
+      "mt9_soc_max": {
+        "name": "Battery 9 – highest charge level (%, 0 = 100)"
+      },
+      "mt9_garantie_cycli": {
+        "name": "Battery 9 – warranty cycles (0 = automatic from the model)"
+      },
+      "mt9_garantie_jaren": {
+        "name": "Battery 9 – warranty years (0 = automatic from the model)"
+      },
+      "mt9_standby_w": {
+        "name": "Battery 9 – standby use (W, 0 = no filter)"
+      },
+      "mt9_rendement": {
+        "name": "Battery 9 – round-trip efficiency (%, 0 = automatic from its own counters)"
       },
       "prijs_vast": {
         "name": "Price per kWh"

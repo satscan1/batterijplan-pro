@@ -7,11 +7,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import ProConfigEntry
 from .entity import ProSettingEntity
-from .settings import BY_PLATFORM
+from .settings import for_units
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(ProText(entry.runtime_data, d) for d in BY_PLATFORM["text"])
+    async_add_entities(ProText(entry.runtime_data, d) for d in for_units("text", entry.runtime_data.unit_keys()))
 
 
 class ProText(ProSettingEntity, TextEntity):

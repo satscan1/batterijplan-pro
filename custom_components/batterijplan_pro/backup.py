@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover
 
 VERSION = 1
 KEEP_COPIES = 10  # the dated copies Pro keeps next to the latest back-up
-NEVER = (C.CONF_STEER_MODE, C.CONF_SETUP_DONE, C.CONF_STEER_MT1, C.CONF_STEER_MT2, C.CONF_CONFIRMED_MT1, C.CONF_CONFIRMED_MT2)  # what Pro steers (the confirmation that Pro may steer a battery it found is a steering permission too) and the first start: a back-up never changes these
+NEVER = (C.CONF_STEER_MODE, C.CONF_SETUP_DONE, *C.STEER_UNIT_KEYS.values(), *C.CONFIRM_UNIT_KEYS.values())  # what Pro steers (the confirmation that Pro may steer a battery it found is a steering permission too) and the first start: a back-up never changes these
 # The tuning ("afstelling"): the regulator of zero on the meter, the thresholds of "the car charges" and the price difference. Sources, contract, prices and batteries stay.
 TUNING = (C.CONF_NOM_TARGET, C.CONF_NOM_HYST, C.CONF_NOM_IDLE, C.CONF_NOM_KP, C.CONF_NOM_KI, C.CONF_NOM_KD, C.CONF_NOM_ERR_DAMP, C.CONF_NOM_OUT_DAMP,
           C.CONF_EV_ON_W, C.CONF_EV_ON_S, C.CONF_EV_OFF_W, C.CONF_EV_OFF_MIN, C.CONF_MIN_SPREAD)

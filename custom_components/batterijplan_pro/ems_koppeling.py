@@ -1,7 +1,7 @@
 """Koppeling v1.1 met het EMS (Koppelstandaard SatScan apps v1.0): what Batterijplan Pro shares and how (no Home Assistant imports).
 
 Step A : Pro only PUBLISHES its shared data and READS the capacity and the cycles per battery from other apps. It does not yet follow the priority of the
-EMS Command Pro (that is step B). The setting "Aansluiten op EMS" is off by default; off = no extra sensors, nothing read from other apps, everything works as before.
+coordination (that is step B). The setting "Aansluiten op EMS" is off by default; off = no extra sensors, nothing read from other apps, everything works as before.
 
 Per shared datum exactly two NEW sensors (``sensor.batterijplan_pro_ems_<name>`` and ``..._health``); the existing sensors of Pro stay as they are. Every shared datum has an ``ems_naam``
 (``ems.batterij.<quantity>``): other apps find it ONLY by that attribute (Koppelstandaard section 2).
@@ -91,7 +91,7 @@ def scan(installed_domains: Iterable[str], items: Iterable[tuple[str, dict[str, 
         n = (a or {}).get("ems_naam")
         if n and (a or {}).get("eigenaar") != EIGENAAR and not eid.startswith("sensor.batterijplan_pro_"):
             namen.setdefault(str(n), eid)
-    return {"gevonden": bool(apps) or bool(namen), "apps": apps, "ems_namen": len(namen)}
+    return {"gevonden": bool(apps), "apps": apps, "ems_namen": len(namen)}  # only another SatScan app is something to connect to
 
 
 def build_map(items: Iterable[tuple[str, str, dict[str, Any]]]) -> dict[str, str]:
@@ -130,7 +130,7 @@ def read_text(naam: str, ems_map: dict[str, str], get: Callable[[str], tuple[str
     return str(state).strip().lower(), eid, a
 
 
-# ---- step B: the priority of the EMS Command Pro (``ems.coordinatie.voorrang``) decides how Pro treats a charging car; Pro stays the only one that steers the batteries
+# ---- step B: the priority of the coordination (``ems.coordinatie.voorrang``) decides how Pro treats a charging car; Pro stays the only one that steers the batteries
 NAAM_AANWEZIG = "ems.coordinatie.aanwezig"
 NAAM_VOORRANG = "ems.coordinatie.voorrang"
 NAAM_EV_LAADT = "ems.ev.laadt"
@@ -138,7 +138,7 @@ VOORRANG_WAARDEN = ("thuisbatterij", "beide", "ev", "geen")
 
 
 def lees_voorrang(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], nu_iso: str | None = None) -> dict[str, Any]:
-    """What the Hub says now. ``waarde`` is one of ``VOORRANG_WAARDEN`` or None (the Hub is missing, not current, says nothing usable, says it is not there, or its answer is expired
+    """What the coordination says now. ``waarde`` is one of ``VOORRANG_WAARDEN`` or None (the coordination is missing, not current, says nothing usable, says it is not there, or its answer is expired
     (``geldig_tot`` in the past)): then Pro uses its own rule."""
     v, eid, a = read_text(NAAM_VOORRANG, ems_map, get)
     aan, _e2, _a2 = read_text(NAAM_AANWEZIG, ems_map, get)
@@ -157,15 +157,15 @@ def lees_voorrang(ems_map: dict[str, str], get: Callable[[str], tuple[str | None
     return out
 
 
-def gelezen(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], unit_keys: Iterable[str] = (), apps: Iterable[str] = (), nu_iso: str | None = None) -> dict[str, Any]:
-    """What Pro READS from other apps, with the state of each value (23-11-2026, ; for the (i) of the line EMS-koppeling): the Hub (``ems.coordinatie.aanwezig`` and ``.voorrang``),
-    the capacity and the cycles per battery of the Capacity Monitor and ``ems.ev.laadt`` of HESC. Per item: ``naam``, ``entiteit`` ("" = not found), ``waarde`` (text), ``kwaliteit``,
-    ``status`` ("ok", "niet_actueel", "geen_waarde", "contract", "niet_gevonden") and ``contract_getal`` (the unit publishes ``contract_versie`` as a number: Pro accepts it, the standard says text).
-    ``hub`` is the summary of the Hub: ``gevonden`` (a unit with ``ems.coordinatie.aanwezig`` exists), ``aanwezig`` ("ja" / "nee" / None), ``gezond`` (health sensor says "gezond"; None = no health sensor)."""
+def gelezen(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], unit_keys: Iterable[str] = (), apps: Iterable[str] = (), nu_iso: str | None = None) -> list[dict[str, Any]]:
+    """What Pro READS from other apps, with the state of each value (23-11-2026, ; for the (i) of the line EMS-koppeling): the capacity and the cycles per battery of Marstek Capacity Monitor,
+    ``ems.ev.laadt`` of HESC and, only when the coordination is installed and a unit publishes it, the car priority ``ems.coordinatie.voorrang``. Per item: ``naam``, ``entiteit`` ("" = not found), ``waarde`` (text), ``kwaliteit``,
+    ``status`` ("ok", "niet_actueel", "geen_waarde", "contract", "niet_gevonden")."""
     apps = set(apps)
-    namen = [(NAAM_AANWEZIG, True), (NAAM_VOORRANG, True)]
+    namen = [(NAAM_VOORRANG, False)] if "satscan_hub" in apps else []  # (01-12-2026) the line of the priority only when the coordination is installed; the priority itself is followed as before
     cm = "marstek_capacity_monitor" in apps
-    namen += [(capacity_name(u), cm) for u in unit_keys] + [(cycles_name(u), cm) for u in unit_keys] + [(NAAM_EV_LAADT, True)]
+    unit_keys = [u for u in unit_keys if u]
+    namen += [(capacity_name(u), cm) for u in unit_keys] + [(cycles_name(u), cm) for u in unit_keys] + [(NAAM_EV_LAADT, "hesc_v4" in apps)]
     items: list[dict[str, Any]] = []
     for naam, altijd in namen:
         eid = ems_map.get(naam)
@@ -184,17 +184,8 @@ def gelezen(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict
             status = "contract"
         else:
             status = "ok"
-        items.append({"naam": naam, "entiteit": eid, "waarde": None if not valid(state) else str(state).strip(), "kwaliteit": a.get("kwaliteit"), "status": status,
-                      "contract_getal": isinstance(cv, (int, float)) and not isinstance(cv, bool), "eigenaar": a.get("eigenaar")})
-    aan = next((i for i in items if i["naam"] == NAAM_AANWEZIG), None)
-    hub: dict[str, Any] = {"gevonden": bool(aan and aan["entiteit"]), "aanwezig": None, "gezond": None, "status": aan["status"] if aan else "niet_gevonden",
-                           "entiteit": aan["entiteit"] if aan else "", "contract_getal": bool(aan and aan.get("contract_getal"))}
-    if aan and aan["entiteit"]:
-        w = (aan["waarde"] or "").lower()
-        hub["aanwezig"] = w if w in ("ja", "nee") else None
-        hs, _ha = get(aan["entiteit"] + "_health")
-        hub["gezond"] = None if hs is None else str(hs).strip().lower() == "gezond"
-    return {"hub": hub, "items": items}
+        items.append({"naam": naam, "entiteit": eid, "waarde": None if not valid(state) else str(state).strip(), "kwaliteit": a.get("kwaliteit"), "status": status, "eigenaar": a.get("eigenaar")})
+    return items
 
 
 def voorrang_besluit(voorrang: dict[str, Any] | None, auto_laadt: bool) -> dict[str, Any]:
@@ -254,6 +245,37 @@ def plan_kwartieren(points: list[dict[str, Any]], nu_ts: float, tijd_tekst: Call
         kwh = float(p.get("ac_in", 0.0) or 0.0) - float(p.get("ac_out", 0.0) or 0.0)
         out.append({"tijd": tijd_tekst(float(p["t"])), "stand": str(p.get("action") or ""), "vermogen_w": round(kwh / 0.25 * 1000), "kwh": round(kwh, 3),
                     "laadstand_pct": None if p.get("soc") is None else round(float(p["soc"]), 1)})
+    return out
+
+
+MONITOR = "marstek_capacity_monitor"
+BATTERY_NAMES = ("ems.batterij.capaciteit_", "ems.batterij.cycli_")
+
+
+def monitor_batteries(items: Iterable[tuple[str, dict[str, Any]]]) -> dict[str, set[str]]:
+    """Battery id of Marstek Capacity Monitor -> the source sensors its shared values name (``bronnen``). ``items``: (entity id, attributes) of the sensors."""
+    out: dict[str, set[str]] = {}
+    for _eid, a in items:
+        naam = str((a or {}).get("ems_naam") or "")
+        for start in BATTERY_NAMES:
+            if naam.startswith(start) and (a or {}).get("eigenaar") == MONITOR:
+                bron = out.setdefault(naam[len(start):], set())
+                bron.update(str(x.get("id")) for x in (a.get("bronnen") or []) if isinstance(x, dict) and x.get("id"))
+    return out
+
+
+def battery_ids(units: Iterable[tuple[str, set[str], str]], monitor: dict[str, set[str]], device_of: Callable[[str], str]) -> dict[str, str]:
+    """Unit key -> the monitor's battery id for the same battery. ``units``: (key, the sensors of the unit, its device id or ""); ``device_of``: entity id -> device id ("" unknown).
+    First by a sensor or a device the two have in common, then by the same name (mt1 for MT1) for what is left; "" = the id with the unit's own name belongs to another unit."""
+    units = list(units)
+    out: dict[str, str] = {}
+    for key, ents, device in units:
+        hits = [b for b, bron in sorted(monitor.items()) if b not in out.values() and (bron & ents or (device and any(device_of(e) == device for e in bron)))]
+        if len(hits) == 1:
+            out[key] = hits[0]
+    for key, _ents, _device in units:
+        if key not in out and key.lower() in monitor:
+            out[key] = "" if key.lower() in out.values() else key.lower()
     return out
 
 

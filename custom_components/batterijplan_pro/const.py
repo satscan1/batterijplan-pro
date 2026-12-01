@@ -1,6 +1,9 @@
 """Constants of the Batterijplan Pro integration (no Home Assistant imports)."""
 from __future__ import annotations
 
+import re
+from typing import Iterable
+
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
 VERSION = "1.0.0"
@@ -36,7 +39,7 @@ SUITE_MAP: dict[str, str] = {
 }
 SUITE_UNIT_MAP: dict[str, str] = {  # per battery unit ({unit} = the unit key in lower case: mt1, mt2, ...)
     "soc": "sensor.ems_batterij_{unit}_soc_pct", "vermogen": "sensor.ems_batterij_{unit}_vermogen_w",  # + charging
-    "capaciteit_gemeten": "sensor.ems_batterij_{unit}_capaciteit_gemeten_kwh",  # real capacity from the battery monitor (shown only)
+    "capaciteit_gemeten": "sensor.ems_batterij_{unit}_capaciteit_gemeten_kwh",  # real capacity from Marstek Capacity Monitor (shown only)
 }
 # step B : when a unit with an ``ems_naam`` exists for a stream, Pro reads that one (found by ``ems_naam`` only); else the fixed name above, else its own measurement.
 # The names below are the ones Pro looks for; nothing changes until a unit publishes one.
@@ -52,7 +55,21 @@ CONF_PRICE_BASIS = "prijs_basis"  # what the Nord Pool price contains: excl. VAT
 # Per battery unit its OWN line (decision 17-11-2026): capacity, charge power, discharge power, lowest and highest charge level. 0 = from the
 # unit's own entities (the default). The total is calculated and only shown; the planner uses that total.
 STANDBY_W_MARSTEK = 25  # default standby use (W) per battery unit (Marstek)
-UNIT_KEYS = ("MT1", "MT2")  # same keys as battery.MARSTEK_UNITS (a test checks it); one line of settings per key
+MAX_BATTERIES = 9  # up to nine batteries (was two: the two units set up by hand, 17-11-2026)
+UNIT_KEYS = tuple(f"MT{n}" for n in range(1, MAX_BATTERIES + 1))  # one line of settings per key; the first two are the keys of battery.MARSTEK_UNITS (a test checks it)
+BASE_UNIT_KEYS = UNIT_KEYS[:2]  # these two always have their settings and sensors; the others only when that many batteries are there (no empty entities)
+
+
+def units_present(keys: Iterable[str]) -> tuple[str, ...]:
+    """The unit keys that get settings, sensors and screen lines: the two base units and every further battery that is there."""
+    have = {*BASE_UNIT_KEYS, *keys}
+    return tuple(u for u in UNIT_KEYS if u in have)
+
+
+def unit_of_key(key: str) -> str:
+    """The unit a setting or sensor key belongs to (``mt3_soc_min``, ``stuur_mt3``, ``eenheid_mt3`` -> ``MT3``), "" for a general key."""
+    m = re.match(r"mt([1-9])_|.*_mt([1-9])$", key)
+    return f"MT{m.group(1) or m.group(2)}" if m else ""
 UNIT_FIELDS = ("capaciteit_kwh", "max_laden_w", "max_ontladen_w", "soc_min", "soc_max", "garantie_cycli", "garantie_jaren", "standby_w", "rendement")  # rendement: round trip of this unit in % (0 = automatic from its own counters, else the general value); garantie_*: the warranty (0 = automatic from the model), see warranty.py; terugleveren_tot: the level down to which THIS battery may feed in (0 = the general value, CONF_SELL_TO_SOC)
 
 
@@ -171,17 +188,18 @@ CONF_WEAR_ROTATION = "slijtage_wissel"  # how often the unit that leads changes:
 CONF_EXP_CAPACITY = "experiment_capaciteit"  # show the experiment Capaciteit (button in the menu); the feature itself keeps working 
 CONF_EXP_WEAR = "experiment_slijtage"  # show the experiment Slijtage verdelen (tile in Instellingen)
 CONF_NOM_HIST = "nom_uurgeschiedenis"  # hour history of Nul op de Meter quality 
+CONF_WEAR_CT = "slijtage_ct"  # wear in ct per kWh as the user fills it in (0 = none): added to the floor with "Slijtage meerekenen" on and no measured values of Marstek Capacity Monitor
 CONF_WEAR_COUNT = "slijtage_meerekenen"  # (29-11-2026) off (default): only the efficiency and the floor count; on: the plan stays within the cycle budget of the warranty
 CONF_WEAR_ON = "slijtage_aan"  # balance the wear between battery units (shares for units of equal power, hold level for a unit that was full long)
 CONF_STEER_MODE = "stuurmodus"  # "schaduw" (default) | "sturen": the main switch. Not an option: the coordinator keeps the choice in Pro's own storage and applies it again after a restart (checks first).
 CONF_STEER_MT1 = "stuur_mt1"  # steer unit MT1 when Pro steers
 CONF_STEER_MT2 = "stuur_mt2"  # steer unit MT2: on by default like MT1
-STEER_UNIT_KEYS = {"MT1": CONF_STEER_MT1, "MT2": CONF_STEER_MT2}
+STEER_UNIT_KEYS = {u: f"stuur_{u.lower()}" for u in UNIT_KEYS}  # one switch per battery, on by default (a battery Pro found itself also needs its confirmation)
 # A battery Pro found by itself is only steered after the user confirmed it : the setting holds the device id of the battery that was confirmed for this unit
 # (empty = not confirmed = the battery stays in Shadow). A different battery behind the unit (another device) is not confirmed. The two units set up by hand are already confirmed.
 CONF_CONFIRMED_MT1 = "bevestigd_mt1"
 CONF_CONFIRMED_MT2 = "bevestigd_mt2"
-CONFIRM_UNIT_KEYS = {"MT1": CONF_CONFIRMED_MT1, "MT2": CONF_CONFIRMED_MT2}
+CONFIRM_UNIT_KEYS = {u: f"bevestigd_{u.lower()}" for u in UNIT_KEYS}
 MODES = ["zelfverbruik", "laden_net", "laden_zon", "verkopen", "stand_by", "stop"]  # what the battery does (Pro's own words)
 STEER_SHADOW = "schaduw"
 STEER_ACTIVE = "sturen"
@@ -237,8 +255,8 @@ DEFAULTS: dict[str, object] = {
     CONF_RULE_CHARGE: True, CONF_RULE_DISCHARGE: True, CONF_RULE_HOLD: True, CONF_RULE_FEED_IN: True,
     CONF_RULE_PEAK: True, CONF_RULE_EV: True, CONF_EV_ON_W: 1000, CONF_EV_ON_S: 60, CONF_EV_OFF_W: 500, CONF_EV_OFF_MIN: 3,
     CONF_NOM_REGELAAR: "meter", CONF_NOM_ON: True, CONF_NOM_TARGET: 0, CONF_NOM_HYST: 30, CONF_NOM_IDLE: 5, CONF_NOM_KP: 0.3, CONF_NOM_KI: 0.3, CONF_NOM_KD: 0.1,
-    CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_ROTATION: "dag", CONF_EXP_CAPACITY: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, CONF_STEER_MT1: True, CONF_STEER_MT2: True,
-    CONF_CONFIRMED_MT1: "", CONF_CONFIRMED_MT2: "",
+    CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_EXP_CAPACITY: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
+    **{k: "" for k in CONFIRM_UNIT_KEYS.values()},
 }
 
 # Fields of every step of the settings flow (the flow builds its forms from this; a test checks every field has a label in NL, EN and DE)
