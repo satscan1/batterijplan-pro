@@ -1,51 +1,80 @@
-<p align="center"><img src="custom_components/batterijplan_pro/brand/icon.png" width="140" alt="Batterijplan Pro"></p>
+<p align="center"><img src="docs/logo.webp" width="320" alt="Batterijplan Pro"></p>
 
 # Batterijplan Pro
 
+<p align="center"><a href="https://github.com/satscan1/batterijplan-pro/releases"><img src="https://img.shields.io/github/v/release/satscan1/batterijplan-pro?include_prereleases" alt="Release"></a> <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange" alt="HACS"></a> <a href="https://github.com/satscan1/batterijplan-pro"><img src="https://img.shields.io/github/stars/satscan1/batterijplan-pro?style=flat&logo=github" alt="Stars"></a> <a href="https://ko-fi.com/satscan"><img src="https://img.shields.io/badge/Ko--fi-satscan-FF5E5B?logo=kofi&logoColor=white" alt="Support me on Ko-fi"></a></p>
+
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
+
+*Version 1.0.0*
 
 Batterijplan Pro makes a plan for your home battery per quarter of an hour: keep the meter near zero, and charge or discharge when that earns more. It is made for homes in the Netherlands, Germany and Belgium (Flanders).
 
-<p align="center"><img src="docs/infographic-en.png" width="100%" alt="Batterijplan Pro in ten points"></p>
+<p align="center"><img src="docs/screenshots/en/01-main.webp" width="95%" alt="Batterijplan Pro: the main screen"></p>
+
+The amounts in the picture are sample figures.
+
+1. **Shadow / Steer**: in Shadow Pro calculates along and controls nothing. You switch it to Steer yourself.
+2. **Connect to EMS**: the connection with other SatScan apps, on or off. The dot shows the state (grey, green, orange or red); tap it for the explanation.
+3. **Buttons**: Meters, Earnings, Report, Advice, Settings and, on the right, Capacity. Each button opens a window.
+4. **Status card**: EMS coupling, learning use, Zero Grid, next quarter and the car. The (i) behind a line explains it.
+5. **Briefing and plan**: what is in the battery, what Pro does this quarter, what that earns compared with Zero Grid and why.
+6. **Rules**: charging from the grid, holding, discharging, feeding in and the car.
+7. **Where Pro steers**: the blocks in which the plan does something else than Zero Grid, with a colour per action and the price.
+8. **Figures above the chart**: the price now and the electricity cost, what can still be saved and what is in the battery now.
+9. **Chart**: price, solar forecast, the charge of Pro next to that of Zero Grid and the action per quarter. Point or tap for details.
+
+<p align="center"><img src="docs/infographic-en.webp" width="100%" alt="Batterijplan Pro in ten points"></p>
+
+## What it does
+
+- **Zero Grid.** Keeps the meter as close to zero as possible: store solar and feed your house from the battery.
+- **Smart charging and discharging.** Makes a plan per quarter hour and deviates from Zero Grid when that earns more, after the loss of the battery.
+- **Learns your use.** Per hour of the day, and then keeps learning.
+- **Up to nine batteries.** One goes first, more join at higher demand, and they share the wear.
+- **Include wear.** With the measured values of Marstek Capacity Monitor, or with an amount per kWh you fill in yourself.
+- **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro watches the quarter peak.
+- **Shows what it earns.** Per day, week, month, quarter and year, on top of Zero Grid.
+- **Report and notifications.** A report page and messages on your phone when something is wrong.
+- **Starts safely.** Shadow first; Pro steers only after your choice, and per battery after your confirmation.
+- **Together with other SatScan apps.** Via the EMS with HESC and Marstek Capacity Monitor. Without those apps Pro works entirely on its own.
+
+**Other screens**
+
+<p align="center"><img src="docs/screenshots/en/02-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/03-earnings.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/04-advice.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/05-settings.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/06-capacity.webp" width="48%" alt="Capacity (experiment)"></p>
+
+## New in 1.0.0
+
+This is the first release. All later changes go into the [CHANGELOG](CHANGELOG.md). See also the [release notes](docs/release-notes-1.0.0.md).
 
 ## Installation
 
 1. Open **HACS** and **search for "Batterijplan Pro"**. Choose **Download**.
-2. Not found in the search? Add this repository by hand: HACS, the three dots at the top right, **Custom repositories**, address `https://github.com/satscan1/batterijplan-pro`, category **Integration**. Then download it.
-3. Restart Home Assistant.
-4. Settings, Devices & services, **Add integration**, **Batterijplan Pro**. A tab *Batterijplan Pro* appears in the sidebar (administrators only). The first start asks the few questions there.
+2. Not found in the search? Add this repository by hand: HACS, the three dots top right, **Custom repositories**, address `https://github.com/satscan1/batterijplan-pro`, category **Integration**. Then download.
+3. Restart Home Assistant, then go to Settings, Devices & services, **Add integration**, **Batterijplan Pro**.
 
-## What you need
+Details and what you need: [01 · Installation](docs/01-installation.md).
 
-- Home Assistant 2026.10.1 or newer.
-- A home battery that Pro can find in Home Assistant. Marstek Venus batteries are recognised; for other brands Pro shows what it knows about the model and asks what is missing. Pro steers a battery only after you have confirmed it.
-- A sensor for the power of your grid meter (plus = taking from the grid, minus = feeding in).
-- Your contract: dynamic (with a price sensor) or fixed. A solar forecast is optional.
+## Documentation
 
-## How it starts
+| | |
+|---|---|
+| [01 · Installation](docs/01-installation.md) | What you need, installing, the first days |
+| [02 · The screen](docs/02-screen.md) | What every screen shows and what you do |
+| [03 · How it works](docs/03-how-it-works.md) | The plan, wear, several batteries, learning, safety |
+| [04 · Maintenance and updating](docs/04-maintenance.md) | Updating, restarting, back-up, removing |
+| [05 · Troubleshooting](docs/05-troubleshooting.md) | Why Pro does not do something, red messages, reporting |
+| [06 · Contracts](docs/06-contracts.md) | Dynamic, fixed, countries and Flanders |
+| [07 · Working with other SatScan apps via the EMS](docs/07-ems.md) | The EMS switch, HESC and Marstek Capacity Monitor |
 
-- Pro starts in **Shadow**: it calculates along and controls nothing. You switch to **Steer** yourself.
-- A new installation is careful: at most 800 W per battery and no feeding in. Raise the power in Settings, Batteries, and switch feeding in on when you want it.
+## Status
 
-## Screens
+1.0.0 is the first release. Run Pro in Shadow first, watch along for a few days and report what you notice via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
 
-Status, briefing and plan, and the buttons **Meters**, **Earnings**, **Report**, **Advice**, **Settings**, **Peak** (Flanders) and **Capacity**. Every line with an (i) explains itself. Languages: English, Dutch, German.
+Everything runs inside your own Home Assistant. The report page is for signed-in administrators only.
 
-## Safety
+Pro is software. It does not replace the protection of your installation. You remain responsible for the right settings and a safe installation.
 
-- Pro does not steer while something else is steering the battery, and steps back when something else takes over. It starts again by itself after 30 quiet minutes, at most once a day.
-- A battery with a missing or impossible value for more than 10 seconds is asked to stop; the others go on.
-- Stopping Home Assistant, reloading or switching back to Shadow hands the batteries back.
-- Pro is software. It replaces no protection of your installation. You remain responsible for the right settings and a safe installation.
-
-## Privacy
-
-Everything runs inside your Home Assistant. The report page is only for administrators who are logged in.
-
-## Questions and problems
-
-[Open an issue](https://github.com/satscan1/batterijplan-pro/issues), or use the button **Report** inside Pro.
-
-## Licence
+## License
 
 Code: GPL-3.0 (`LICENSE`). Logo and icons: see `LICENSE-ICONS.md`.

@@ -1,50 +1,79 @@
-<p align="center"><img src="custom_components/batterijplan_pro/brand/icon.png" width="140" alt="Batterijplan Pro"></p>
+<p align="center"><img src="docs/logo.webp" width="320" alt="Batterijplan Pro"></p>
 
 # Batterijplan Pro
 
+<p align="center"><a href="https://github.com/satscan1/batterijplan-pro/releases"><img src="https://img.shields.io/github/v/release/satscan1/batterijplan-pro?include_prereleases" alt="Release"></a> <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange" alt="HACS"></a> <a href="https://github.com/satscan1/batterijplan-pro"><img src="https://img.shields.io/github/stars/satscan1/batterijplan-pro?style=flat&logo=github" alt="Stars"></a> <a href="https://ko-fi.com/satscan"><img src="https://img.shields.io/badge/Ko--fi-satscan-FF5E5B?logo=kofi&logoColor=white" alt="Support me on Ko-fi"></a></p>
+
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
+
+*Versie 1.0.0*
 
 Batterijplan Pro maakt per kwartier een plan voor je thuisbatterij: de meter rond nul houden, en laden of ontladen wanneer dat meer oplevert. Voor huizen in Nederland, Duitsland en België (Vlaanderen).
 
+<p align="center"><img src="docs/screenshots/nl/01-main.webp" width="95%" alt="Batterijplan Pro: het hoofdscherm"></p>
+
+De bedragen in het plaatje zijn voorbeeldcijfers.
+
+1. **Schaduw / Sturen**: in Schaduw rekent Pro mee en stuurt niets. Op Sturen zet je hem zelf.
+2. **Aansluiten op EMS**: de koppeling met andere SatScan-apps, aan of uit. De stip toont de toestand (grijs, groen, oranje of rood); tik erop voor uitleg.
+3. **Knoppen**: Meters, Opbrengst, Rapport, Advies, Instellingen en, rechts, Capaciteit. Elke knop opent een venster.
+4. **Statuskaart**: EMS-koppeling, Verbruik leren, Nul op de Meter, Komend kwartier en Auto. De (i) achter een regel legt hem uit.
+5. **Briefing en plan**: wat er in de batterij zit, wat Pro dit kwartier doet, wat dat oplevert ten opzichte van Nul op de Meter en waarom.
+6. **Regels**: laden van het net, vasthouden, ontladen, terugleveren en de auto.
+7. **Waar Pro bijstuurt**: de blokken waarin het plan iets anders doet dan Nul op de Meter, met een kleur per actie en de prijs.
+8. **Cijfers boven de grafiek**: de prijs nu en de stroomkosten, wat er nog te besparen is en wat er nu in de batterij zit.
+9. **Grafiek**: prijs, zonverwachting, lading van Pro naast die van Nul op de Meter en per kwartier de actie. Wijs of tik voor de details.
+
 <p align="center"><img src="docs/infographic-nl.webp" width="100%" alt="Batterijplan Pro in tien punten"></p>
 
-## Installeren
+## Wat Batterijplan Pro doet
+
+- **Nul op de Meter.** Houdt de meter zo dicht mogelijk bij nul: zon opslaan en je huis voeden uit de batterij.
+- **Slim laden en ontladen.** Maakt per kwartier een plan en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
+- **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
+- **Tot negen batterijen.** Eén gaat voor, bij meer vraag komen er bij, en ze verdelen de slijtage.
+- **Slijtage meerekenen.** Met de gemeten waarden van Marstek Capacity Monitor, of met een bedrag per kWh dat je zelf invult.
+- **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen let Pro op de kwartierpiek.
+- **Laat zien wat het oplevert.** Per dag, week, maand, kwartaal en jaar, bovenop Nul op de Meter.
+- **Rapport en meldingen.** Een rapportpagina en meldingen op je telefoon als iets niet klopt.
+- **Begint veilig.** Eerst Schaduw; sturen doet Pro pas na jouw keuze en per batterij na jouw bevestiging.
+- **Samen met andere SatScan-apps.** Via EMS met HESC en Marstek Capacity Monitor. Zonder die apps werkt Pro volledig zelfstandig.
+
+**Andere schermen**
+
+<p align="center"><img src="docs/screenshots/nl/02-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/03-earnings.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/04-advice.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/05-settings.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/06-capacity.webp" width="48%" alt="Capaciteit (experiment)"></p>
+
+## Nieuw in 1.0.0
+
+Dit is de eerste release. Alle wijzigingen daarna komen in de [CHANGELOG](CHANGELOG.md). Zie ook de [release notes](docs/release-notes-1.0.0.md) (Engels).
+
+## Installatie
 
 1. Open **HACS** en **zoek op "Batterijplan Pro"**. Kies **Downloaden**.
 2. Niet gevonden bij het zoeken? Voeg deze opslagplaats met de hand toe: HACS, de drie puntjes rechtsboven, **Aangepaste repositories**, adres `https://github.com/satscan1/batterijplan-pro`, categorie **Integratie**. Download daarna.
-3. Herstart Home Assistant.
-4. Instellingen, Apparaten & diensten, **Integratie toevoegen**, **Batterijplan Pro**. In de zijbalk komt het tabblad *Batterijplan Pro* (alleen voor beheerders). De eerste start stelt daar de paar vragen.
+3. Herstart Home Assistant, ga dan naar Instellingen, Apparaten & diensten, **Integratie toevoegen**, **Batterijplan Pro**.
 
-## Wat je nodig hebt
+Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 
-- Home Assistant 2026.10.1 of nieuwer.
-- Een thuisbatterij die Pro in Home Assistant kan vinden. Marstek Venus-batterijen worden herkend; bij andere merken toont Pro wat hij van het model weet en vraagt wat ontbreekt. Pro stuurt een batterij pas na jouw bevestiging.
-- Een sensor met het vermogen van je netmeter (plus = afname, min = teruglevering).
-- Je contract: dynamisch (met een prijssensor) of vast. Een zonvoorspelling mag erbij.
+## Documentatie
 
-## Hoe het begint
+| | |
+|---|---|
+| [01 · Installatie](docs/01-installation.nl.md) | Wat je nodig hebt, installeren, de eerste dagen |
+| [02 · Het scherm](docs/02-screen.nl.md) | Wat elk scherm laat zien en wat je doet |
+| [03 · Hoe het werkt](docs/03-how-it-works.nl.md) | Het plan, slijtage, meer batterijen, leren, veiligheid |
+| [04 · Onderhoud en bijwerken](docs/04-maintenance.nl.md) | Bijwerken, herstarten, back-up, verwijderen |
+| [05 · Problemen oplossen](docs/05-troubleshooting.nl.md) | Waarom Pro iets niet doet, rode meldingen, melden |
+| [06 · Contracten](docs/06-contracts.nl.md) | Dynamisch, vast, landen en Vlaanderen |
+| [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, HESC en Marstek Capacity Monitor |
 
-- Pro begint in **Schaduw**: hij rekent mee en stuurt niets. Op **Sturen** zet je hem zelf.
-- Een nieuwe installatie begint voorzichtig: hooguit 800 W per batterij en niet terugleveren. Verhoog het vermogen bij Instellingen, Batterijen, en zet terugleveren aan wanneer je dat wilt.
+## Status
 
-## Schermen
-
-Status, Briefing en plan, en de knoppen **Meters**, **Opbrengst**, **Rapport**, **Advies**, **Instellingen**, **Piek** (Vlaanderen) en **Capaciteit**. Elke regel met een (i) legt zichzelf uit. Talen: Nederlands, Engels, Duits.
-
-## Veiligheid
-
-- Pro stuurt niet zolang iets anders de batterij stuurt, en stapt terug als iets anders het overneemt. Na 30 rustige minuten begint hij vanzelf weer, hooguit één keer per dag.
-- Een batterij met een ontbrekende of onmogelijke waarde gaat na 10 seconden op stop; de andere regelt door.
-- Bij een stop van Home Assistant, herladen of terug naar Schaduw geeft Pro de batterijen terug.
-- Pro is software. Hij vervangt geen beveiliging van je installatie. Jij blijft verantwoordelijk voor de juiste instellingen en een veilige installatie.
-
-## Privacy
+1.0.0 is de eerste release. Zet Pro eerst in Schaduw, kijk een paar dagen mee en meld wat je opvalt via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
 
 Alles draait binnen je eigen Home Assistant. De rapportpagina is alleen voor ingelogde beheerders.
 
-## Vragen en problemen
-
-[Meld het](https://github.com/satscan1/batterijplan-pro/issues), of gebruik de knop **Rapport** in Pro.
+Pro is software. Hij vervangt geen beveiliging van je installatie. Jij blijft verantwoordelijk voor de juiste instellingen en een veilige installatie.
 
 ## Licentie
 
