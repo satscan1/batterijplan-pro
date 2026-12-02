@@ -8,7 +8,7 @@
 
 *Versie 1.0.0*
 
-Batterijplan Pro maakt per kwartier een plan voor je thuisbatterij: de meter rond nul houden, en laden of ontladen wanneer dat meer oplevert.
+Batterijplan Pro maakt een plan voor je thuisbatterij van 24 tot 48 uur vooruit en stelt dat zo nodig elk kwartier bij. Daarbij houdt hij de meter rond nul, en laadt of ontlaadt hij wanneer dat meer oplevert.
 
 <p align="center"><img src="docs/screenshots/nl/01-main.webp" width="95%" alt="Batterijplan Pro: het hoofdscherm"></p>
 
@@ -29,7 +29,7 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 ## Wat Batterijplan Pro doet
 
 - **Nul op de Meter.** Houdt de meter zo dicht mogelijk bij nul: zon opslaan en je huis voeden uit de batterij.
-- **Slim laden en ontladen.** Maakt per kwartier een plan en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
+- **Slim laden en ontladen.** Maakt een plan van 24 tot 48 uur vooruit, stelt dat zo nodig elk kwartier bij, en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
 - **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
 - **Slijtage meerekenen.** Met de gemeten waarden van Marstek Capacity Monitor, of met een bedrag per kWh dat je zelf invult.
 - **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen houdt Pro je maandpiek laag (peak shaving) voor het capaciteitstarief.
