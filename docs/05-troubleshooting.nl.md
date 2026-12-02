@@ -36,6 +36,12 @@ Oranje **Sturen geblokkeerd** betekent dat iets anders de batterij stuurt of dat
 
 Pro zoekt de batterijen bij het starten. Herstart Home Assistant. Ontbreekt hij daarna nog, kijk dan bij Instellingen, Standaard, Batterijprofielen.
 
+## Mijn dagopbrengst is negatief op een dag dat Pro veel heeft geladen
+
+Dat kan. Op een dag waarop Pro vooral bijlaadt voor later, telt de extra lading in de batterij mee, maar tegen de laagste inkoopprijs van het plan. Laden kost meer en er gaat wat verloren bij het laden. Het voordeel komt op de dag dat die lading de dure kwartieren dekt.
+
+In versie 1.0.0 zit ook een rekenfout: Pro begint elke dag opnieuw bij de echte lading van de batterij. Een verschil tussen het eind van de ene dag en het begin van de volgende telt daardoor nergens mee. In de volgende versie loopt de berekening door van dag tot dag en worden alle dagen opnieuw berekend.
+
 ## Melden
 
 Kom je er niet uit? [Meld het](https://github.com/satscan1/batterijplan-pro/issues), of gebruik de knop **Rapport** in Pro. Het rapport bevat sensornamen: lees het na voordat je het deelt.
