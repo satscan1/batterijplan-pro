@@ -4,7 +4,7 @@
 
 ## Het plan
 
-Pro maakt per kwartier een plan, zo ver als de prijzen bekend zijn. De basis is **Nul op de Meter**: de meter zo dicht mogelijk bij nul houden. Alleen als iets anders meer oplevert, wijkt Pro daarvan af: laden van het net, vasthouden voor later, ontladen of terugleveren.
+Pro maakt een plan van 24 tot 48 uur vooruit en stelt dat zo nodig elk kwartier bij. De basis is **Nul op de Meter**: de meter zo dicht mogelijk bij nul houden. Alleen als iets anders meer oplevert, wijkt Pro daarvan af: laden van het net, vasthouden voor later, ontladen of terugleveren.
 
 Handelen op prijs loont pas als het prijsverschil groter is dan wat bij laden en ontladen verloren gaat (het gemeten rendement van je eigen batterijen) plus 2 cent per kWh.
 
