@@ -9,7 +9,7 @@
 
 ## Updating
 
-Update Pro in HACS and then restart Home Assistant.
+Update Pro via the Marketplace (or HACS on 2026.10) and then restart Home Assistant.
 
 ## When do I need to restart?
 
@@ -29,6 +29,6 @@ Restart Home Assistant. Then check the values under Settings, Batteries and conf
 
 ## Removing Pro
 
-Switch Pro to **Shadow** first. Then delete the integration under Settings, Devices & services, and remove Pro in HACS. Restart Home Assistant.
+Switch Pro to **Shadow** first. Then delete the integration under Settings, Devices & services, and remove Pro in the Marketplace (or HACS). Restart Home Assistant.
 
 Next: [05 · Troubleshooting](05-troubleshooting.md)
