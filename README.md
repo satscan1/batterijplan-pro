@@ -8,7 +8,7 @@
 
 *Version 1.0.0*
 
-Batterijplan Pro makes a plan for your home battery per quarter of an hour: keep the meter near zero, and charge or discharge when that earns more.
+Batterijplan Pro makes a plan for your home battery 24 to 48 hours ahead and adjusts it every quarter of an hour when needed. It keeps the meter near zero, and charges or discharges when that earns more.
 
 <p align="center"><img src="docs/screenshots/en/01-main.webp" width="95%" alt="Batterijplan Pro: the main screen"></p>
 
@@ -29,7 +29,7 @@ The amounts in the picture are sample figures.
 ## What it does
 
 - **Zero Grid.** Keeps the meter as close to zero as possible: store solar and feed your house from the battery.
-- **Smart charging and discharging.** Makes a plan per quarter hour and deviates from Zero Grid when that earns more, after the loss of the battery.
+- **Smart charging and discharging.** Makes a plan 24 to 48 hours ahead, adjusts it every quarter of an hour when needed, and deviates from Zero Grid when that earns more, after the loss of the battery.
 - **Learns your use.** Per hour of the day, and then keeps learning.
 - **Include wear.** With the measured values of Marstek Capacity Monitor, or with an amount per kWh you fill in yourself.
 - **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro keeps your monthly peak low (peak shaving) for the capacity tariff.

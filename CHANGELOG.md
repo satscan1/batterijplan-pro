@@ -4,7 +4,7 @@
 
 First public release.
 
-- A plan per quarter hour with Zero Grid as its base; dynamic and fixed contracts.
+- A plan 24 to 48 hours ahead, adjusted every quarter of an hour when needed, with Zero Grid as its base; dynamic and fixed contracts.
 - Include wear: the measured values of Marstek Capacity Monitor, or your own amount per kWh.
 - The switch Connect to EMS in the button row: optional, with HESC and Marstek Capacity Monitor.
 - English, Dutch and German.
