@@ -4,7 +4,7 @@
 
 ## The plan
 
-Pro makes a plan per quarter hour, as far as the prices are known. The base is **Zero Grid**: keep the meter as close to zero as possible. Only when something else earns more does Pro deviate: charge from the grid, hold for later, discharge or feed in.
+Pro makes a plan 24 to 48 hours ahead and adjusts it every quarter of an hour when needed. The base is **Zero Grid**: keep the meter as close to zero as possible. Only when something else earns more does Pro deviate: charge from the grid, hold for later, discharge or feed in.
 
 Trading on price only pays when the price difference is larger than what is lost in charging and discharging (the measured efficiency of your own batteries) plus 2 cents per kWh.
 

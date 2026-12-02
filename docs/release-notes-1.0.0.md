@@ -5,7 +5,7 @@
 **Batterijplan Pro · v1.0.0 · release**
 
 > ### 🔋 The Next Day: your home battery plans ahead
-> Batterijplan Pro makes a plan per quarter hour: keep the meter around zero, and charge or discharge when that earns more. It starts in Shadow, so you can watch it think before it steers anything.
+> Batterijplan Pro makes a plan 24 to 48 hours ahead and adjusts it every quarter of an hour when needed: keep the meter around zero, and charge or discharge when that earns more. It starts in Shadow, so you can watch it think before it steers anything.
 
 | ⚡ **Zero Grid and smart trading** | Keeps the meter near zero and deviates only when that earns more after the losses of the battery. |
 |---|---|

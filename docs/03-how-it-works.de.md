@@ -4,7 +4,7 @@
 
 ## Der Plan
 
-Pro macht je Viertelstunde einen Plan, so weit die Preise bekannt sind. Die Basis ist **Null am Zähler**: den Zähler so nah wie möglich bei null halten. Nur wenn etwas anderes mehr bringt, weicht Pro davon ab: aus dem Netz laden, für später halten, entladen oder einspeisen.
+Pro macht einen Plan 24 bis 48 Stunden im Voraus und passt ihn bei Bedarf jede Viertelstunde an. Die Basis ist **Null am Zähler**: den Zähler so nah wie möglich bei null halten. Nur wenn etwas anderes mehr bringt, weicht Pro davon ab: aus dem Netz laden, für später halten, entladen oder einspeisen.
 
 Handeln nach Preis lohnt sich erst, wenn der Preisunterschied größer ist als das, was beim Laden und Entladen verloren geht (der gemessene Wirkungsgrad deiner Speicher), plus 2 Cent je kWh.
 
