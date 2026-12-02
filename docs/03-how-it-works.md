@@ -8,6 +8,21 @@ Pro makes a plan 24 to 48 hours ahead and adjusts it every quarter of an hour wh
 
 Trading on price only pays when the price difference is larger than what is lost in charging and discharging (the measured efficiency of your own batteries) plus 2 cents per kWh.
 
+## Why does Pro sometimes sell almost the whole battery?
+
+That may seem odd. After all, you have a home battery to use as much of your own power as possible. But sometimes it pays more to sell the battery for a while and buy cheaper power from the grid later.
+
+Pro makes that choice for every kWh in your battery. It compares two options:
+
+- **Use it yourself:** you save the price you would otherwise pay your energy supplier, including energy tax, mark-up and VAT.
+- **Feed it in:** you receive what your energy supplier pays for the power you feed in.
+
+Pro calculates 24 to 48 hours ahead and makes this choice per quarter of an hour. It also takes the efficiency of the battery into account: charging and discharging always loses some energy.
+
+**An example.** Is the feed-in price exceptionally high at some moment, while you can buy power much cheaper later? Then it can pay to discharge the battery during that price peak and charge it cheaply again later. Are the price differences smaller? Then it is often wiser to keep the energy in the battery for your own use during the more expensive hours.
+
+**And what about Zero Grid?** Pro keeps comparing its calculated strategy with using the battery only to cover your own use as much as possible (Zero Grid). If the smart strategy earns less than this basic strategy, Pro chooses Zero Grid. So your battery is not simply sold empty. Pro only does that when the calculated gain is higher than the value of the energy you would keep for your own use.
+
 ## Include wear
 
 Off by default: only the efficiency and the 2 cents count. With the switch on (Settings, Expert, Battery and plan) there are two ways:

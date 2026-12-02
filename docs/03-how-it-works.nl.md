@@ -8,6 +8,21 @@ Pro maakt een plan van 24 tot 48 uur vooruit en stelt dat zo nodig elk kwartier 
 
 Handelen op prijs loont pas als het prijsverschil groter is dan wat bij laden en ontladen verloren gaat (het gemeten rendement van je eigen batterijen) plus 2 cent per kWh.
 
+## Waarom verkoopt Pro soms bijna de hele batterij?
+
+Dat lijkt misschien vreemd. Je hebt immers een thuisbatterij om zoveel mogelijk je eigen stroom te gebruiken. Maar soms levert het financieel meer op om de batterij tijdelijk te verkopen en later goedkopere stroom van het net te halen.
+
+Pro maakt die afweging voor iedere kWh in je batterij. Daarbij vergelijkt hij twee mogelijkheden:
+
+- **Zelf gebruiken:** je bespaart de stroomprijs die je anders aan je energieleverancier zou betalen, inclusief energiebelasting, opslag en btw.
+- **Terugleveren:** je ontvangt de vergoeding die je energieleverancier geeft voor de stroom die je teruglevert.
+
+Pro rekent 24 tot 48 uur vooruit en maakt deze afweging per kwartier. Daarbij houdt hij ook rekening met het rendement van de batterij: bij laden en ontladen gaat immers energie verloren.
+
+**Een voorbeeld.** Is de terugleverprijs op een bepaald moment uitzonderlijk hoog, terwijl je later veel goedkoper stroom kunt inkopen? Dan kan het voordeliger zijn om de batterij tijdens die prijspiek te ontladen en later weer goedkoop te laden. Zijn de prijsverschillen kleiner? Dan is het vaak verstandiger om de energie in de batterij te bewaren voor je eigen verbruik tijdens de duurdere uren.
+
+**En hoe zit het met Nul op de Meter?** Pro vergelijkt zijn berekende strategie voortdurend met de situatie waarin je de batterij alleen inzet om je eigen verbruik zoveel mogelijk af te dekken (Nul op de Meter). Levert de slimme strategie financieel minder op dan deze basisstrategie, dan kiest Pro voor Nul op de Meter. Je batterij wordt dus niet zomaar leegverkocht. Pro doet dat alleen wanneer de berekende opbrengst hoger is dan de waarde van de energie die je voor je eigen verbruik zou bewaren.
+
 ## Slijtage meerekenen
 
 Standaard uit: alleen het rendement en de 2 cent tellen. Zet je de schakelaar aan (Instellingen, Expert, Batterij en plan), dan zijn er twee manieren:
