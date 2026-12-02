@@ -12,8 +12,8 @@
 
 ## Installieren
 
-1. Öffne **HACS** und **suche nach „Batterijplan Pro“**. Wähle **Herunterladen**.
-2. Bei der Suche nicht gefunden? Füge dieses Repository von Hand hinzu: HACS, die drei Punkte oben rechts, **Benutzerdefinierte Repositories**, Adresse `https://github.com/satscan1/batterijplan-pro`, Kategorie **Integration**. Dann herunterladen.
+1. Ab Home Assistant 2026.11: **Einstellungen → Marketplace → Add from link** → `satscan1/batterijplan-pro` (falls gefragt, GitHub-Konto verbinden). Wähle **Herunterladen**.
+2. Noch auf 2026.10? Dann über HACS: die drei Punkte oben rechts, **Benutzerdefinierte Repositories**, Adresse `https://github.com/satscan1/batterijplan-pro`, Kategorie **Integration**. Dann herunterladen.
 3. Home Assistant neu starten.
 4. Einstellungen, Geräte & Dienste, **Integration hinzufügen**, **Batterijplan Pro**. In der Seitenleiste erscheint der Reiter *Batterijplan Pro* (nur für Administratoren). Der erste Start stellt dort die wenigen Fragen.
 

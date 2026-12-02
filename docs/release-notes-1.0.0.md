@@ -35,7 +35,7 @@
 - The switch **Connect to EMS** in the button row, with a dot for its state.
 
 ### ⬆ Updating
-1. This is the first release: install it with HACS and restart Home Assistant.
+1. This is the first release: install it via the Marketplace (Home Assistant 2026.11 or newer) or HACS (2026.10) and restart Home Assistant.
 2. Add the integration **Batterijplan Pro** under Settings, Devices & services.
 3. Watch a few days in Shadow before you switch to Steer.
 
