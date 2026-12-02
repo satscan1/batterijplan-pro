@@ -8,6 +8,21 @@ Pro macht einen Plan 24 bis 48 Stunden im Voraus und passt ihn bei Bedarf jede V
 
 Handeln nach Preis lohnt sich erst, wenn der Preisunterschied größer ist als das, was beim Laden und Entladen verloren geht (der gemessene Wirkungsgrad deiner Speicher), plus 2 Cent je kWh.
 
+## Warum verkauft Pro manchmal fast den ganzen Speicher?
+
+Das wirkt vielleicht seltsam. Schließlich hast du einen Heimspeicher, um möglichst viel eigenen Strom zu nutzen. Manchmal bringt es aber finanziell mehr, den Speicher vorübergehend zu verkaufen und später günstigeren Strom aus dem Netz zu beziehen.
+
+Pro trifft diese Abwägung für jede kWh in deinem Speicher. Dabei vergleicht er zwei Möglichkeiten:
+
+- **Selbst nutzen:** du sparst den Strompreis, den du sonst deinem Energieversorger zahlen würdest, einschließlich Steuern, Aufschlag und Mehrwertsteuer.
+- **Einspeisen:** du erhältst die Vergütung, die dein Energieversorger für eingespeisten Strom zahlt.
+
+Pro rechnet 24 bis 48 Stunden im Voraus und trifft diese Abwägung je Viertelstunde. Dabei berücksichtigt er auch den Wirkungsgrad des Speichers: beim Laden und Entladen geht immer etwas Energie verloren.
+
+**Ein Beispiel.** Ist die Einspeisevergütung zu einem Zeitpunkt außergewöhnlich hoch, während du später viel günstiger Strom einkaufen kannst? Dann kann es sich lohnen, den Speicher während dieser Preisspitze zu entladen und später wieder günstig zu laden. Sind die Preisunterschiede kleiner? Dann ist es meist klüger, die Energie im Speicher für deinen eigenen Verbrauch in den teureren Stunden zu behalten.
+
+**Und was ist mit Null am Zähler?** Pro vergleicht seine berechnete Strategie ständig mit der Situation, in der du den Speicher nur nutzt, um deinen eigenen Verbrauch so weit wie möglich zu decken (Null am Zähler). Bringt die schlaue Strategie finanziell weniger als diese Grundstrategie, wählt Pro Null am Zähler. Dein Speicher wird also nicht einfach leer verkauft. Pro tut das nur, wenn der berechnete Ertrag höher ist als der Wert der Energie, die du für deinen eigenen Verbrauch behalten würdest.
+
 ## Verschleiß einrechnen
 
 Standardmäßig aus: nur der Wirkungsgrad und die 2 Cent zählen. Mit eingeschaltetem Schalter (Einstellungen, Experte, Batterie und Plan) gibt es zwei Wege:
