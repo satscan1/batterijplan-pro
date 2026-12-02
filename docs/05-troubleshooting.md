@@ -36,6 +36,12 @@ Orange **Steering blocked** means something else is steering the battery or Pro 
 
 Pro looks for the batteries when it starts. Restart Home Assistant. If it is still missing, look under Settings, Standard, Battery profiles.
 
+## My daily result is negative on a day Pro charged a lot
+
+That can happen. On a day Pro mainly charges for later, the extra charge in the battery counts, but at the lowest purchase price of the plan. Charging costs more and some energy is lost while charging. The benefit comes on the day that charge covers the expensive quarters.
+
+Version 1.0.0 also has a calculation error: Pro starts each day again from the real charge of the battery. A difference between the end of one day and the start of the next is therefore not counted anywhere. In the next version the calculation runs on from day to day and all days are recalculated.
+
 ## Reporting
 
 Still stuck? [Report it](https://github.com/satscan1/batterijplan-pro/issues), or use the button **Report** in Pro. The report holds sensor names: read it before you share it.

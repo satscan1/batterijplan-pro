@@ -36,6 +36,12 @@ Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert o
 
 Pro sucht die Speicher beim Start. Starte Home Assistant neu. Fehlt er danach noch, schau unter Einstellungen, Standard, Batterieprofile.
 
+## Mein Tagesergebnis ist negativ an einem Tag, an dem Pro viel geladen hat
+
+Das kann sein. An einem Tag, an dem Pro vor allem für später lädt, zählt die zusätzliche Ladung im Speicher mit, aber zum niedrigsten Einkaufspreis des Plans. Laden kostet mehr, und beim Laden geht etwas verloren. Der Vorteil kommt an dem Tag, an dem diese Ladung die teuren Viertelstunden abdeckt.
+
+In Version 1.0.0 steckt außerdem ein Rechenfehler: Pro beginnt jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählt dadurch nirgends mit. In der nächsten Version läuft die Rechnung von Tag zu Tag durch, und alle Tage werden neu berechnet.
+
 ## Melden
 
 Kommst du nicht weiter? [Melde es](https://github.com/satscan1/batterijplan-pro/issues), oder nutze die Schaltfläche **Bericht** in Pro. Der Bericht enthält Sensornamen: lies ihn, bevor du ihn teilst.
