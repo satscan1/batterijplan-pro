@@ -32,9 +32,13 @@ Charging from the grid only pays when storing and using later is cheaper than bu
 
 Orange **Steering blocked** means something else is steering the battery or Pro is still starting. Switch the other control off. When Pro stepped out while steering, it starts again by itself after 30 quiet minutes, at most once a day; after that you set the switch to Steer yourself.
 
-## A battery is not on the screen
+## Pro does not find my battery, grid meter or solar panels
 
-Pro looks for the batteries when it starts. Restart Home Assistant. If it is still missing, look under Settings, Standard, Battery profiles.
+Pro looks for the batteries when it starts. Restart Home Assistant first.
+
+- **Grid meter and solar:** Settings, Standard, Sensors. Pro shows a list there with the most likely sensors on top. Is yours not in it? Type part of the name and Pro searches all your sensors.
+- **Battery:** Pro recognises a battery automatically when it is connected via ESPHome (RS485). With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
+- **Report:** then report it via Report, Report something, **New device**. Your report ends up on GitHub, with your connection and the names of your sensors. That way it works by itself in a next version.
 
 ## My daily result is negative on a day Pro charged a lot
 

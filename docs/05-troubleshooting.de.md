@@ -32,9 +32,13 @@ Laden aus dem Netz lohnt nur, wenn Speichern und späteres Nutzen günstiger ist
 
 Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert oder Pro noch startet. Schalte die andere Steuerung aus. Ist Pro während des Steuerns ausgestiegen, beginnt er nach 30 ruhigen Minuten von selbst wieder, höchstens einmal am Tag; danach stellst du den Schalter selbst erneut auf Steuern.
 
-## Ein Speicher steht nicht in der Ansicht
+## Pro findet meinen Speicher, Zähler oder meine Solaranlage nicht
 
-Pro sucht die Speicher beim Start. Starte Home Assistant neu. Fehlt er danach noch, schau unter Einstellungen, Standard, Batterieprofile.
+Pro sucht die Speicher beim Start. Starte Home Assistant zuerst neu.
+
+- **Zähler und Solar:** Einstellungen, Standard, Sensoren. Pro zeigt dort eine Liste mit den passendsten Sensoren oben. Ist deiner nicht dabei? Tippe einen Teil des Namens, dann sucht Pro in all deinen Sensoren.
+- **Speicher:** Pro erkennt einen Speicher automatisch, wenn er über ESPHome (RS485) angebunden ist. Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
+- **Melden:** Melde es danach über Bericht, Etwas melden, **Neues Gerät**. Deine Meldung landet auf GitHub, mit deiner Anbindung und den Namen deiner Sensoren. So klappt es in einer nächsten Version von selbst.
 
 ## Mein Tagesergebnis ist negativ an einem Tag, an dem Pro viel geladen hat
 
