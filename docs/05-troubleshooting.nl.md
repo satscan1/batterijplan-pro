@@ -32,9 +32,13 @@ Laden van het net loont alleen als opslaan en later gebruiken goedkoper is dan o
 
 Oranje **Sturen geblokkeerd** betekent dat iets anders de batterij stuurt of dat Pro nog opstart. Zet de andere sturing uit. Is Pro tijdens het sturen uitgestapt, dan begint hij na 30 rustige minuten vanzelf weer, hooguit één keer per dag; daarna zet je de schakelaar zelf opnieuw op Sturen.
 
-## Een batterij staat niet op het scherm
+## Pro vindt mijn batterij, netmeter of zonnepanelen niet
 
-Pro zoekt de batterijen bij het starten. Herstart Home Assistant. Ontbreekt hij daarna nog, kijk dan bij Instellingen, Standaard, Batterijprofielen.
+Pro zoekt de batterijen bij het starten. Herstart Home Assistant eerst.
+
+- **Netmeter en zon:** Instellingen, Standaard, Sensoren. Pro toont daar een lijst met de meest logische sensoren bovenaan. Staat de jouwe er niet tussen? Typ dan een deel van de naam, dan zoekt Pro door al je sensoren.
+- **Batterij:** Pro herkent een batterij automatisch als die via ESPHome (RS485) is gekoppeld. Bij een andere koppeling voeg je hem zelf toe via Instellingen, Standaard, Batterijprofielen, **Apparaat van een onbekend model toevoegen**.
+- **Melden:** meld het daarna via Rapport, Iets melden, **Nieuw apparaat**. Je melding komt op GitHub terecht, met je koppeling en de namen van je sensoren. Zo werkt het in een volgende versie wel vanzelf.
 
 ## Mijn dagopbrengst is negatief op een dag dat Pro veel heeft geladen
 
