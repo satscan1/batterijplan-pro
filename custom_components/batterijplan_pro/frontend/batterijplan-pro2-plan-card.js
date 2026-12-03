@@ -24,7 +24,7 @@ const BP_PLAN_TX = {
   en: {
     'laden van het net': 'charge from the grid', 'ontladen': 'discharge', 'vasthouden': 'hold', 'terugleveren': 'feed in', 'niet laden / niet ontladen': 'no charge / no discharge', 'alleen zon / niets': 'solar only / nothing',
     'extra laden van het net': 'extra charge from the grid', 'extra ontladen': 'extra discharge', 'vasthouden voor later': 'hold for later',
-    'Briefing en plan': 'Briefing and plan', 'klik: alleen deze / beide': 'click: only this / both', 'klik: tonen / verbergen': 'click: show / hide',
+    'Onderhoudslading gepland op': 'Maintenance charge planned on', 'Prijzen uit eigen sensor': 'Prices from own sensor', 'inkoop': 'purchase', 'teruglevering': 'feed-in', 'Deze sensor geeft geen prijzen vooruit, kies een andere': 'This sensor gives no prices ahead, choose another one', 'de batterij gaat dan helemaal vol': 'the battery then goes completely full', 'Briefing en plan': 'Briefing and plan', 'klik: alleen deze / beide': 'click: only this / both', 'klik: tonen / verbergen': 'click: show / hide',
     'Nog geen berekening.': 'No calculation yet.', 'in de batterij': 'in the battery', 'Kwartier': 'Quarter', 'Tot': 'Until', 'einde': 'end of', 'verwacht': 'expected', 
     
     'Extra laden van het net': 'Extra charging from the grid', 'Ontladen': 'Discharging', 'Vasthouden voor later': 'Holding for later', 'Terugleveren': 'Feeding in', 'aan': 'on', 'uit': 'off',
@@ -37,7 +37,7 @@ const BP_PLAN_TX = {
   de: {
     'laden van het net': 'aus dem Netz laden', 'ontladen': 'entladen', 'vasthouden': 'halten', 'terugleveren': 'einspeisen', 'niet laden / niet ontladen': 'nicht laden / nicht entladen', 'alleen zon / niets': 'nur Sonne / nichts',
     'extra laden van het net': 'zusätzlich aus dem Netz laden', 'extra ontladen': 'zusätzlich entladen', 'vasthouden voor later': 'für später halten',
-    'Briefing en plan': 'Briefing und Plan', 'klik: alleen deze / beide': 'Klick: nur diese / beide', 'klik: tonen / verbergen': 'Klick: anzeigen / ausblenden',
+    'Onderhoudslading gepland op': 'Wartungsladung geplant am', 'Prijzen uit eigen sensor': 'Preise aus eigenem Sensor', 'inkoop': 'Bezug', 'teruglevering': 'Einspeisung', 'Deze sensor geeft geen prijzen vooruit, kies een andere': 'Dieser Sensor liefert keine Preise im Voraus, wähle einen anderen', 'de batterij gaat dan helemaal vol': 'die Batterie wird dann ganz voll', 'Briefing en plan': 'Briefing und Plan', 'klik: alleen deze / beide': 'Klick: nur diese / beide', 'klik: tonen / verbergen': 'Klick: anzeigen / ausblenden',
     'Nog geen berekening.': 'Noch keine Berechnung.', 'in de batterij': 'in der Batterie', 'Kwartier': 'Viertelstunde', 'Tot': 'Bis', 'einde': 'Ende', 'verwacht': 'erwartet', 
     
     'Extra laden van het net': 'Zusätzliches Laden aus dem Netz', 'Ontladen': 'Entladen', 'Vasthouden voor later': 'Halten für später', 'Terugleveren': 'Einspeisen', 'aan': 'an', 'uit': 'aus',
@@ -416,6 +416,18 @@ class BatterijplanPlanCard extends HTMLElement {
       const p = pts[0];
       kop = `<b>${dec(this._liveLading(a).toFixed(1))} kWh</b> ${T('in de batterij')}. ${T('Kwartier')} ${tijd(p[0])} (${dec(p[1])} ct): Pro <b style="color:${BGT}">${NAAM[p[5]]}</b>.`
         + `<br>${T('Tot')} ${this._eind(pts[pts.length - 1][0])}: <b style="color:${bpKl(opb)}">${bpEurS(opb, dec)}</b> ${T('t.o.v. Nul op de Meter')}.`;
+      const om = a.onderhoud;  // (1.0.1) the planned maintenance charge: the day, and the quarters in which Pro charges from the grid for it
+      if (om && om.dag) {
+        const dmd = t => new Date(t * 1000).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short' });
+        kop += `<br>${T('Onderhoudslading gepland op')} <b>${dmd(om.van || om.dag)}${om.van ? ', ' + tijd(om.van) + '–' + tijd(om.tot) : ''}</b> (${T('de batterij gaat dan helemaal vol')}).`;
+      }
+      const pb = a.prijsbron;  // (1.0.1) where the prices come from: the own price sensors, and a chosen sensor that lists no prices ahead (then Pro calculates by itself)
+      if (pb && (pb.inkoop === 'eigen' || pb.teruglever === 'eigen')) {
+        kop += `<br>${T('Prijzen uit eigen sensor')}: ${[pb.inkoop === 'eigen' ? T('inkoop') : '', pb.teruglever === 'eigen' ? T('teruglevering') : ''].filter(Boolean).join(' + ')}.`;
+      }
+      if (pb && pb.geen_vooruit && pb.geen_vooruit.length) {
+        kop += `<br>${T('Deze sensor geeft geen prijzen vooruit, kies een andere')} (${pb.geen_vooruit.map(k => k === 'inkoop' ? T('inkoop') : T('teruglevering')).join(' + ')}).`;
+      }
       const runs = [];
       pts.forEach(q => { const k = q[5] !== q[3] ? q[5] : null; const l = runs[runs.length - 1]; if (l && l.k === k) { l.e = q; l.p.push(q[1]); } else runs.push({ k, b: q, e: q, p: [q[1]] }); });
       const bij = runs.filter(r => r.k).slice(0, 16);
