@@ -37,14 +37,14 @@ Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert o
 Pro sucht die Speicher beim Start. Starte Home Assistant zuerst neu.
 
 - **Zähler und Solar:** Einstellungen, Standard, Sensoren. Pro zeigt dort eine Liste mit den passendsten Sensoren oben. Ist deiner nicht dabei? Tippe einen Teil des Namens, dann sucht Pro in all deinen Sensoren.
-- **Speicher:** Pro erkennt einen Speicher automatisch, wenn er über ESPHome (RS485) angebunden ist. Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
+- **Speicher:** Pro erkennt einen Marstek automatisch, wenn er über ESPHome (zum Beispiel ein LilyGo) oder MQTT angebunden ist, auch wenn du die Sensoren umbenannt hast (ab 1.0.1). Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
 - **Melden:** Melde es danach über Bericht, Etwas melden, **Neues Gerät**. Deine Meldung landet auf GitHub, mit deiner Anbindung und den Namen deiner Sensoren. So klappt es in einer nächsten Version von selbst.
 
 ## Mein Tagesergebnis ist negativ an einem Tag, an dem Pro viel geladen hat
 
 Das kann sein. An einem Tag, an dem Pro vor allem für später lädt, zählt die zusätzliche Ladung im Speicher mit, aber zum niedrigsten Einkaufspreis des Plans. Laden kostet mehr, und beim Laden geht etwas verloren. Der Vorteil kommt an dem Tag, an dem diese Ladung die teuren Viertelstunden abdeckt.
 
-In Version 1.0.0 steckt außerdem ein Rechenfehler: Pro beginnt jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählt dadurch nirgends mit. In der nächsten Version läuft die Rechnung von Tag zu Tag durch, und alle Tage werden neu berechnet.
+In Version 1.0.0 steckte außerdem ein Rechenfehler: Pro begann jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählte dadurch nirgends mit. Das ist in 1.0.1 behoben: Die Rechnung läuft von Tag zu Tag durch, und nach dem Update werden alle Tage einmalig neu berechnet.
 
 ## Melden
 

@@ -64,3 +64,5 @@ You do not have to do anything. Tap the (i) for details.
 - Pro is software. It does not replace the protection of your installation. You remain responsible for the right settings and a safe installation.
 
 Next: [04 · Maintenance and updating](04-maintenance.md)
+
+**The solar forecast.** Pro looks for it by itself, in this order: the sensor you chose, then Solcast, then the standard solar forecast of Home Assistant (the energy dashboard). So Forecast.Solar and similar integrations are found too.

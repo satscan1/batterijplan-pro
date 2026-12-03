@@ -64,3 +64,5 @@ Je hoeft niets te doen. Tik op de (i) voor de details.
 - Pro is software. Hij vervangt geen beveiliging van je installatie. Jij blijft verantwoordelijk voor de juiste instellingen en een veilige installatie.
 
 Verder: [04 · Onderhoud en bijwerken](04-maintenance.nl.md)
+
+**De zonvoorspelling.** Pro zoekt hem zelf, in deze volgorde: de sensor die je koos, dan Solcast, dan de standaard zonvoorspelling van Home Assistant (het energiedashboard). Zo worden ook Forecast.Solar en vergelijkbare integraties gevonden.

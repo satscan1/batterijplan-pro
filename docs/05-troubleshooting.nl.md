@@ -37,14 +37,14 @@ Oranje **Sturen geblokkeerd** betekent dat iets anders de batterij stuurt of dat
 Pro zoekt de batterijen bij het starten. Herstart Home Assistant eerst.
 
 - **Netmeter en zon:** Instellingen, Standaard, Sensoren. Pro toont daar een lijst met de meest logische sensoren bovenaan. Staat de jouwe er niet tussen? Typ dan een deel van de naam, dan zoekt Pro door al je sensoren.
-- **Batterij:** Pro herkent een batterij automatisch als die via ESPHome (RS485) is gekoppeld. Bij een andere koppeling voeg je hem zelf toe via Instellingen, Standaard, Batterijprofielen, **Apparaat van een onbekend model toevoegen**.
+- **Batterij:** Pro herkent een Marstek automatisch als die via ESPHome (bijvoorbeeld een LilyGo) of MQTT is gekoppeld, ook als je de sensoren een andere naam gaf (vanaf 1.0.1). Bij een andere koppeling voeg je hem zelf toe via Instellingen, Standaard, Batterijprofielen, **Apparaat van een onbekend model toevoegen**.
 - **Melden:** meld het daarna via Rapport, Iets melden, **Nieuw apparaat**. Je melding komt op GitHub terecht, met je koppeling en de namen van je sensoren. Zo werkt het in een volgende versie wel vanzelf.
 
 ## Mijn dagopbrengst is negatief op een dag dat Pro veel heeft geladen
 
 Dat kan. Op een dag waarop Pro vooral bijlaadt voor later, telt de extra lading in de batterij mee, maar tegen de laagste inkoopprijs van het plan. Laden kost meer en er gaat wat verloren bij het laden. Het voordeel komt op de dag dat die lading de dure kwartieren dekt.
 
-In versie 1.0.0 zit ook een rekenfout: Pro begint elke dag opnieuw bij de echte lading van de batterij. Een verschil tussen het eind van de ene dag en het begin van de volgende telt daardoor nergens mee. In de volgende versie loopt de berekening door van dag tot dag en worden alle dagen opnieuw berekend.
+In versie 1.0.0 zat ook een rekenfout: Pro begon elke dag opnieuw bij de echte lading van de batterij. Een verschil tussen het eind van de ene dag en het begin van de volgende telde daardoor nergens mee. Dit is opgelost in 1.0.1: de berekening loopt door van dag tot dag, en na de update worden alle dagen eenmalig opnieuw berekend.
 
 ## Melden
 

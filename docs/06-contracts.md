@@ -19,6 +19,12 @@ When you change the kind of contract, Pro switches the rules that belong to it.
 
 Choose a single tariff or day and night, and fill in the prices and the feed-in price. The off-peak hours follow your country. With a fixed contract Pro does the same as Zero Grid, except when your car charges and for peak shaving.
 
+**Feed-in follows the market.** Some fixed contracts pay a feed-in price that follows the market. Switch on **Feed-in follows the market** (standard off) and fill in the factor (standard 1.00) and the add-on in cents per kWh (may be negative). Every quarter Pro then works out: market price (excluding VAT) times the factor plus the add-on. Example: factor 0.94 and add-on −1.133 ct. The price you pay for what you take from the grid stays fixed. When the result is negative, the battery does not feed back and the solar surplus goes into the battery.
+
+## Own price sensors
+
+For a contract Pro does not know yet. In **Contract** you can choose **Own sensor purchase price** and **Own sensor feed-in price** (both standard empty). A chosen sensor replaces Pro's own calculation for that side. The price counts as the sensor gives it, everything included: Pro adds no tax, mark-up, bonus or VAT. Pro needs the prices ahead, so the sensor must list them in its attributes (a list per hour or per quarter for today and tomorrow, like Nord Pool and ENTSO-e; EUR/kWh, ct/kWh and EUR/MWh are converted). If the sensor lists no prices ahead, Pro does not use it, says "This sensor gives no prices ahead, choose another one" in the briefing and calculates as usual. A quarter the sensor does not list is calculated as usual too. It works with a dynamic and a fixed contract; with a fixed contract the feed-in sensor goes before "Feed-in follows the market". At a negative feed-in price the battery does not feed back and the solar surplus goes into the battery. The briefing says which prices come from an own sensor.
+
 ## Country
 
 The country sets the VAT, the off-peak hours and the holidays. Automatic follows the country of Home Assistant.
