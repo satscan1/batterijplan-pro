@@ -7,6 +7,10 @@
 - Schau ab und zu in den **Bericht**, auf die Karte, die zeigt, ob Pro seine Kernarbeit macht.
 - Prüfe unter **Messwerte**, ob die Werte noch zu deinem Haus passen.
 
+## Wartungsladung
+
+Eine Batterie bleibt am besten in Form, wenn sie ab und zu ganz voll wird. Unter Einstellungen, Experte, Batterie und Plan, **Wartungsladung** wählst du: aus (Standard) oder alle 1, 2, 3 oder 4 Wochen. War die Batterie in dieser Zeit nicht bei 100 %, plant Pro eine volle Ladung. Mit Solaranlage ist das am Tag mit der wenigsten Sonne in der Prognose; ohne Solaranlage bei einem dynamischen Vertrag in den günstigsten Viertelstunden und bei einem festen Vertrag nachts. Wann die Batterie zuletzt voll war, kommt von Pro selbst oder von Marstek Capacity Monitor, wenn er da ist. Das Briefing sagt, wann die Ladung geplant ist.
+
 ## Aktualisieren
 
 Aktualisiere Pro über den Marketplace (oder HACS auf 2026.10) und starte danach Home Assistant neu.

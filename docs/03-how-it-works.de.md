@@ -64,3 +64,5 @@ Du musst nichts tun. Tippe auf das (i) für die Einzelheiten.
 - Pro ist Software. Er ersetzt keine Absicherung deiner Anlage. Du bleibst für die richtigen Einstellungen und eine sichere Anlage verantwortlich.
 
 Weiter: [04 · Wartung und Aktualisieren](04-maintenance.de.md)
+
+**Die Solarprognose.** Pro sucht sie selbst, in dieser Reihenfolge: der Sensor, den du gewählt hast, dann Solcast, dann die Standard-Solarprognose von Home Assistant (das Energie-Dashboard). So werden auch Forecast.Solar und ähnliche Integrationen gefunden.

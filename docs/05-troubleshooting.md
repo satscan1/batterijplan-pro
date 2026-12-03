@@ -37,14 +37,14 @@ Orange **Steering blocked** means something else is steering the battery or Pro 
 Pro looks for the batteries when it starts. Restart Home Assistant first.
 
 - **Grid meter and solar:** Settings, Standard, Sensors. Pro shows a list there with the most likely sensors on top. Is yours not in it? Type part of the name and Pro searches all your sensors.
-- **Battery:** Pro recognises a battery automatically when it is connected via ESPHome (RS485). With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
+- **Battery:** Pro recognises a Marstek automatically when it is connected via ESPHome (for example a LilyGo) or MQTT, also if you renamed the sensors (from 1.0.1). With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
 - **Report:** then report it via Report, Report something, **New device**. Your report ends up on GitHub, with your connection and the names of your sensors. That way it works by itself in a next version.
 
 ## My daily result is negative on a day Pro charged a lot
 
 That can happen. On a day Pro mainly charges for later, the extra charge in the battery counts, but at the lowest purchase price of the plan. Charging costs more and some energy is lost while charging. The benefit comes on the day that charge covers the expensive quarters.
 
-Version 1.0.0 also has a calculation error: Pro starts each day again from the real charge of the battery. A difference between the end of one day and the start of the next is therefore not counted anywhere. In the next version the calculation runs on from day to day and all days are recalculated.
+Version 1.0.0 also had a calculation error: Pro started each day again from the real charge of the battery. A difference between the end of one day and the start of the next was therefore not counted anywhere. This is fixed in 1.0.1: the calculation runs on from day to day, and after the update all days are recalculated once.
 
 ## Reporting
 
