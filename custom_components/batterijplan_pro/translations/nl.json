@@ -410,6 +410,15 @@
         "afname_zonder_eb": "Afnameprijs zonder energiebelasting"
       }
     },
+    "onderhoudslading": {
+      "options": {
+        "uit": "Uit",
+        "1": "1 week",
+        "2": "2 weken",
+        "3": "3 weken",
+        "4": "4 weken"
+      }
+    },
     "bonus_jaar": {
       "options": {
         "kalender": "Kalenderjaar",
@@ -718,6 +727,16 @@
           "kalender": "Kalenderjaar",
           "contract": "Contractjaar"
         }
+      },
+      "onderhoudslading": {
+        "name": "Onderhoudslading: een volle lading elke",
+        "state": {
+          "uit": "Uit",
+          "1": "1 week",
+          "2": "2 weken",
+          "3": "3 weken",
+          "4": "4 weken"
+        }
       }
     },
     "switch": {
@@ -771,6 +790,9 @@
       },
       "vlaanderen": {
         "name": "Vlaams capaciteitstarief"
+      },
+      "teruglever_volgt_beurs": {
+        "name": "Teruglevering volgt de beurs (vast contract)"
       },
       "bonus_aan": {
         "name": "Terugleverbonus in procent: aan"
@@ -881,6 +903,12 @@
       },
       "sensor_maandpiek": {
         "name": "Sensor maandpiek (optioneel; leeg = Pro houdt de piek zelf bij)"
+      },
+      "eigen_prijs_inkoop": {
+        "name": "Eigen sensor inkoopprijs (optioneel; alles inbegrepen)"
+      },
+      "eigen_prijs_teruglever": {
+        "name": "Eigen sensor terugleverprijs (optioneel; alles inbegrepen)"
       },
       "sensor_net_eigen": {
         "name": "Eigen netsensor, terugval als een EMS-bron uitvalt (optioneel)"
@@ -1201,6 +1229,12 @@
       },
       "toeslag_boven": {
         "name": "Toeslag daarboven (EUR/kWh, negatief = kosten)"
+      },
+      "teruglever_factor": {
+        "name": "Teruglevering: factor op de marktprijs (1,00 = de marktprijs)"
+      },
+      "teruglever_opslag_ct": {
+        "name": "Teruglevering: opslag (ct/kWh, negatief = aftrek)"
       },
       "bonus_max_kwh": {
         "name": "Bonus tot zoveel teruglevering per jaar (kWh, 0 = geen plafond)"
