@@ -2,6 +2,7 @@
   "domain": "batterijplan_pro",
   "name": "Batterijplan Pro",
   "after_dependencies": [
+    "energy",
     "frontend",
     "http",
     "lovelace",
@@ -18,5 +19,5 @@
   "issue_tracker": "https://github.com/satscan1/batterijplan-pro/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.0.0"
+  "version": "1.0.1"
 }

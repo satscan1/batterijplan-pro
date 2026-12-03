@@ -31,16 +31,41 @@ class Brand:
     label: str
     roles: dict[str, tuple[str, re.Pattern[str]]]  # role -> (entity domain, end of the object id)
     types: tuple[tuple[re.Pattern[str], str, float | None], ...] = ()  # (pattern in the text of the device, type name, nominal kWh): the first that matches counts
+    alt_roles: dict[str, tuple[str, tuple[re.Pattern[str], ...]]] = field(default_factory=dict)  # role -> (entity domain, patterns on object id / unique id / original name / translation key, first pattern wins): only for a device the strict roles do not recognise
+    hint: re.Pattern[str] | None = None  # text of the device (name, model, maker) or of an entity id of it that says "this is that brand": required before the alternative roles are used
+    alt_platforms: tuple[str, ...] = ()  # platforms whose entities may be matched by the alternative roles
 
 
 def _r(domain: str, tail: str) -> tuple[str, re.Pattern[str]]:
     return domain, re.compile(tail + "$")
 
 
+def _alt(domain: str, *pats: str) -> tuple[str, tuple[re.Pattern[str], ...]]:
+    return domain, tuple(re.compile(p) for p in pats)
+
+
+# Marstek over ESPHome (RS485) and over MQTT is recognised by what the entity registry says (platform, original name, unique id, translation key) and not by the
+# end of the entity id: the name of the device is the user's own (``marstek_m1``, ``marstek_venus_e_1``). Used only for a device the strict roles do not recognise, and only when the device says Marstek.
+MARSTEK_ALT: dict[str, tuple[str, tuple[re.Pattern[str], ...]]] = {
+    "soc": _alt("sensor", r"(^|_)battery_(state_of_charge|soc)$", r"(^|_)(state_of_charge|soc)$"),
+    "power": _alt("sensor", r"(^|_)battery_power$", r"(^|_)combined_power$", r"(^|_)battery_combined_power$"),
+    "total": _alt("sensor", r"(^|_)battery_total_energy$"),
+    "cutoff": _alt("number", r"(^|_)discharging_cutoff_capacity$", r"(^|_)discharge_cutoff(_capacity)?$"),
+    "max_charge": _alt("number", r"(^|_)max_charge_power$"),
+    "max_discharge": _alt("number", r"(^|_)max_discharge_power$"),
+    "ctl_mode": _alt("select", r"(^|_)rs485_control_mode$", r"(^|_)rs485_mode$", r"(^|_)(user_)?work_mode$", r"(^|_)control_mode$"),
+    "ctl_action": _alt("select", r"(^|_)forcible_charge_discharge$", r"(^|_)forcible_(charge_)?mode$", r"(^|_)force_?(charge_discharge|mode)$", r"(^|_)charge_discharge(_mode)?$"),
+    "ctl_charge_w": _alt("number", r"(^|_)forcible_charge_power$", r"(^|_)force_charge_power$", r"(^|_)set_charge_power$"),
+    "ctl_discharge_w": _alt("number", r"(^|_)forcible_discharge_power$", r"(^|_)force_discharge_power$", r"(^|_)set_discharge_power$"),
+    "temp": _alt("sensor", r"(^|_)min_cell_temperature$", r"(^|_)cell_temperature$"),
+    "energy_in": _alt("sensor", r"(^|_)total_charging_energy$"),
+    "energy_out": _alt("sensor", r"(^|_)total_discharging_energy$"),
+}
 MARSTEK = Brand(  # built from the Marstek profiles (profielen.py, klus G): the same roles and the same words of the types, letter for letter (test_marstek_ongewijzigd.py)
     "marstek", "Marstek Venus",
     {role: _r(domain, tail) for role, (domain, tail) in profielen.marstek_roles().items()},
     tuple((re.compile(pat), name, kwh) for pat, name, kwh in profielen.marstek_types()),  # the order of the words of the types and the capacities: the table of warranty.py
+    MARSTEK_ALT, re.compile(r"marstek|venus|hm2mqtt|hame_?relay"), ("esphome", "mqtt"),
 )
 BRANDS: tuple[Brand, ...] = (MARSTEK,)
 TYPE_MAX_W: dict[str, float] = profielen.marstek_type_max_w()  # (Venus E v3: 2500 W) highest charge and discharge power per type (W): only what is certain; used when the power-limit entity has no ``max`` attribute
@@ -60,6 +85,7 @@ class Found:
     entities: dict[str, str | None] = field(default_factory=dict)
     profiel: str | None = None  # key of the profile (profielen.py) of a battery found in the entity registry; None for Marstek (found by the end of the entity id)
     profiel_obj: Any = field(default=None, repr=False, compare=False)  # the profile itself, for a device the user described (it has no key in profielen.PROFILES); never shown
+    vermogen_bron: str | None = None  # "alt": the power entity was found by the registry words (for example ``combined_power``): its sign is then not certain and the user can turn it round
 
     @property
     def type_w(self) -> float | None:
@@ -68,7 +94,7 @@ class Found:
 
     def as_dict(self) -> dict[str, Any]:
         return {"device_id": self.device_id, "naam": self.naam, "merk": self.merk, "merk_label": self.merk_label, "type": self.type, "type_kwh": self.type_kwh,
-                "entiteiten": {k: v for k, v in self.entities.items() if v}, "profiel": self.profiel}
+                "entiteiten": {k: v for k, v in self.entities.items() if v}, "profiel": self.profiel, "vermogen_bron": self.vermogen_bron}
 
 
 def _text(*parts: Any) -> str:
@@ -76,7 +102,7 @@ def _text(*parts: Any) -> str:
 
 
 def kwh_in_name(text: str) -> float | None:
-    """The capacity a device name states, e.g. ``example_battery`` = 5.12 kWh; only when that capacity is a known one (a table capacity)."""
+    """The capacity a device name states, e.g. ``<model>_5_12kwh_<place>`` = 5.12 kWh; only when that capacity is a known one (a table capacity)."""
     m = _KWH_IN_NAME.search(text)
     if not m:
         return None
@@ -108,17 +134,49 @@ def find(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usa
             for role, (domain, tail) in b.roles.items():
                 cands = sorted(e["entity_id"] for e in ents if str(e["entity_id"]).startswith(domain + ".") and tail.search(str(e["entity_id"]).split(".", 1)[1]))
                 got[role] = next((c for c in cands if usable(c)), cands[0] if cands else None)
+            vb = None
             if not (got.get("soc") and got.get("power")):
-                continue
+                alt = _find_alt(b, ents, dev, usable)
+                if alt is None:
+                    continue
+                got, vb = alt
             name = str(dev.get("name_by_user") or dev.get("name") or got["soc"])
             typ, kwh = recognise(b, _text(dev.get("model"), dev.get("name_by_user"), dev.get("name"), got["soc"]))
-            out.append(Found(dev_id, name, b.key, b.label, typ, kwh, got))
+            out.append(Found(dev_id, name, b.key, b.label, typ, kwh, got, vermogen_bron=vb))
     return sorted(out, key=lambda f: f.entities["soc"] or "")
+
+
+def _words(e: dict[str, Any]) -> list[str]:
+    """What the entity registry says of an entity, as words: the end of the entity id, the unique id, the original name and the translation key."""
+    return [w for w in (norm(str(e.get("entity_id") or "").split(".", 1)[-1]), norm(e.get("unique_id")), norm(e.get("original_name")), norm(e.get("translation_key"))) if w]
+
+
+def _find_alt(b: Brand, ents: list[dict[str, Any]], dev: dict[str, Any], usable: Callable[[str], bool]) -> "tuple[dict[str, str | None], str | None] | None":
+    """The entities of a device by the registry words of the brand (``Brand.alt_roles``), for a device the strict end-of-id roles do not recognise. The device must say the brand (name, model, maker or
+    an entity id), only entities of the allowed platforms count, and every role takes the first pattern that has a hit (a hit with a number now first). None when it has no state of charge and no power."""
+    if not b.alt_roles or b.hint is None:
+        return None
+    text = _text(dev.get("name_by_user"), dev.get("name"), dev.get("model"), dev.get("manufacturer"), *[str(e.get("entity_id")).split(".", 1)[-1] for e in ents])
+    if not b.hint.search(text):
+        return None
+    pool = [e for e in ents if not b.alt_platforms or e.get("platform") in b.alt_platforms]
+    got: dict[str, str | None] = {r: None for r in b.roles}
+    which: dict[str, int] = {}
+    for role, (domain, pats) in b.alt_roles.items():
+        for i, pat in enumerate(pats):
+            cands = sorted(str(e["entity_id"]) for e in pool if str(e["entity_id"]).startswith(domain + ".") and any(pat.search(w) for w in _words(e)))
+            if cands:
+                got[role] = next((c for c in cands if usable(c)), cands[0])
+                which[role] = i
+                break
+    if not (got.get("soc") and got.get("power")):
+        return None
+    return got, ("alt" if which.get("power", 0) > 0 else None)  # the first power pattern (``battery_power``) has the Marstek sign; a ``combined_power`` is not sure
 
 
 def unit_for(f: Found, all_units: Any, by_device: dict[str, Any]) -> Any:
     """The unit of Pro that is this found battery, or None: by device id; else by an entity they share (a battery set up by hand has no device id); else by the place in the name of the unit
-    (``Batterij 1``, ``Batterij 2``): the alias entities of the units are not the ones found, but the place is in the name of both (21-11-2026). Display only."""
+    (``MT1 <place>``): the entities of a unit set up by hand are not always the ones found, but the place is in the name of both (21-11-2026). Display only."""
     if f.device_id in by_device:
         return by_device[f.device_id]
     mine = {str(v) for v in f.entities.values() if v}
@@ -132,7 +190,7 @@ def unit_for(f: Found, all_units: Any, by_device: dict[str, Any]) -> Any:
 
 def display_profile(f: Found) -> tuple[Any, str]:
     """(profile, how it was found) for the screens, nothing else: "automatisch" (recognised by itself), "eigen" (described by the user), "ingesteld" (an own Modbus link) or ("", None).
-    A Marstek battery is recognised by its entities whatever the device is called; its model comes from the type words of the name, else from the capacity the name states (``example_battery`` =
+    A Marstek battery is recognised by its entities whatever the device is called; its model comes from the type words of the name, else from the capacity the name states (``<model>_5_12kwh_<place>`` =
     5.12 kWh = the first Marstek profile with that capacity), else it stays a Marstek of unknown model. Upper or lower case and extra words in the name do not matter (``_text``). This never changes
     how a battery is steered (``spec_from_found`` has its own rules, checked by test_marstek_ongewijzigd.py)."""
     if getattr(f, "profiel_obj", None) is not None:

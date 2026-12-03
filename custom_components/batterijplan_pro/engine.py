@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import actions, aansturing, battery, blocks, capacity, consumption, daluren, ems_koppeling, executor, ev, fasegrens, feedin, inputs, live, nom, nomleer, nomhist, nomregeling, nomstat, offgrid, peak, planner, powerlearn, prices, prijsverschil, shadow, sources, spread, sunlight, warranty, wear
+    from . import actions, aansturing, battery, blocks, capacity, consumption, daluren, ems_koppeling, executor, ev, fasegrens, feedin, inputs, live, nom, nomleer, nomhist, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, prijsverschil, shadow, sources, spread, sunlight, warranty, wear
     from . import const as C
     from .const import (
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
@@ -25,7 +25,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
         CONF_NOM_HIST,
     )
 except ImportError:  # pragma: no cover
-    import actions, aansturing, battery, blocks, capacity, consumption, daluren, ems_koppeling, executor, ev, fasegrens, feedin, inputs, live, nom, nomleer, nomhist, nomregeling, nomstat, offgrid, peak, planner, powerlearn, prices, prijsverschil, shadow, sources, spread, sunlight, warranty, wear  # type: ignore[no-redef]  # noqa: E401
+    import actions, aansturing, battery, blocks, capacity, consumption, daluren, ems_koppeling, executor, ev, fasegrens, feedin, inputs, live, nom, nomleer, nomhist, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, prijsverschil, shadow, sources, spread, sunlight, warranty, wear  # type: ignore[no-redef]  # noqa: E401
     import const as C  # type: ignore[no-redef]
     from const import (  # type: ignore[no-redef]
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
@@ -86,7 +86,7 @@ class Engine:
         self.clock: Callable[[], float] = time.time
         self.memos: dict[str, Any] = {}  # per unit of another brand than Marstek: what Pro wrote last (the pace of the writes, aansturing.Memo); only while Pro steers
         self.consumption, self.daluren, self.peak = consumption, daluren, peak  # Pro's own modules: learning the house use, off-peak hours, the capacity tariff
-        units = units or battery.MARSTEK_UNITS  # units: the batteries found (battery.resolve_units)
+        units = battery.MARSTEK_UNITS if units is None else units  # units: the batteries found or set up by hand (battery.resolve_units); () = none, never a fall-back
         if not self.pro.get(C.CONF_EMS_AANSLUITEN):  # a change of the switch reloads Pro (settings.RELOAD_KEYS), so the units are chosen once
             units = battery.zonder_monitor(units)
         self.adapter = adapter or battery.MarstekAdapter(units, default_power_w=_f(self.pro[CONF_DEFAULT_POWER], 2500))
@@ -96,6 +96,8 @@ class Engine:
         self.peaks = self.peak.PeakBook()
         self.shadow = shadow.ShadowBook()
         self.export = feedin.ExportBook()  # what went to the grid per day (for the limits in kWh of the contract model)
+        self.own_prices: dict[str, dict[int, float]] = {"inkoop": {}, "teruglever": {}}  # (1.0.1) prices of the own price sensors (all-in, EUR/kWh), also past quarters
+        self.own_state: dict[str, str] = {"inkoop": "", "teruglever": ""}  # "" = no own sensor chosen, "ok" = in use, "geen_vooruit" = the sensor lists no prices ahead (not used), "wacht" = not readable yet
         self.raw: dict[int, float] = {}  # quarter start -> Nord Pool price EUR/kWh as listed (dynamic contract), also past quarters
         self.last_use_w: float | None = None
         self.spec: planner.BatterySpec | None = None
@@ -142,6 +144,9 @@ class Engine:
         self.ev_switch_lost = False  # an on/off sensor is chosen but has no usable state now (the next source is in use)
         self.uitval = offgrid.Uitval()  # the power cut rule (offgrid.py): during a cut Pro sends nothing to the batteries
         self.uitval_nu = False
+        self.maint_full: float | None = None  # (1.0.1) the moment the battery (all units) was last at its highest level, seen by Pro itself; kept in Pro's own storage
+        self.maint_since: float | None = None  # the first moment Pro counted: the reference of the maintenance charge as long as no full battery was seen
+        self.maint_win: dict[str, Any] | None = None  # the planned maintenance charge: {"waar", "t_van", "t_tot"}; None = none planned
         self.fase = fasegrens.Fasegrens()  # the guard per phase; without phase sensors it does nothing (set by the coordinator from Pro's own storage)
         self._geldig: dict[str, tuple[Any, Any, Any]] = {}  # (29-11-2026) per unit the last usable (state of charge, power, power as measured)
         self._ongeldig_sinds: dict[str, float] = {}  # per unit since when its values cannot be used
@@ -231,6 +236,8 @@ class Engine:
             bonus_cap_price=_f(x.get(C.CONF_BONUS_CAP_PRICE), 0.0), bonus_battery=bool(x.get(C.CONF_BONUS_BATTERY, True)), floor_on=bool(x.get(C.CONF_FLOOR_ON, False)), floor=_f(x.get(C.CONF_FLOOR), 0.0),
             eeg_no_negative=bool(x.get(C.CONF_EEG_NO_NEGATIVE, True)), ytd_kwh=self.feed_in_kwh_year() if (_f(x.get(C.CONF_BONUS_CAP_KWH), 0.0) > 0 or _f(x.get(C.CONF_FEE_TIER_KWH), 0.0) > 0) else 0.0,
             salder_tot=C.SALDEREN_TOT if basis == "afname_zonder_eb" else "", salder_ruimte_kwh=self.salder_ruimte_kwh() if basis == "afname_zonder_eb" else 0.0,
+            fixed_follows=bool(x.get(C.CONF_FEED_FOLLOWS, False)), fixed_factor=_f(x.get(C.CONF_FEED_FACTOR), 1.0), fixed_add=_f(x.get(C.CONF_FEED_ADD_CT), 0.0) / 100,
+            own_buy=self.own_prices["inkoop"] if self.own_state["inkoop"] == "ok" else None, own_sell=self.own_prices["teruglever"] if self.own_state["teruglever"] == "ok" else None,
             net_on=bool(x.get(C.CONF_NET_ON, False)), net_hi=_f(x.get(C.CONF_NET_HIGH), 0.0), net_lo=_f(x.get(C.CONF_NET_LOW), 0.0), net_from=int(_f(x.get(C.CONF_NET_FROM), 7)), net_to=int(_f(x.get(C.CONF_NET_TO), 23)),
             energy_tax_year=self.energy_tax_years())
 
@@ -307,7 +314,25 @@ class Engine:
                 capacity_kwh=r.capacity_kwh, soc_min=min(soc_min, 95.0), soc_max=soc_max,
                 max_charge_kw=r.max_charge_w / 1000, max_discharge_kw=r.max_discharge_w / 1000,
                 round_trip=self.round_trip(time.time()))
+            self._note_full(r, time.time())
         return r
+
+    def _note_full(self, r: Any, now: float) -> None:
+        """(1.0.1) Note the moment the battery is full: every unit at its own highest level (within one percent). The first moment Pro counted is kept as the reference of the maintenance charge."""
+        if self.maint_since is None:
+            self.maint_since = now
+        units = [u for u in r.units if u.soc is not None]
+        if units and len(units) == len(r.units) and all(u.soc >= min(u.soc_max, 100.0) - 1.0 for u in units):
+            self.maint_full = now
+
+    def maint_last_full(self) -> float | None:
+        """When the battery was last full: Pro's own moment, or the one of Marstek Capacity Monitor when that is more recent. With several units the one of the unit that was full longest ago counts (all must have been full)."""
+        mon = []
+        for u in (self.reading.units if self.reading is not None else ()):
+            t = onderhoud.parse_time(self.monitor_info(u.key).get("laatste_vol"))
+            if t is not None:
+                mon.append(t)
+        return onderhoud.last_full(self.maint_full, min(mon) if mon and len(mon) == len(self.reading.units) else None)
 
     def unit_efficiency(self, key: str, now: float) -> dict[str, Any]:
         """The round-trip efficiency in use for one unit (%), where it comes from and how far the automatic value is: ``bron`` is ``eigen`` (a value filled in for this unit, or the general
@@ -488,7 +513,7 @@ class Engine:
             return None
         model = self.price_model()
         raw = self.raw.get(t)
-        if model.contract == prices.CONTRACT_DYNAMIC and raw is None:
+        if model.contract == prices.CONTRACT_DYNAMIC and raw is None and not (model.own_buy and model.own_sell and t in model.own_buy and t in model.own_sell):
             self._drop_frozen(t)  # a dynamic quarter without a known price cannot be valued
             return None
         buy, sell, sell_sol = prices.prices_split(model, t, raw, solar=kwh["sol"] > 0)
@@ -513,7 +538,7 @@ class Engine:
             for r in rows:
                 if "ct" in r:
                     continue
-                buy, sell, _ss = prices.prices_split(model, int(r["t"]), None, solar=float(r.get("sol") or 0.0) > 0)
+                buy, sell, _ss = prices.prices_split(model, int(r["t"]), self.raw.get(int(r["t"])), solar=float(r.get("sol") or 0.0) > 0)
                 if round(buy, 5) == r.get("buy") and round(sell, 5) == r.get("sell"):
                     r["ct"] = "vast"
                     n += 1
@@ -564,6 +589,32 @@ class Engine:
         return self.shadow.freeze(first, qs)
 
     # ---- planning
+    def update_own(self, side: str, entity: str, attrs: dict[str, Any] | None, now: float) -> None:
+        """(1.0.1) Keep the prices of an own price sensor (``side``: "inkoop" or "teruglever"). No sensor chosen: nothing is used. A sensor that lists no prices ahead is not used (state "geen_vooruit"): Pro calculates as usual."""
+        book = self.own_prices[side]
+        if not entity:
+            book.clear()
+            self.own_state[side] = ""
+            return
+        if attrs is None:
+            self.own_state[side] = "wacht" if not book else self.own_state[side]
+            return
+        got = prices.own_forward(attrs, now)
+        if not got:
+            book.clear()
+            self.own_state[side] = "geen_vooruit"
+            return
+        book.update(got)
+        for t in [t for t in book if t < now - KEEP_RAW_S]:
+            del book[t]
+        self.own_state[side] = "ok"
+
+    def own_view(self) -> dict[str, Any]:
+        """(1.0.1) Where the prices come from, for the briefing: per side "eigen" (the own sensor) or "pro" (Pro's own calculation), plus the sensors that are chosen but cannot be used."""
+        st = self.own_state
+        return {"inkoop": "eigen" if st["inkoop"] == "ok" else "pro", "teruglever": "eigen" if st["teruglever"] == "ok" else "pro",
+                "geen_vooruit": [k for k, v in st.items() if v == "geen_vooruit"]}
+
     def update_raw(self, price_attrs: dict[str, Any], now: float) -> None:
         """Keep the Nord Pool price of every quarter the sensor lists (past prices never change)."""
         self.raw.update(prices.nordpool_prices(price_attrs))
@@ -620,7 +671,23 @@ class Engine:
             self.budget = self.cycle_budget(len(qs[:planner.MAX_QUARTERS]) * QUARTER / 86400)
             if self.budget is not None:
                 prm = dataclasses.replace(prm, cycle_room_kwh=self.budget["ruimte_kwh"])
+        prm = self._maintenance(qs, prm, now, float(r.stored_kwh))
         return qs, self.planning_spec(), float(r.stored_kwh), prm, int(now), None if nom0 is None else float(nom0)
+
+    def _maintenance(self, qs: list[Any], prm: Any, now: float, level0: float) -> Any:
+        """(1.0.1) The maintenance charge: when it is due, one window in the plan in which the battery goes to 100 % (see onderhoud.py). Sets ``maint_win`` for the screens."""
+        self.maint_win = None
+        n_weeks = onderhoud.weeks(self.pro.get(C.CONF_MAINT))
+        sp = self.spec
+        if n_weeks <= 0 or sp is None or not qs or not onderhoud.due(n_weeks, self.maint_last_full(), self.maint_since, now) or level0 >= sp.high - 0.05:
+            return prm
+        eta = max(sp.eta_charge, 0.05)
+        need_q = max(int(math.ceil(max(sp.high - level0, 0.0) / max(sp.max_charge_kw * 0.25 * eta, 0.01))), 1)
+        win = onderhoud.window([(q.t, q.buy, q.solar) for q in qs[:planner.MAX_QUARTERS]], tijd.zone(self.tz), self.fixed_contract(), need_q)
+        if win is None:
+            return prm
+        self.maint_win = {"waar": win["waar"], "t_van": qs[win["van"]].t, "t_tot": qs[win["tot"]].t + QUARTER}
+        return dataclasses.replace(prm, vol_van=win["van"], vol_tot=win["tot"])
 
     @staticmethod
     def compare_with_references(qs: list[Any], spec: Any, level0: float, base: Any, nom0: float | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -669,6 +736,10 @@ class Engine:
         the points are those of the ordinary zero on the meter from Pro's own level, the saving is 0 and the flag ``volgt_nom`` is set. This only changes what is
         planned ahead; what was really saved in the past (the shadow book) is never touched. A hold that pays back later is not a loss, so it is judged over the whole window."""
         c = base.vergelijking
+        if getattr(prm, "vol_tot", None) is not None:  # a maintenance charge is planned on purpose: it costs a little and is not replaced by Nul op de Meter
+            if c:
+                c["volgt_nom"] = False
+            return base
         if not c or c.get("voordeel", 0.0) >= 0.0 or not prm.allow_discharge:  # the rule "no discharging" is the user's: then the plan can not be Nul op de Meter, and a minus is true
             if c:
                 c["volgt_nom"] = False
@@ -823,6 +894,9 @@ class Engine:
         if self.fixed_contract():  # Nul op de Meter: the plan rules do not apply; without peak shaving there is no plan to follow at all
             settings = {**settings, CONF_RULE_CHARGE: True, CONF_RULE_DISCHARGE: True, CONF_RULE_HOLD: True, CONF_RULE_FEED_IN: True}
             nom_vast = not self.peak_on()
+            w = self.maint_win
+            if nom_vast and w and point is not None and point.get("action") == "L" and w["t_van"] <= int(point.get("t") or 0) < w["t_tot"]:
+                nom_vast = False  # (1.0.1) the planned maintenance charge: in its quarters of charging from the grid Pro follows the plan, otherwise Nul op de Meter
             if nom_vast:
                 point = None
         lim = self.feed_limit_w()
@@ -1147,7 +1221,7 @@ class Engine:
 
     def control_view(self, requested: str, active: str, blockers: list[str], waiting: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         i = self.intent
-        base = {"stuurmodus": requested, "actief": active, "blokkades": blockers, "wacht": list(waiting or [])}  # wacht: batteries that are away for a moment while Pro keeps steering
+        base = {"stuurmodus": requested, "actief": active, "blokkades": blockers, "wacht": list(waiting or []), "geen_batterij": not getattr(self.adapter, "units", ())}  # geen_batterij: Pro has no battery (none found, none set up by hand): the screen says so  # wacht: batteries that are away for a moment while Pro keeps steering
         if i is None:
             return {"state": None, **base, "reden": self.plan_meta.get("reden") or "geen gegevens"}
         base["uitval"] = self.uitval.view(getattr(self, "_uitval_t", time.time())) if self.uitval_nu else None  # (23-11-2026) a power cut now (or the wait after it): Pro sends nothing
@@ -1207,8 +1281,17 @@ class Engine:
             "drempelkosten": r.wear, "eindwaarde": round(r.end_value, 4), "eindlading": round(r.end_level, 3), "stap": round(r.step, 4),
             "vergelijking": self.result.vergelijking, "verwacht_nu_kwh": self._expected_levels.get(int(time.time() // QUARTER * QUARTER)), "advies": self.advice_view(), "referentie": [[p["t"], p["action"], round(p["level"], 3), round(p["cost"], 5), round(p.get("zonder", 0.0), 5)] for p in self.result.referentie], "onder_kwh": self.floor_kwh(),
             "contract": self.contract(), "berekend": self.plan_meta.get("berekend"), "kwartieren": self.plan_meta.get("kwartieren"),
-            "prijsverschil_nu": self.price_gap_view(),
+            "prijsverschil_nu": self.price_gap_view(), "onderhoud": self.maint_view(), "prijsbron": self.own_view(),
         }
+
+    def maint_view(self) -> dict[str, Any] | None:
+        """(1.0.1) The planned maintenance charge for the briefing: the day and the quarters in which Pro charges from the grid for it (empty list: the sun does it), else None."""
+        w, r = self.maint_win, self.result
+        if not w or r is None or not r.ok:
+            return None
+        pts = [p for p in r.points if w["t_van"] <= p["t"] < w["t_tot"]]
+        ch = [p["t"] for p in pts if p["action"] == "L"]
+        return {"waar": w["waar"], "dag": w["t_van"], "van": min(ch) if ch else None, "tot": max(ch) + QUARTER if ch else None, "vol_om": w["t_tot"]}
 
     def price_gap_view(self) -> dict[str, Any] | None:
         """The fixed line "Prijsverschil": from the quarters of the plan, with the round trip and the threshold the planner counts with. None with a fixed contract."""

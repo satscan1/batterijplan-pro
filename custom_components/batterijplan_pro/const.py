@@ -6,7 +6,7 @@ from typing import Iterable
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -126,6 +126,13 @@ def effective_country(settings: "dict[str, object]", ha_country: "str | None") -
 CONF_FIXED_KIND = "vast_soort"  # fixed contract: "vast" (one price for the term) or "variabel" (the supplier changes the price per period; Pro prices both the same, the user keeps the price up to date)
 CONF_FEED_BASIS = "teruglever_basis"  # automatisch (Germany: fixed, else market + add-on), markt, markt_opslag, vast, maandindex, afname_zonder_eb (purchase price without energy tax: market incl. VAT + add-on; Zonneplan)
 CONF_FEED_MONTHLY = "teruglever_maandindex"  # EUR/kWh the monthly index pays (Belgium: injection on the monthly index; Pro has no source for the index, the user fills it in)
+CONF_FEED_FOLLOWS = "teruglever_volgt_beurs"  # (1.0.1) fixed contract: the feed-in price follows the market (switch, standard off)
+CONF_FEED_FACTOR = "teruglever_factor"  # (1.0.1) feed-in = market price (excl. VAT) x this factor + the add-on below
+CONF_OWN_BUY = "eigen_prijs_inkoop"  # (1.0.1) optional own sensor with the purchase prices ahead (all-in): replaces Pro's own calculation for buying
+CONF_OWN_SELL = "eigen_prijs_teruglever"  # (1.0.1) the same for feed-in
+CONF_FEED_ADD_CT = "teruglever_opslag_ct"  # (1.0.1) ct/kWh added to that (may be negative)
+CONF_MAINT = "onderhoudslading"  # (1.0.1) maintenance charge: "uit" or every 1, 2, 3 or 4 weeks one full charge when the battery was not at 100 % in that time
+MAINT_OPTIONS = ["uit", "1", "2", "3", "4"]
 CONF_FEE_TIER_KWH = "toeslag_trap_kwh"  # kWh of feed-in per year up to which the add-on counts (0 = one add-on)
 CONF_FEE_ABOVE = "toeslag_boven"  # EUR/kWh add-on above that (may be negative)
 CONF_BONUS_ON = "bonus_aan"  # the block "bonus in percent"
@@ -248,7 +255,7 @@ DEFAULTS: dict[str, object] = {
     CONF_FEED_IN_PRICE: 0.0,
     CONF_VAT: 21.0, CONF_STORAGE_FEE: 0.0, CONF_FEED_IN_FEE: 0.02, CONF_FEED_IN_BONUS: 10.0, CONF_BONUS_FROM: 8, CONF_BONUS_TO: 17, CONF_BONUS_AUTO: False,
     CONF_FEED_IN_FIXED: 0.077, CONF_ENERGY_TAX: 0.0, CONF_FEED_IN_MARKUP: 0.0, CONF_CONTRACT_START: "",
-    CONF_FIXED_KIND: "vast", CONF_FEED_BASIS: "automatisch", CONF_FEED_MONTHLY: 0.0, CONF_FEE_TIER_KWH: 0, CONF_FEE_ABOVE: 0.0, CONF_BONUS_ON: True, CONF_BONUS_POSITIVE: True, CONF_BONUS_CAP_KWH: 0, CONF_BONUS_YEAR: "kalender",
+    CONF_FIXED_KIND: "vast", CONF_FEED_FOLLOWS: False, CONF_OWN_BUY: "", CONF_OWN_SELL: "", CONF_FEED_FACTOR: 1.0, CONF_FEED_ADD_CT: 0.0, CONF_MAINT: "uit", CONF_FEED_BASIS: "automatisch", CONF_FEED_MONTHLY: 0.0, CONF_FEE_TIER_KWH: 0, CONF_FEE_ABOVE: 0.0, CONF_BONUS_ON: True, CONF_BONUS_POSITIVE: True, CONF_BONUS_CAP_KWH: 0, CONF_BONUS_YEAR: "kalender",
     CONF_BONUS_CAP_PRICE: 0.0, CONF_BONUS_BATTERY: True, CONF_FLOOR_ON: False, CONF_FLOOR: 0.0, CONF_EEG_NO_NEGATIVE: True, CONF_FEED_START_KWH: 0, CONF_NET_ON: False, CONF_NET_HIGH: 0.0, CONF_NET_LOW: 0.0, CONF_NET_FROM: 7, CONF_NET_TO: 23,
     CONF_FIXED_FEE: 0.0, CONF_FEED_LIMIT_PCT: 100, CONF_SOLAR_KWP: 0.0, CONF_SHOW_ALL: False, CONF_EMS_AANSLUITEN: False, CONF_EMS_GEVRAAGD: False,
     CONF_FLANDERS: False, CONF_CAP_TARIFF: 55, CONF_OWN_LIMIT: 0,
@@ -271,7 +278,7 @@ STEP_FIELDS: dict[str, list[str]] = {
                   CONF_BONUS_TO, CONF_FEED_IN_FIXED],
     "vlaanderen": [CONF_CAP_TARIFF, CONF_OWN_LIMIT, CONF_SENSOR_PEAK],
 }
-SELECT_OPTIONS: dict[str, list[str]] = {CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_WEAR_ROTATION: ["dag", "week"]}
+SELECT_OPTIONS: dict[str, list[str]] = {CONF_MAINT: MAINT_OPTIONS, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_WEAR_ROTATION: ["dag", "week"]}
 
 # the cautious start of a NEW installation: this power per battery until the user raises it, and no feeding in until the user switches it on
 VOORZICHTIG_W = 800

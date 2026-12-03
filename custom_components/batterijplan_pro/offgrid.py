@@ -1,6 +1,6 @@
 """Power cut rule : during a power cut Pro sends NOTHING to the batteries and does not put them on stand-by.
 
-The Marstek Venus E has an emergency power output (EPS / backup port, the register "Backup Function", 41200: 0 = on). In a power cut the battery has to run
+The Marstek Venus E has an emergency power output (EPS / backup port, the register "Backup Function", 41200: 0 = on). A household can run its essential loads on that output. In a power cut the battery has to run
 that output by itself; a command from Pro (a stand-by, a forced charge, a release) has no business in that moment. So:
 
 * ``uitval``: the grid meter is gone (no usable measurement) AND a battery says it is off the grid. "Says" means: its inverter state is the backup state (code 4 / "Backup Mode") or a fault, or its own

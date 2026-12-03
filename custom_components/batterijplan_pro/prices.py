@@ -72,6 +72,11 @@ class PriceModel:
     floor: float = 0.0  # EUR/kWh, 0 = never negative
     eeg_no_negative: bool = False  # basis "vast" with a negative market price: no compensation (Germany, new installations)
     ytd_kwh: float = 0.0  # kWh fed in so far in the calendar or contract year (the engine sets it from its own counter)
+    fixed_follows: bool = False  # (1.0.1) fixed contract: the feed-in price follows the market: market price (excl. VAT) x ``fixed_factor`` + ``fixed_add``; the purchase price stays fixed
+    fixed_factor: float = 1.0
+    fixed_add: float = 0.0  # EUR/kWh, may be negative
+    own_buy: dict[int, float] | None = None  # (1.0.1) own price sensor: purchase price per quarter, all-in, EUR/kWh: replaces the calculation for that quarter (a quarter the sensor does not list is calculated as before)
+    own_sell: dict[int, float] | None = None  # (1.0.1) the same for the feed-in price; goes before "feed-in follows the market"
     net_on: bool = False  # the block "time-dependent network tariff" (Wallonia, Germany Modul 3)
     net_hi: float = 0.0  # EUR/kWh excl. VAT added to the purchase price inside the window
     net_lo: float = 0.0  # EUR/kWh excl. VAT added outside the window
@@ -142,6 +147,18 @@ def _basis(m: PriceModel, ex: float) -> float:
     return ex + _fee(m)
 
 
+def market_ex(m: PriceModel, p: float) -> float:
+    """The market price excluding VAT (EUR/kWh) from the price as the sensor lists it (``basis``: all-in and excl are taken as listed, incl has the VAT stripped), the same reading as for a dynamic contract."""
+    return p / (1 + m.vat) if m.basis == "incl" else p
+
+
+def fixed_feed(m: PriceModel, raw: float | None) -> float:
+    """Feed-in price of a fixed contract in EUR/kWh: the fixed price, or, when the contract follows the market and the market price of the quarter is known, market (excl. VAT) x factor + add-on (may be negative)."""
+    if m.fixed_follows and raw is not None:
+        return market_ex(m, float(raw)) * m.fixed_factor + m.fixed_add
+    return m.feed_in_price
+
+
 def salderen(m: PriceModel, local: datetime) -> bool:
     """Does the energy tax come on top of the feed-in price in this quarter (saldering: basis "afname_zonder_eb", up to and including ``salder_tot``, own consumption not used up)?"""
     return m.feed_basis == "afname_zonder_eb" and bool(m.salder_tot) and local.date().isoformat() <= m.salder_tot and m.salder_ruimte_kwh > 0
@@ -169,14 +186,32 @@ def feed_in_price(m: PriceModel, t: int, ex: float, solar: bool, local: datetime
 
 
 def prices_split(m: PriceModel, t: int, raw: float | None = None, solar: bool = False) -> tuple[float, float, float]:
+    """(1.0.1) ``_split_calc`` with the own price sensors on top: a price the sensor lists for this quarter counts as given (all-in: no tax, mark-up, bonus or VAT is added)."""
+    buy, sell, sell_sol = _split_calc(m, t, raw, solar)
+    if m.own_buy is not None and t in m.own_buy:
+        buy = m.own_buy[t]
+    if m.own_sell is not None and t in m.own_sell:
+        sell = sell_sol = m.own_sell[t]
+    return buy, sell, sell_sol
+
+
+def own_forward(attrs: dict[str, Any], now_ts: float) -> dict[int, float]:
+    """(1.0.1) The prices of an own price sensor (same reading and units as the price sensor: lists per hour or quarter, EUR/kWh, ct/kWh or EUR/MWh); empty when the sensor lists no price from this quarter on."""
+    got = list_prices(attrs)
+    return got if any(t >= now_ts // QUARTER * QUARTER for t in got) else {}
+
+
+def _split_calc(m: PriceModel, t: int, raw: float | None = None, solar: bool = False) -> tuple[float, float, float]:
     """(buy, sell, sell for the solar surplus) in EUR/kWh at quarter start ``t``. The last two are equal unless the switch "bonus also for battery power" is off: then ``sell`` is the price
     without the bonus (what the battery gets when it feeds in) and the third is the price with the bonus (what the solar surplus gets)."""
     local = datetime.fromtimestamp(t, tijd.zone(m.time_zone))
     if m.contract == CONTRACT_FIXED:
-        return m.price_fixed, m.feed_in_price, m.feed_in_price
+        f = fixed_feed(m, raw)
+        return m.price_fixed, f, f
     if m.contract == CONTRACT_DAYNIGHT:
         dal = bool(m.is_dal(local)) if m.is_dal else False
-        return (m.price_night if dal else m.price_day), m.feed_in_price, m.feed_in_price
+        f = fixed_feed(m, raw)
+        return (m.price_night if dal else m.price_day), f, f
     p = float(raw or 0.0)
     net = _net_tariff(m, local)
     if m.basis == "all-in":
@@ -299,13 +334,14 @@ def price_series(m: PriceModel, now_ts: float, raw: dict[int, float] | None = No
         t = t0
         end = horizon_end(now_ts, m.time_zone)
         while t < end:
-            b, s = prices_at(m, t)
+            b, s = prices_at(m, t, (raw or {}).get(t) if m.fixed_follows else None)  # a fixed contract that follows the market uses the market price of the quarter when it is known (else the fixed feed-in price)
             out.append((t, b, s))
             t += QUARTER
         return out
-    for t in sorted(raw or {}):
+    ts = set(raw or {}) | (set(m.own_buy) & set(m.own_sell) if m.own_buy and m.own_sell else set())  # (1.0.1) with both own sensors a quarter needs no market price
+    for t in sorted(ts):
         if t0 <= t < t0 + 36 * 3600:
-            b, s = prices_at(m, t, raw[t], sol(t))
+            b, s = prices_at(m, t, (raw or {}).get(t), sol(t))
             out.append((t, b, s))
     return out
 

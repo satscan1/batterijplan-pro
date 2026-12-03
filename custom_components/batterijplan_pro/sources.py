@@ -71,6 +71,7 @@ class SourceLayer:
         self.suite_info: dict[str, Any] = {"aanwezig": False, "eenheden": 0, "contract_versies": []}  # the EMS service seen from the contract (set by the coordinator)
         self.price_id = ""  # the price sensor in use (set by the coordinator)
         self.forecast_ids: list[str] = []  # the solar forecast sensors in use (set by the coordinator)
+        self.forecast_energie: list[str] = []  # (1.0.1) the integrations whose forecast comes from the energy platform of Home Assistant (used when no sensor has a forecast)
         self.units: tuple[Any, ...] = ()  # the unit specs of the battery adapter (their soc and power entities can be served by shared units)
         self.ems_lees: "Callable[[str], tuple[float | None, str]] | None" = None  # koppeling v1.1 (21-11-2026): ems_naam -> (number, entity id) of another app; None = not connected: nothing is read from other apps
         self.ems_tekst: "Callable[[str], tuple[str | None, str, dict[str, Any]]] | None" = None  # ems_naam -> (text, entity id, attributes); None = not connected
@@ -458,8 +459,9 @@ class SourceLayer:
                 prow["herkomst"], prow["terugval"] = EMS, True
         rows.append(prow)
         fc = [e for e in self.forecast_ids if self._state(e) is not None]
-        frow = {"soort": "zonvoorspelling", "entiteit": ", ".join(self.forecast_ids), "herkomst": EMS if self.forecast_ids and self.forecast_ids[0] == self.suite_map.get("zonvoorspelling") else EIGEN,
-                "kwaliteit": ACTUEEL if fc else ONTBREEKT, "terugval": False, "waarde": None}
+        via_energie = bool(self.forecast_energie) and not fc
+        frow = {"soort": "zonvoorspelling", "entiteit": ("Energie: " + ", ".join(self.forecast_energie)) if via_energie else ", ".join(self.forecast_ids), "herkomst": EMS if self.forecast_ids and self.forecast_ids[0] == self.suite_map.get("zonvoorspelling") else EIGEN,
+                "kwaliteit": ACTUEEL if (fc or via_energie) else ONTBREEKT, "terugval": False, "waarde": None}
         fe = self.shared(self.suite_map.get("zonvoorspelling", ""), "zonvoorspelling", "attr:detailedForecast")
         if fe is not None:
             frow["ems_beschikbaar"] = self._note(fe)

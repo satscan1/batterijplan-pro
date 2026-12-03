@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover
     import settings as SET  # type: ignore[no-redef]
     import tegels_tekst as TT  # type: ignore[no-redef]
 
-OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt1', 'name': 'Batterij 1 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt1', 'name': 'Batterij 1 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt1', 'name': 'Batterij 1 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt1', 'name': 'Batterij 1 – In gebruik'}, {'type': 'section', 'name': 'Batterij 2'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt2', 'name': 'Batterij 2 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt2', 'name': 'Batterij 2 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt2', 'name': 'Batterij 2 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt2', 'name': 'Batterij 2 – In gebruik'}]  # de rijen per batterij van het oude venster Sensoren (Batterij 1, Batterij 2): de tegel Batterijen
+OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt1', 'name': 'Batterij 1 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt1', 'name': 'Batterij 1 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt1', 'name': 'Batterij 1 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt1', 'name': 'Batterij 1 – In gebruik'}, {'type': 'section', 'name': 'Batterij 2'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt2', 'name': 'Batterij 2 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt2', 'name': 'Batterij 2 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt2', 'name': 'Batterij 2 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt2', 'name': 'Batterij 2 – In gebruik'}]  # de rijen per batterij van het oude venster Sensoren (MT1, MT2): de tegel Batterijen
 
 
 TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het proefbord; het echte scherm gebruikt "custom:batterijplanpro-tegels" (zie ECHT_TEGELS)
@@ -40,7 +40,7 @@ KORT = {  # korte naam voor de samenvattingsregel en de waarschuwing (alleen waa
     "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor",
     "text.batterijplan_pro_sensor_ev_aan": "Aan/uit-sensor", "text.batterijplan_pro_sensor_zon_vandaag": "Zonvoorspelling vandaag", "text.batterijplan_pro_sensor_zon_morgen": "Zonvoorspelling morgen",
     "text.batterijplan_pro_prijs_sensor": "Prijssensor", "text.batterijplan_pro_sensor_net_eigen": "Eigen netsensor", "text.batterijplan_pro_sensor_zon_eigen": "Eigen zonsensor",
-    "text.batterijplan_pro_sensor_ev_eigen": "Eigen laadpaalsensor", "text.batterijplan_pro_sensor_maandpiek": "Maandpiek-sensor",
+    "text.batterijplan_pro_sensor_ev_eigen": "Eigen laadpaalsensor", "text.batterijplan_pro_sensor_maandpiek": "Maandpiek-sensor", "text.batterijplan_pro_eigen_prijs_inkoop": "Eigen sensor inkoopprijs", "text.batterijplan_pro_eigen_prijs_teruglever": "Eigen sensor terugleverprijs",
 }
 FEITEN = {  # per blok: de belangrijkste waarden op de tegel (entiteit, korte naam)
     "Contract": [("select.batterijplan_pro_contract_soort", "Contract"), ("text.batterijplan_pro_leverancier", "Leverancier"), ("text.batterijplan_pro_contract_start", "Vanaf")],  # (26-11-2026) Dynamisch · Zonneplan · vanaf 10-12-2026
@@ -295,6 +295,12 @@ def _cm_hulp(oude_rijen, tr=None, t=None):
 
 DYN = [[{"entity": "select.batterijplan_pro_contract_soort", "state": ["dynamisch"]}]]  # een rij alleen bij een dynamisch contract
 VAST = [[{"entity": "select.batterijplan_pro_contract_soort", "state": ["vast"]}]]  # een rij alleen bij een vast contract
+TXT_VOLGT = ("Bij een vast contract betaalt je leverancier soms een terugleverprijs die de beurs volgt. Zet dit aan als dat bij jou zo is: Pro rekent dan per kwartier met de marktprijs (zonder btw) maal de factor plus de opslag. "
+             "De prijs voor stroom die je afneemt blijft vast.")
+TXT_EIGEN = 'Voor een contract dat Pro nog niet kent. Kies een sensor met de prijzen per uur of per kwartier voor vandaag en morgen (zoals Nord Pool of ENTSO-e). Pro neemt de prijs over zoals de sensor hem geeft, alles inbegrepen, en rekent er geen belasting, opslag of btw bij. Heeft de sensor geen prijzen vooruit, dan gebruikt Pro hem niet en rekent het gewoon zelf. Leeg laten = Pro rekent zelf.'
+TXT_FACTOR = "De factor op de marktprijs. 1,00 is de marktprijs zelf; 0,94 betekent 94 % van de marktprijs. Je vindt hem in de voorwaarden van je contract."
+TXT_OPSLAG_CT = ("Het bedrag in cent per kWh dat erbij komt (plus) of eraf gaat (min), bijvoorbeeld −1,133. Pro rekent per kwartier: marktprijs maal factor plus opslag. "
+                 "Is de uitkomst negatief, dan levert de batterij niet terug en gaat het zonne-overschot de batterij in.")
 PRO_BRON = ("Pro vult dit zelf in: het land uit Home Assistant, wat de prijs bevat uit de instelling van Nord Pool, de btw en de energiebelasting uit de tabel van Pro voor jouw land en dit jaar. "
             "Pas het alleen aan als je contract echt anders is; dan staat er eigen waarde.")
 
@@ -317,7 +323,10 @@ def contract_stap1(rows0, tr=None, t=None):
              "info": "Vlaanderen betaalt mee op de maandpiek (capaciteitstarief); Wallonië heeft een tijdsafhankelijk nettarief."}
     knop = {"type": "knop", "stijl": "stippel", "name": "Contract aanpassen", "knop": "Contract aanpassen", "tegel": t("Contractmodel"),
             "uitleg": t("Alle onderdelen van je contract: afname, teruglevering, bonus, bodem, nettarief, vaste vergoeding en wat Pro zelf invult. Alleen nodig als je contract afwijkt van het profiel.")}
-    return [*eerst, lev, *eigen, *vast, regio, knop]
+    vast_volgt = [[*VAST[0], als("teruglever_volgt_beurs", "on")]]
+    volgt = [rij("teruglever_volgt_beurs", "", VAST, info=TXT_VOLGT), rij("teruglever_factor", "", vast_volgt, info=TXT_FACTOR), rij("teruglever_opslag_ct", "", vast_volgt, info=TXT_OPSLAG_CT)]  # (1.0.1) feed-in of a fixed contract that follows the market
+    eigenp = [rij(k, "", pick=True, pick_kind="prijs", info=TXT_EIGEN) for k in ("eigen_prijs_inkoop", "eigen_prijs_teruglever")]  # (1.0.1) own price sensors, any contract
+    return [*eerst, lev, *eigen, *vast, *volgt, *eigenp, regio, knop]
 
 
 def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
@@ -363,6 +372,9 @@ def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
             rij("teruglever_beginstand_kwh", "bonus", met_plafond, info="Pro telt zelf wat je teruglevert vanaf de eerste keer dat Pro draait. Wat je daarvoor dit jaar al teruggeleverd hebt, vul je hier in."),
             rij("bonus_max_basis", "bonus", bonus_aan, info="De bonus wordt berekend over de basis tot hoogstens dit bedrag per kWh. Staat dit op 0, dan is er geen maximum."),
             rij("bonus_ook_batterij", "bonus", bonus_aan, info="Aan (standaard): de bonus telt ook als de stroom uit de batterij komt; de meter ziet het verschil niet. Uit: Pro telt de bonus alleen over het zonne-overschot."),
+            kop("Teruglevering bij vast contract", "vasteterug", "r"), rij("teruglever_volgt_beurs", "vasteterug", info=TXT_VOLGT),
+            rij("teruglever_factor", "vasteterug", [[als("teruglever_volgt_beurs", "on")]], info=TXT_FACTOR), rij("teruglever_opslag_ct", "vasteterug", [[als("teruglever_volgt_beurs", "on")]], info=TXT_OPSLAG_CT),
+            kop("Eigen prijssensoren", "eigenprijs"), rij("eigen_prijs_inkoop", "eigenprijs", pick=True, pick_kind="prijs", info=TXT_EIGEN), rij("eigen_prijs_teruglever", "eigenprijs", pick=True, pick_kind="prijs", info=TXT_EIGEN),
             kop("Bodem bij negatieve terugleverprijs", "bodem", "r"), rij("teruglever_bodem_aan", "bodem", info="Sommige contracten betalen nooit minder dan een ondergrens, ook niet bij een negatieve marktprijs (België: nooit negatief, of minimaal 0,01)."),
             rij("teruglever_bodem", "bodem", [[als("teruglever_bodem_aan", "on")]]),
             kop("Duitsland: vaste vergoeding en invoedgrens", "eeg", "r"), rij("eeg_geen_bij_negatief", "eeg", info="Voor nieuwe installaties: geen vergoeding in kwartieren met een negatieve marktprijs."),
