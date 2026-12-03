@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.0.0*
+*Versie 1.0.1*
 
 Batterijplan Pro maakt een plan voor je thuisbatterij van 24 tot 48 uur vooruit en stelt dat zo nodig elk kwartier bij. Daarbij houdt hij de meter rond nul, en laadt of ontlaadt hij wanneer dat meer oplevert.
 
@@ -42,9 +42,9 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 
 <p align="center"><img src="docs/screenshots/nl/02-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/03-earnings.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/04-advice.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/05-settings.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/06-capacity.webp" width="48%" alt="Capaciteit (experiment)"></p>
 
-## Nieuw in 1.0.0
+## Nieuw in 1.0.1
 
-Dit is de eerste release. Alle wijzigingen daarna komen in de [CHANGELOG](CHANGELOG.md). Zie ook de [release notes](docs/release-notes-1.0.0.md) (Engels).
+Marstek-batterijen worden ook via ESPHome en MQTT gevonden, een vast contract kan een terugleverprijs hebben die de beurs volgt, een optionele onderhoudslading houdt de batterij in conditie, de zonvoorspelling wordt ook uit Home Assistant gelezen, je kunt je eigen prijssensoren kiezen en de opbrengst per dag is gecorrigeerd. Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md); de [release notes](docs/release-notes-1.0.0.md) (Engels) horen bij de eerste release.
 
 ## Installatie
 
@@ -68,7 +68,7 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 
 ## Status
 
-1.0.0 is de eerste release. Zet Pro eerst in Schaduw, kijk een paar dagen mee en meld wat je opvalt via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
+Zet Pro eerst in Schaduw, kijk een paar dagen mee en meld wat je opvalt via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
 
 Alles draait binnen je eigen Home Assistant. De rapportpagina is alleen voor ingelogde beheerders.
 
