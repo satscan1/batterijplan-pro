@@ -66,10 +66,11 @@ class UnitSpec:
     measured: str | None = None  # sensor of Marstek Capacity Monitor: the real (measured) capacity of this unit in kWh; shown (the plan uses the measured value of the EMS, see ``read_unit``; this own sensor is only shown)
     type_kwh: float | None = None  # the capacity the type (or the name) of the battery gives beforehand: used when the unit's own entity says nothing, before the default
     type_w: float | None = None  # the highest charge and discharge power of the type (batteries.TYPE_MAX_W): used when the power-limit entity has no ``max`` attribute, before the default
+    power_sign: float = 1.0  # a Marstek found by the registry words with a ``combined_power`` entity: +1 = plus is charging (the standard), -1 = minus is charging (the user turned it round); the units of the strict names keep 1
     gevonden: bool = False  # found by Pro itself (batteries.py): steered only after the user confirmed it (const.CONFIRM_UNIT_KEYS); the two set-up units are always confirmed
     device_id: str = ""  # the device of a found battery: what the confirmation is tied to
     temp: str | None = None  # sensor: temperature (degrees C) of the coldest cell of this unit; read for learning the real power per temperature band (powerlearn.py), never written
-    monitor: str | None = None  # start of the entity ids of Marstek Capacity Monitor (marstek_capacity_monitor) of this unit, e.g. "sensor.example_battery": cycles, measured capacity, health; read only, and only while Pro is connected to the EMS (``zonder_monitor``)
+    monitor: str | None = None  # start of the entity ids of Marstek Capacity Monitor (marstek_capacity_monitor) of this unit, e.g. "sensor.<start>_": cycles, measured capacity, health; read only, and only while Pro is connected to the EMS (``zonder_monitor``)
     energy_in: str | None = None  # sensor: the unit's own counter of energy charged (kWh, total increasing); read for the efficiency (wear.WearBook.efficiency), never written
     energy_out: str | None = None  # sensor: the unit's own counter of energy discharged (kWh, total increasing)
     status: str | None = None  # sensor (text): the inverter state of the battery ("Charge", "Standby", "Backup Mode" ...); read only, for the power cut rule (offgrid.py)
@@ -203,7 +204,7 @@ def number(state: StateGetter, entity_id: str | None) -> float | None:
     return v if math.isfinite(v) else None  # "NaN" or "inf" is no number
 
 
-MARSTEK_UNITS: tuple[UnitSpec, ...] = ()  # no battery is set up by hand: Pro works with the batteries it finds
+MARSTEK_UNITS: tuple[UnitSpec, ...] = ()  # no battery is named in the code: the ones set up by hand come from Pro's own storage (units_from_book), the others are found (batteries.py)
 
 
 class MarstekAdapter:
@@ -211,8 +212,8 @@ class MarstekAdapter:
 
     name = "marstek"
 
-    def __init__(self, units: tuple[UnitSpec, ...] = MARSTEK_UNITS, default_power_w: float = 2500.0, default_cutoff: float = 10.0) -> None:
-        self.units = units
+    def __init__(self, units: tuple[UnitSpec, ...] | None = None, default_power_w: float = 2500.0, default_cutoff: float = 10.0) -> None:
+        self.units = MARSTEK_UNITS if units is None else units
         self.default_power_w = default_power_w  # when a unit has no power-limit entity and no setting
         self.default_cutoff = default_cutoff
 
@@ -300,7 +301,7 @@ class MarstekAdapter:
             bron["soc_min"] = "eigen"
         hi = own("soc_max")
         bron["soc_max"] = "eigen" if hi > 0 else "automatisch"
-        raw = number(state, u.power) if u.ext is None else ext_power(u, state, attrs)
+        raw = (lambda v: None if v is None else v * u.power_sign)(number(state, u.power)) if u.ext is None else ext_power(u, state, attrs)
         sb = own("standby_w")  # the ONE place where the measured power of a unit comes in: what a resting battery draws (a measured power between -sb and +sb is 0 = rest; 0 = no filter) is filtered out here, so every reader gets the filtered number
         filtered = 0.0 if raw is not None and sb > 0 and abs(raw) <= sb else raw
         bron["standby_w"] = "automatisch" if sb == STANDBY_AUTO_W else "eigen"  # the standard of the type is the automatic value; 0 (filter off) and anything else is a choice of the user
@@ -390,8 +391,9 @@ def spec_from_found(key: str, f: "Found", profile: "Any | None" = None, override
     prof = profile if profile is not None else getattr(f, "profiel_obj", None) or (profielen.by_key(getattr(f, "profiel", None)) if getattr(f, "profiel", None) else None)
     if prof is not None:
         return _spec_other(key, f, prof, overrides or {})
+    sign = {"+laden": 1.0, "-laden": -1.0}.get((overrides or {}).get("teken_batterijvermogen") or "", 1.0) if getattr(f, "vermogen_bron", None) == "alt" else 1.0  # only a power found by the registry words has a sign to choose; the default is plus = charging
     return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", e.get("total"), e.get("max_charge"), e.get("max_discharge"),
-                    e.get("ctl_mode"), e.get("ctl_action"), e.get("ctl_charge_w"), e.get("ctl_discharge_w"), type_kwh=f.type_kwh, type_w=f.type_w, gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"))
+                    e.get("ctl_mode"), e.get("ctl_action"), e.get("ctl_charge_w"), e.get("ctl_discharge_w"), type_kwh=f.type_kwh, type_w=f.type_w, gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), power_sign=sign)
 
 
 def _spec_other(key: str, f: "Found", prof: Any, ov: "dict[str, str]") -> UnitSpec:
@@ -413,12 +415,32 @@ def zonder_monitor(units: tuple[UnitSpec, ...]) -> tuple[UnitSpec, ...]:
     return tuple(dataclasses.replace(u, nominal=None, measured=None, monitor=None) if u.monitor else u for u in units)
 
 
-def resolve_units(state: StateGetter, found: "list[Found]", keys: tuple[str, ...], registered: Callable[[str], bool] | None = None, overrides_of: "Callable[[str], dict[str, str]] | None" = None) -> tuple[UnitSpec, ...]:
-    """The units Pro works with. The two units that are set up by hand (``MARSTEK_UNITS``) stay exactly as they are as soon as one of their state-of-charge entities exists (it has a state, or it is
+UNIT_ENTITY_FIELDS = ("soc", "power", "cutoff", "nominal", "max_charge", "max_discharge", "ctl_mode", "ctl_action", "ctl_charge_w", "ctl_discharge_w", "measured", "temp", "energy_in", "energy_out",
+                      "monitor", "status", "grid_fault", "backup")  # the entity fields of a unit that is set up by hand (apparaten.DeviceBook.eenheden)
+
+
+def units_from_book(eenheden: "dict[str, dict[str, Any]] | None") -> tuple[UnitSpec, ...]:
+    """The units an installation set up by hand, from Pro's own storage: per key (MT1, MT2 ...) a name and the entities. A unit without a state-of-charge and a power entity is left out.
+    These units are always confirmed (they are not ``gevonden``): the user described them himself."""
+    out: list[UnitSpec] = []
+    for key in sorted((eenheden or {}), key=lambda k: (len(k), k)):
+        d = (eenheden or {}).get(key) or {}
+        if not (d.get("soc") and d.get("power")):
+            continue
+        out.append(UnitSpec(key, str(d.get("naam") or key), str(d["soc"]), str(d["power"]), str(d.get("cutoff") or ""),
+                            **{f: str(d[f]) for f in UNIT_ENTITY_FIELDS if f not in ("soc", "power", "cutoff") and d.get(f)}))
+    return tuple(out)
+
+
+def resolve_units(state: StateGetter, found: "list[Found]", keys: tuple[str, ...], registered: Callable[[str], bool] | None = None, overrides_of: "Callable[[str], dict[str, str]] | None" = None,
+                  own: "tuple[UnitSpec, ...] | None" = None) -> tuple[UnitSpec, ...]:
+    """The units Pro works with. The units that are set up by hand (``own``: Pro's own storage) stay exactly as they are as soon as one of their state-of-charge entities exists (it has a state, or it is
     in the entity registry: right after a start the template sensors may not have a state yet, and the found batteries must not take their place then), so an existing installation does not change.
-    Without them the batteries Pro found take their place (at most one per unit key); when nothing is found the set-up units stay."""
-    if any(state(u.soc) is not None or (registered is not None and registered(u.soc)) for u in MARSTEK_UNITS) or not found:
-        return MARSTEK_UNITS
+    Without them the batteries Pro found take their place (at most one per unit key). When nothing is found and nothing is set up by hand there is no unit at all: Pro never falls back on a battery
+    that is not there."""
+    own = MARSTEK_UNITS if own is None else own
+    if own and (any(state(u.soc) is not None or (registered is not None and registered(u.soc)) for u in own) or not found):
+        return own
     return tuple(spec_from_found(k, f, None, overrides_of(f.device_id) if overrides_of is not None else None) for k, f in zip(keys, found))
 
 

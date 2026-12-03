@@ -15,7 +15,7 @@ except ImportError:  # pragma: no cover
     import const as C  # type: ignore[no-redef]
 
 # keys whose change needs a reload (sources that are tracked, the battery adapter built at start); every other change is applied live
-RELOAD_KEYS = (C.CONF_SENSOR_NET, C.CONF_SENSOR_SOLAR, C.CONF_SENSOR_EV, C.CONF_SENSOR_EV_ON, C.CONF_SENSOR_NET_OWN, C.CONF_SENSOR_SOLAR_OWN, C.CONF_SENSOR_EV_OWN, C.CONF_SOLAR_TODAY, C.CONF_SOLAR_TOMORROW, C.CONF_PRICE_SENSOR,
+RELOAD_KEYS = (C.CONF_SENSOR_NET, C.CONF_SENSOR_SOLAR, C.CONF_SENSOR_EV, C.CONF_SENSOR_EV_ON, C.CONF_SENSOR_NET_OWN, C.CONF_SENSOR_SOLAR_OWN, C.CONF_SENSOR_EV_OWN, C.CONF_SOLAR_TODAY, C.CONF_SOLAR_TOMORROW, C.CONF_PRICE_SENSOR, C.CONF_OWN_BUY, C.CONF_OWN_SELL,
                C.CONF_DEFAULT_POWER, C.CONF_COUNTRY, C.CONF_EMS_AANSLUITEN)
 
 
@@ -56,7 +56,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_SENSOR_EV, "text", "mdi:ev-station"), SettingDef(C.CONF_SENSOR_EV_ON, "text", "mdi:ev-plug-type2", domains=("binary_sensor", "input_boolean")), SettingDef(C.CONF_SOLAR_TODAY, "text", "mdi:weather-sunny"),
     SettingDef(C.CONF_SOLAR_TOMORROW, "text", "mdi:weather-sunny-alert"), SettingDef(C.CONF_PRICE_SENSOR, "text", "mdi:currency-eur"),
     SettingDef(C.CONF_CONTRACT_START, "text", "mdi:calendar-start", text_kind="datum"), SettingDef(C.CONF_SUPPLIER, "text", "mdi:domain", text_kind="vrij"),
-    SettingDef(C.CONF_SENSOR_PEAK, "text", "mdi:chart-line-variant"), SettingDef(C.CONF_SENSOR_NET_OWN, "text", "mdi:transmission-tower-off"), SettingDef(C.CONF_SENSOR_SOLAR_OWN, "text", "mdi:solar-power-variant"), SettingDef(C.CONF_SENSOR_EV_OWN, "text", "mdi:ev-station"),
+    SettingDef(C.CONF_SENSOR_PEAK, "text", "mdi:chart-line-variant"), SettingDef(C.CONF_OWN_BUY, "text", "mdi:cash-minus"), SettingDef(C.CONF_OWN_SELL, "text", "mdi:cash-plus"), SettingDef(C.CONF_SENSOR_NET_OWN, "text", "mdi:transmission-tower-off"), SettingDef(C.CONF_SENSOR_SOLAR_OWN, "text", "mdi:solar-power-variant"), SettingDef(C.CONF_SENSOR_EV_OWN, "text", "mdi:ev-station"),
     # numbers: battery
     _n(C.CONF_ROUND_TRIP, "mdi:swap-horizontal", "%", 50, 100, 1),
     _n(C.CONF_MIN_SPREAD, "mdi:cash-minus", "ct", 0, 30, 1), _n(C.CONF_MARGIN, "mdi:battery-lock", "kWh", 0, 3, 0.1), _n(C.CONF_RESERVE_KWH, "mdi:battery-heart-outline", "kWh", 0, 50, 0.1),
@@ -84,6 +84,8 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     # contract model : the blocks are switches or values that are neutral at 0
     SettingDef(C.CONF_FIXED_KIND, "select", "mdi:calendar-sync-outline"), SettingDef(C.CONF_FEED_BASIS, "select", "mdi:transmission-tower-export"), SettingDef(C.CONF_BONUS_YEAR, "select", "mdi:calendar-range"),
     _n(C.CONF_FEED_MONTHLY, "mdi:calendar-month", EUR, 0, 1, 0.0001), _n(C.CONF_FEE_TIER_KWH, "mdi:stairs", "kWh", 0, 100000, 10), _n(C.CONF_FEE_ABOVE, "mdi:stairs-up", EUR, -0.5, 0.5, 0.00001),
+    SettingDef(C.CONF_FEED_FOLLOWS, "switch", "mdi:chart-line"), _n(C.CONF_FEED_FACTOR, "mdi:close", "", 0, 3, 0.01), _n(C.CONF_FEED_ADD_CT, "mdi:plus-minus-variant", "ct", -50, 50, 0.001),
+    SettingDef(C.CONF_MAINT, "select", "mdi:battery-heart-variant"),
     SettingDef(C.CONF_BONUS_ON, "switch", "mdi:percent-circle-outline"), SettingDef(C.CONF_BONUS_POSITIVE, "switch", "mdi:plus-circle-outline"), SettingDef(C.CONF_BONUS_BATTERY, "switch", "mdi:battery-arrow-down-outline"),
     _n(C.CONF_BONUS_CAP_KWH, "mdi:counter", "kWh", 0, 100000, 10), _n(C.CONF_BONUS_CAP_PRICE, "mdi:cash-lock", EUR, 0, 1, 0.001),
     SettingDef(C.CONF_FLOOR_ON, "switch", "mdi:arrow-collapse-down"), _n(C.CONF_FLOOR, "mdi:arrow-collapse-down", EUR, -0.5, 0.5, 0.00001),
@@ -153,7 +155,7 @@ def validate(d: SettingDef, value: Any) -> Any:
 CONTRACT_LOG_KEYS: tuple[str, ...] = (
     C.CONF_CONTRACT, C.CONF_FIXED_KIND, C.CONF_CONTRACT_START, C.CONF_SUPPLIER, C.CONF_TARIFF, C.CONF_PRICE_FIXED, C.CONF_PRICE_DAY, C.CONF_PRICE_NIGHT, C.CONF_FEED_IN_PRICE,
     C.CONF_PRICE_BASIS, C.CONF_COUNTRY, C.CONF_VAT, C.CONF_STORAGE_FEE, C.CONF_ENERGY_TAX, C.CONF_FEED_BASIS, C.CONF_FEED_IN_FEE, C.CONF_FEE_TIER_KWH, C.CONF_FEE_ABOVE,
-    C.CONF_FEED_IN_MARKUP, C.CONF_FEED_MONTHLY, C.CONF_FEED_IN_FIXED, C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO,
+    C.CONF_FEED_IN_MARKUP, C.CONF_FEED_MONTHLY, C.CONF_FEED_IN_FIXED, C.CONF_FEED_FOLLOWS, C.CONF_FEED_FACTOR, C.CONF_FEED_ADD_CT, C.CONF_OWN_BUY, C.CONF_OWN_SELL, C.CONF_MAINT, C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO,
     C.CONF_BONUS_POSITIVE, C.CONF_BONUS_CAP_KWH, C.CONF_BONUS_YEAR, C.CONF_BONUS_CAP_PRICE, C.CONF_BONUS_BATTERY, C.CONF_FEED_START_KWH, C.CONF_FLOOR_ON, C.CONF_FLOOR,
     C.CONF_EEG_NO_NEGATIVE, C.CONF_FEED_LIMIT_PCT, C.CONF_SOLAR_KWP, C.CONF_NET_ON, C.CONF_NET_HIGH, C.CONF_NET_LOW, C.CONF_NET_FROM, C.CONF_NET_TO, C.CONF_FIXED_FEE,
     C.CONF_FLANDERS, C.CONF_CAP_TARIFF,

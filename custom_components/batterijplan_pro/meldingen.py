@@ -23,7 +23,20 @@ except ImportError:  # pragma: no cover
 SOORTEN = ("bron", "netmeter", "batterij", "sturing", "modbus", "onder_nom")  # the kinds of problem, each with its own switch
 WACHT_S = {"bron": 120.0, "netmeter": 120.0, "batterij": 600.0, "sturing": 60.0, "modbus": 120.0, "onder_nom": 0.0}  # how long a problem must last before it is told (a blink is no problem)
 MIN_TUSSEN_S = 1800.0  # the same problem is not told again within this time after it was told (a problem that comes and goes)
-NOM_DREMPEL_EUR = 0.05  # "under Zero on the Meter": yesterday more than this much dearer than Zero on the Meter
+NOM_DREMPEL_EUR = 0.05  # "under Zero on the Meter": the last two days together more than this much dearer than Zero on the Meter
+
+
+def onder_nom(gisteren: dict[str, Any], eergisteren: dict[str, Any] | None) -> tuple[bool, float | None, int]:
+    """(1.0.1) The message "under Zero on the Meter" judges yesterday and the day before TOGETHER (the plan looks 24-48 hours ahead: a cost on day 1 may pay on day 2). Each argument is
+    ``Engine.melding_dag`` of that day. Returns (judged, amount, days): ``judged`` False = yesterday compared too little, the state stays as it was; ``amount`` = how much dearer (None = not
+    over the threshold); ``days`` = 2, or 1 when the day before has too little to compare (the first day after the installation): then only yesterday counts."""
+    def goed(d: dict[str, Any] | None) -> bool:
+        return d is not None and d.get("voordeel") is not None and d.get("vergeleken", 0) >= MIN_KWARTIEREN
+    if not goed(gisteren):
+        return False, None, 1
+    dagen = 2 if goed(eergisteren) else 1
+    voordeel = float(gisteren["voordeel"]) + (float(eergisteren["voordeel"]) if dagen == 2 and eergisteren is not None else 0.0)
+    return True, (round(-voordeel, 2) if -voordeel > NOM_DREMPEL_EUR else None), dagen
 MIN_KWARTIEREN = 48  # and at least 12 hours of yesterday compared
 DEFAULT_TIJD = "08:00"
 DEFAULT_PAD = "batterijplan-pro"  # the address of Pro's own dashboard (panel.DASHBOARD_URL); the card sends its own address, so the proef board gets its own
@@ -48,12 +61,13 @@ class Meldingen:
         self.laatste_dag = ""  # the day of the last daily update (ISO date)
         self.told: list[str] = []  # the problems told and not yet over
         self.last: dict[str, float] = {}  # per problem: when it was told last
-        self.nom_onder: float | None = None  # yesterday under Zero on the Meter: by how many euro (None = not)
+        self.nom_onder: float | None = None  # the last two days together under Zero on the Meter: by how many euro (None = not)
+        self.nom_dagen = 2  # how many days that amount covers (1 = only yesterday: the first day after the installation)
 
     # ---- storage
     def to_dict(self) -> dict[str, Any]:
         return {"toestellen": self.toestellen, "aan": self.aan, "dag_aan": self.dag_aan, "dag_tijd": self.dag_tijd, "pad": self.pad, "laatste_dag": self.laatste_dag,
-                "gemeld": self.told, "laatst": self.last, "nom_onder": self.nom_onder}
+                "gemeld": self.told, "laatst": self.last, "nom_onder": self.nom_onder, "nom_dagen": self.nom_dagen}
 
     @classmethod
     def from_dict(cls, d: Any) -> "Meldingen":
@@ -71,6 +85,7 @@ class Meldingen:
         m.last = {k: float(v) for k, v in (d.get("laatst") or {}).items() if isinstance(k, str) and isinstance(v, (int, float)) and k.split(":", 1)[0] in SOORTEN}
         n = d.get("nom_onder")
         m.nom_onder = float(n) if isinstance(n, (int, float)) and not isinstance(n, bool) else None
+        m.nom_dagen = 1 if d.get("nom_dagen") == 1 else 2
         return m
 
     def zet(self, data: dict[str, Any]) -> list[str]:
@@ -186,10 +201,12 @@ TXT: dict[str, dict[str, str]] = {
         "modbus": "Een ander programma gebruikt de enige Modbus-verbinding van batterij {naam}. Pro probeert het over een halve minuut opnieuw en leest er zolang niets van.",
         "modbus_ok_t": "Pro: de Modbus-verbinding van {naam} is vrij",
         "modbus_ok": "Pro leest batterij {naam} weer uit.",
-        "onder_nom_t": "Pro: gisteren duurder dan {nom}",
-        "onder_nom": "Gisteren kostte het huis met Pro {eur} meer dan met {nom}. Kijk bij Opbrengst wat er gebeurde.",
+        "onder_nom_t": "Pro: twee dagen duurder dan {nom}",
+        "onder_nom": "De afgelopen twee dagen was het huis met Pro {eur} duurder dan met {nom}. Kijk bij Opbrengst wat er gebeurde.",
+        "onder_nom_een_t": "Pro: gisteren duurder dan {nom}",
+        "onder_nom_een": "Gisteren was het huis met Pro {eur} duurder dan met {nom}. Kijk bij Opbrengst wat er gebeurde.",
         "onder_nom_ok_t": "Pro: weer beter dan {nom}",
-        "onder_nom_ok": "Gisteren was Pro weer niet duurder dan {nom}.",
+        "onder_nom_ok": "De afgelopen twee dagen was Pro niet duurder dan {nom}.",
         "dag_t": "Pro: overzicht van gisteren",
         "dag_voor": "Gisteren {eur} {beter} dan {nom}.",
         "dag_geen": "Gisteren nog geen vergelijking met {nom}.",
@@ -228,10 +245,12 @@ TXT: dict[str, dict[str, str]] = {
         "modbus": "Another program uses the only Modbus connection of battery {naam}. Pro tries again in half a minute and reads nothing from it meanwhile.",
         "modbus_ok_t": "Pro: the Modbus connection of {naam} is free",
         "modbus_ok": "Pro reads battery {naam} again.",
-        "onder_nom_t": "Pro: yesterday dearer than {nom}",
-        "onder_nom": "Yesterday the house cost {eur} more with Pro than with {nom}. Look at Earnings to see what happened.",
+        "onder_nom_t": "Pro: two days dearer than {nom}",
+        "onder_nom": "Over the last two days the house was {eur} dearer with Pro than with {nom}. Look at Earnings to see what happened.",
+        "onder_nom_een_t": "Pro: yesterday dearer than {nom}",
+        "onder_nom_een": "Yesterday the house was {eur} dearer with Pro than with {nom}. Look at Earnings to see what happened.",
         "onder_nom_ok_t": "Pro: better than {nom} again",
-        "onder_nom_ok": "Yesterday Pro was not dearer than {nom} any more.",
+        "onder_nom_ok": "Over the last two days Pro was not dearer than {nom}.",
         "dag_t": "Pro: overview of yesterday",
         "dag_voor": "Yesterday {eur} {beter} than {nom}.",
         "dag_geen": "Yesterday no comparison with {nom} yet.",
@@ -270,10 +289,12 @@ TXT: dict[str, dict[str, str]] = {
         "modbus": "Ein anderes Programm nutzt die einzige Modbus-Verbindung von Batterie {naam}. Pro versucht es in einer halben Minute erneut und liest solange nichts aus.",
         "modbus_ok_t": "Pro: Modbus-Verbindung von {naam} ist frei",
         "modbus_ok": "Pro liest Batterie {naam} wieder aus.",
-        "onder_nom_t": "Pro: gestern teurer als {nom}",
-        "onder_nom": "Gestern kostete das Haus mit Pro {eur} mehr als mit {nom}. Schau unter Ertrag nach, was passiert ist.",
+        "onder_nom_t": "Pro: zwei Tage teurer als {nom}",
+        "onder_nom": "In den letzten zwei Tagen war das Haus mit Pro {eur} teurer als mit {nom}. Schau unter Ertrag nach, was passiert ist.",
+        "onder_nom_een_t": "Pro: gestern teurer als {nom}",
+        "onder_nom_een": "Gestern war das Haus mit Pro {eur} teurer als mit {nom}. Schau unter Ertrag nach, was passiert ist.",
         "onder_nom_ok_t": "Pro: wieder besser als {nom}",
-        "onder_nom_ok": "Gestern war Pro nicht mehr teurer als {nom}.",
+        "onder_nom_ok": "In den letzten zwei Tagen war Pro nicht teurer als {nom}.",
         "dag_t": "Pro: Überblick von gestern",
         "dag_voor": "Gestern {eur} {beter} als {nom}.",
         "dag_geen": "Gestern noch kein Vergleich mit {nom}.",
@@ -324,7 +345,7 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
             titel, tekst = t["bron_t"].format(naam=naam), wat + (t["bron_terug"] if a.get("terugval") else t["bron_rest"])
     elif soort in ("netmeter", "batterij", "sturing", "modbus", "onder_nom"):
         eur = _eur(lg, float(info.get("eur") or 0.0))
-        pre = soort + ("_ok" if ok else "")
+        pre = soort + ("_ok" if ok else "") + ("_een" if soort == "onder_nom" and not ok and info.get("dagen") == 1 else "")
         titel = t[pre + "_t"].format(naam=nm, nom=nom)
         tekst = t[pre].format(naam=nm, min=info.get("min", ""), nom=nom, eur=eur)
     else:

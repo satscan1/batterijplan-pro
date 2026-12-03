@@ -128,6 +128,8 @@ class PlanParams:
     step: float = 0.05  # kWh grid step
     cap_rate: float = CAP_RATE_DEFAULT
     trade_extra: float = 0.0  # EUR per delivered kWh on top, only for TRADING (charging from the grid, feeding in from the battery), never for covering the house; 0 = the plain plan
+    vol_van: int | None = None  # maintenance charge (1.0.1): from this quarter index grid charging is allowed ...
+    vol_tot: int | None = None  # ... and the battery has to be full at the END of this quarter (a missing step costs ``FULL_PENALTY``, so the plan gets as full as it can)
     cycle_room_kwh: float | None = None  # kWh (stored side) the battery may still discharge in this window within the cycle budget; None = no budget (see ``plan_within``)
 
 
@@ -147,6 +149,9 @@ class PlanResult:
     variants: dict[str, dict[str, Any]] = field(default_factory=dict)  # per rule: what the plan would be with that rule flipped (set by the engine)
     vergelijking: dict[str, Any] = field(default_factory=dict)  # Pro against the own references (ordinary zero on the meter, without battery), set by the engine
     referentie: list[dict[str, Any]] = field(default_factory=list)  # the points of the ordinary zero on the meter over the same quarters (set by the engine)
+
+
+FULL_PENALTY = 1.0  # EUR per grid step the battery is short of full at the end of the quarter ``vol_tot``: far above any price effect, but finite so a plan always exists
 
 
 def grid_cost(net: float, buy: float, sell: float, sol: tuple[float, float] | None = None) -> float:
@@ -375,6 +380,8 @@ def plan(quarters: list[Quarter], spec: BatterySpec, level0: float, params: Plan
             kmax[t] = min(kmax[t], int(max(-need, 0.0) * eta_c / g + EPS))  # only what the solar surplus can fill
         if not prm.allow_hold and need > 0:
             kneed[t] = min(kd, int(-(-need // (eta_d * g))))  # ceil
+        if prm.vol_van is not None and prm.vol_tot is not None and prm.vol_van <= t <= prm.vol_tot:
+            kmax[t] = kc  # maintenance charge: in this window the battery may charge from the grid whatever the rule says
 
     kabs = [int(max(-q.need, 0.0) * eta_c / g + EPS) for q in qs]  # steps of storage the solar surplus of this quarter could fill
 
@@ -410,7 +417,10 @@ def plan(quarters: list[Quarter], spec: BatterySpec, level0: float, params: Plan
 
     V: list[list[float]] = [[0.0] * (ns + 1) for _ in range(n + 1)]
     V[n] = [-end_val * (i * g) for i in range(ns + 1)]
+    vol_end = prm.vol_tot + 1 if (prm.vol_tot is not None and prm.vol_van is not None and 0 <= prm.vol_tot < n) else None  # maintenance charge: the level at the end of quarter ``vol_tot``
     for t in range(n - 1, -1, -1):
+        if vol_end is not None and t + 1 == vol_end:
+            V[vol_end] = [v + FULL_PENALTY * (ns - i) for i, v in enumerate(V[vol_end])]  # being full is worth most: every step short of full costs
         cs, v1, vt = costs[t], V[t + 1], V[t]
         for i in range(ns + 1):
             best = float("inf")

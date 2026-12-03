@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 from datetime import timedelta
 
 from .const import (
+    CONF_OWN_BUY, CONF_OWN_SELL,
     CENTRAL_PRICE_SENSOR,
     SPREAD_LEARNING, CONF_EMS_AANSLUITEN, CONF_EMS_GEVRAAGD, CONF_PRICE_SENSOR, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, DEFAULTS, DOMAIN,
     CONF_STEER_MODE, PROFILE_ENTITY_2X, SOLCAST_FALLBACK, STEER_ACTIVE,
@@ -118,6 +119,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_push = 0.0
         self._fast_busy, self._fast_last = False, 0.0  # tight Nul op de Meter: a fast control step runs (never two at once) and when the last one started
         self._price_id = ""
+        self._epv: dict[int, float] = {}  # the solar forecast of the energy platform (kW per half hour) and when it was asked (monotonic)
+        self._epv_at = 0.0
         self._pf: list[dict[str, Any]] = []  # the price sources found (see price_found)
         self._pf_at = 0.0
         self._fetch_busy = False
@@ -678,7 +681,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for link_id in self._mb_busy:
             add(f"modbus:{link_id}", naam=link_id)
         if self.mld.nom_onder is not None:
-            add("onder_nom", eur=self.mld.nom_onder)
+            add("onder_nom", eur=self.mld.nom_onder, dagen=self.mld.nom_dagen)
         return present, info
 
     def _meld_save(self) -> None:
@@ -699,8 +702,10 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if late >= 0 and m.laatste_dag != dag:  # the time of the daily update has come, once a day
             m.laatste_dag = dag
             d = eng.melding_dag((local.date() - timedelta(days=1)).isoformat())
-            if d["voordeel"] is not None and d["vergeleken"] >= meldingen.MIN_KWARTIEREN:  # a day with too little compared says nothing: the state stays as it was
-                m.nom_onder = round(-d["voordeel"], 2) if -d["voordeel"] > meldingen.NOM_DREMPEL_EUR else None
+            d2 = eng.melding_dag((local.date() - timedelta(days=2)).isoformat())
+            judged, onder, dagen = meldingen.onder_nom(d, d2)  # (1.0.1) yesterday and the day before together; a yesterday with too little compared says nothing: the state stays as it was
+            if judged:
+                m.nom_onder, m.nom_dagen = onder, dagen
             if late <= meldingen.DAG_VENSTER_UREN * 60 and m.toestellen and m.dag_aan:
                 out.append(meldingen.dag_bericht(lang, d["voordeel"], d["vergeleken"], d["eenheden"], meldingen.plan_segmenten(d["punten"], dag, eng.tz)))
             self._meld_save()
@@ -808,7 +813,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for d in {e["device_id"] for e in ents if e["device_id"]}:
                 dev = devs.async_get(d)
                 if dev is not None:
-                    info[d] = {"name": dev.name, "name_by_user": dev.name_by_user, "model": dev.model}
+                    info[d] = {"name": dev.name, "name_by_user": dev.name_by_user, "model": dev.model, "manufacturer": getattr(dev, "manufacturer", None)}
             bad = ("unknown", "unavailable", "none", "None", "", "nan")
             self._bf = [*batteries.find_all(ents, info, lambda eid: self._state(eid) not in bad and self._state(eid) is not None), *self.book.found()]
         except (AttributeError, TypeError, KeyError):  # not a registry we can read: nothing found in it (the devices the user added stay)
@@ -861,8 +866,11 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if u is not None and u.ext is not None:
                 row.update({"tempo": aansturing.pace_view(u.ext), "kan_sturen": aansturing.can_steer(u.ext), "reden_niet": aansturing.why_not(u.ext), "leverancier": u.ext.leverancier,
                             "meelezen_s": int(self.engine.read_only_left_s(u.key)) if self.engine is not None else 0})  # > 0: a newly recognised Anker that is still only read (the first hour)
-            elif u is not None:  # Marstek: written as before
-                row.update({"tempo": {"soort": 1, "reactie_s": profielen.KINDS[1]["reactie_s"], "min_interval_s": profielen.KINDS[1]["min_interval_s"], "per_seconde": True, "bron": "ontwerp"}, "kan_sturen": True, "reden_niet": "", "leverancier": False})
+            elif u is not None:  # Marstek: written as before; without its four control entities only read (shown as "read only")
+                kan = bool(u.ctl_mode and u.ctl_action and u.ctl_charge_w and u.ctl_discharge_w)
+                row.update({"tempo": {"soort": 1, "reactie_s": profielen.KINDS[1]["reactie_s"], "min_interval_s": profielen.KINDS[1]["min_interval_s"], "per_seconde": True, "bron": "ontwerp"}, "kan_sturen": kan, "reden_niet": "" if kan else "alleen_uitlezen", "leverancier": False})
+                if u.gevonden and getattr(f, "vermogen_bron", None) == "alt":  # a power entity whose sign is not certain: the user sees the present reading and can turn it round
+                    row["vermogen_teken"] = "-laden" if u.power_sign < 0 else "+laden"
             if prof is not None and getattr(f, "profiel_obj", None) is not None:  # a device the user described: the anonymous message for "Nieuw apparaat"
                 row["delen"] = profielen.share_payload(prof, VERSION, {r: str(e) for r, e in f.entities.items() if e}, prof.opties)
             per.append(row)
@@ -984,7 +992,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.mld = meldingen.Meldingen.from_dict(await self._mstore.async_load())
         self._demping = meldingen.Demping(self.mld.told, self.mld.last)
         found_now = self.found_batteries(force=True)
-        units = battery.resolve_units(self._state, found_now, UNIT_KEYS, self._registered, self.book.overrides)  # the set-up units stay as they are; found batteries only take their place
+        units = battery.resolve_units(self._state, found_now, UNIT_KEYS, self._registered, self.book.overrides, battery.units_from_book(self.book.eenheden) or None)  # the units set up by hand (Pro's own storage) stay as they are; found batteries only take their place; nothing at all when there is neither
         self.engine = await self.hass.async_add_executor_job(lambda: Engine(*args, self._state, self._attrs, units=units, age=self._age))
         eng = self.engine
         eng.fase = fasegrens.Fasegrens.from_dict(await self._fstore.async_load(), self._fase_sensoren())
@@ -995,6 +1003,9 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if data:
             eng.profile = eng.consumption.Profile.from_dict(data.get("profile"))
             eng.raw = {int(k): float(v) for k, v in (data.get("raw") or {}).items()}
+            ond = data.get("onderhoud") if isinstance(data.get("onderhoud"), dict) else {}
+            eng.maint_full = float(ond["vol"]) if isinstance(ond.get("vol"), (int, float)) else None  # the maintenance charge: when the battery was last seen full, and since when Pro counts
+            eng.maint_since = float(ond["sinds"]) if isinstance(ond.get("sinds"), (int, float)) else None
         eng.shadow = await self._load_shadow(type(eng.shadow))
         eng.peaks = eng.peak.PeakBook.from_dict(await self._pstore.async_load())
         eng.wear = type(eng.wear).from_dict(await self._wstore.async_load())
@@ -1047,7 +1058,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._unsub.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_ha_stop))
         self._price_id = self.price_entity()
         eng.sources.price_id, eng.sources.forecast_ids = self._price_id, self._solcast_ids()
-        prices_tracked = [e for e in dict.fromkeys([self._price_id, self._price_sensor(), eng.sources.suite_id("prijs")]) if e]  # the shared price unit too (connected to the EMS): it may appear later
+        prices_tracked = [e for e in dict.fromkeys([self._price_id, self._price_sensor(), eng.sources.suite_id("prijs"), *(str(self.settings.get(k) or "").strip() for k in (CONF_OWN_BUY, CONF_OWN_SELL))]) if e]  # the shared price unit too (connected to the EMS): it may appear later
         if prices_tracked:
             self._unsub.append(async_track_state_change_event(hass, prices_tracked, self._prices_changed))
         self._unsub.append(async_track_time_interval(hass, self._tick, timedelta(seconds=10)))
@@ -1208,7 +1219,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 sv.submit(self._hstore.key, self._hstore, eng.nomhist.to_dict(), 60)
                 eng._nom_hist_dirty = False
         sv.submit(self._store.key, self._store, {"profile": self._profile_snap, "raw": {str(k): v for k, v in eng.raw.items()}, "versie": VERSION,
-                                                 "overname": self.takeover, "gestart": self.started_on, MIGRATED_KEY: self._confirm_migrated,
+                                                 "onderhoud": {"vol": eng.maint_full, "sinds": eng.maint_since}, "overname": self.takeover, "gestart": self.started_on, MIGRATED_KEY: self._confirm_migrated,
                                                  "stuurmodus": STEER_SHADOW if self.ander.conflict and self.ander.conflict["vast"] else self._mode_saved}, 1)  # a take-over that waits for the switch: a restart starts in shadow
         state, slots = nomopslag.split(eng.shadow.to_dict())  # the shadow comparison and NOM: a file per day; only the file of a day that changed is written (usually today)
         sv.submit(self._nstore.key, self._nstore, state, 5)
@@ -1359,8 +1370,13 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def _record_prices(self) -> None:
         """Keep the Nord Pool price of every quarter the sensor lists (past prices never change)."""
-        if self.engine is not None and self._price_id:
-            self.engine.update_raw(self._price_attrs(), time.time())
+        if self.engine is not None:
+            now = time.time()
+            if self._price_id:
+                self.engine.update_raw(self._price_attrs(), now)
+            for side, key in (("inkoop", CONF_OWN_BUY), ("teruglever", CONF_OWN_SELL)):  # (1.0.1) the own price sensors
+                ent = str(self.settings.get(key) or "").strip()
+                self.engine.update_own(side, ent, self._attrs(ent) if ent and self.hass.states.get(ent) is not None else None, now)
 
     @callback
     def _prices_changed(self, _event: Event) -> None:
@@ -1466,6 +1482,49 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     continue
         return pv
 
+    async def _energy_pv(self) -> dict[int, float]:
+        """(1.0.1) The standard solar forecast of Home Assistant (the energy platform: Forecast.Solar and other integrations with ``async_get_solar_forecast``), as kW per half hour. The forecasts chosen in
+        the energy dashboard are read; when none is chosen every integration that has the platform counts. Asked at most once per half hour; anything that goes wrong gives nothing."""
+        now = time.monotonic()
+        if self._epv_at and now - self._epv_at < 1800:
+            return self._epv
+        self._epv_at = now
+        pv: dict[int, float] = {}
+        names: list[str] = []
+        try:
+            from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
+            from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
+            manager = await async_get_manager(self.hass)
+            platforms = await async_get_energy_platforms(self.hass)
+            entries: list[str] = []
+            for src in (getattr(manager, "data", None) or {}).get("energy_sources", []):
+                if src.get("type") == "solar":
+                    entries += [str(x) for x in (src.get("config_entry_solar_forecast") or [])]
+            if not entries:
+                entries = [ce.entry_id for ce in self.hass.config_entries.async_entries() if ce.domain in platforms]
+            series: list[dict[int, float]] = []
+            for entry_id in dict.fromkeys(entries):
+                ce = self.hass.config_entries.async_get_entry(entry_id)
+                if ce is None or (not self.ems_aan and ce.domain in ems_koppeling.APPS):
+                    continue
+                plat = platforms.get(ce.domain)
+                fn = plat if callable(plat) else getattr(plat, "async_get_solar_forecast", None)
+                if fn is None:
+                    continue
+                data = await fn(self.hass, entry_id)
+                kw = forecast.wh_hours_to_kw((data or {}).get("wh_hours"))
+                if kw:
+                    series.append(kw)
+                    names.append(str(ce.domain))
+            pv = forecast.add_kw(*series)
+        except Exception:  # noqa: BLE001 - the energy platform is optional: no forecast from it is no reason to stop
+            _LOGGER.debug("Batterijplan Pro: no solar forecast from the energy platform", exc_info=True)
+            pv, names = {}, []
+        self._epv = pv
+        if self.engine is not None:
+            self.engine.sources.forecast_energie = sorted(set(names))
+        return pv
+
     async def async_recalculate(self) -> None:
         eng = self.engine
         if eng is None:
@@ -1478,7 +1537,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             eng.pro = self.settings
             now = time.time()
-            job = eng.plan_job(now, self._solcast())
+            pv, _bron = forecast.choose(self._solcast(), await self._energy_pv())  # the chosen sensor, then Solcast, then the energy platform of Home Assistant
+            job = eng.plan_job(now, pv)
             if job is None:
                 eng.result = None
             else:

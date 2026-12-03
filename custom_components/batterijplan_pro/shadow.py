@@ -8,8 +8,9 @@ Per quarter:
    * real cost : the measured grid exchange, import at the buy price, export at the sell price;
    * Pro cost  : the measured grid flow with the real battery taken out and Pro's frozen decision put in, on a SEPARATE
                  simulated battery (same limits: level, power, losses). Everything else stays as measured, so an EV
-                 charger or an inexact use figure cancels out. Once a day, at the first quarter of the local day, the
-                 simulated battery is reset to the real stored energy, so the two never drift far apart.
+                 charger or an inexact use figure cancels out. The simulated battery keeps its own level from day to day
+                 (like NOM below): it starts at the real stored energy once, at the first quarter that is stored, and is
+                 not set back every day, so what Pro stores on one day is used (and counted) once, on the day it is used.
    The difference real - Pro in EUR is positive when Pro would have been cheaper. The plan's forecast is NOT compared
    with measurements; only decisions are, applied to the same measured reality.
 3. REFERENCES. Next to Pro, two references are calculated over the same measured quarters: "without battery" (the grid flow with the real battery taken out)
@@ -43,7 +44,7 @@ LEDGER_DAYS = 1830  # the ledger of the benefit per day is kept for 5 years (the
 TOL = 0.05  # kWh: below this a quarter's battery movement counts as 'hold' / solar charging in the action letters
 QSEC = 900  # seconds in a quarter
 EV_TOL = 0.1  # kWh in a quarter: from this on the car counts as charging in that quarter (a mark on the row)
-REF_VERSIE = 2  # 2 = Nul op de Meter keeps its own level from day to day (1 = it was set back to the real level every day)
+REF_VERSIE = 3  # 3 = Pro's simulated battery also keeps its own level from day to day (2 = only Nul op de Meter did; 1 = both were set back to the real level every day)
 MAX_NOTES_DAYS = 35
 
 
@@ -75,11 +76,12 @@ class ShadowBook:
         self.days: dict[str, list[dict[str, Any]]] = {}
         self.ledger: dict[str, list[float]] = {}  # day -> [benefit versus ordinary, benefit versus no battery, compared quarters]; long-term, small
         # The stored energy that Pro holds more (or less) than the ordinary battery at the end of a day, valued: day -> [value EUR of the change, kWh change, EUR per kWh, compared quarters, kWh difference at the start of the day]. It is a column of its own:
-        # the ledger above stays what the grid cost difference is. Both batteries start every day at the real level, so the value of a day does not return the next day.
+        # the ledger above stays what the grid cost difference is. Both batteries keep their own level from day to day, so what is stored on one day is valued as a gain on that day and as a loss on the day it is used: it is counted once.
         self.stock: dict[str, list[float]] = {}
         self.ref_versie: int = REF_VERSIE  # a stored book from before this way of calculating is calculated again once (replay)
         self.last_t: int | None = None  # start of the last quarter that was settled (to see a gap in the measurements)
         self.gaps: dict[str, list[list[int]]] = {}  # day -> [[first quarter without a comparison, number of quarters]]: where the reference could not follow the measurements
+        self._price_keep: dict[str, float] | None = None  # only during a replay: the price each day was valued at
         self.stock_price: float | None = None  # EUR per stored kWh: the lowest purchase price of the plan (set by the engine from the plan; None = the lowest price of the day itself)
 
     # ---- 1. freeze
@@ -97,8 +99,11 @@ class ShadowBook:
         grid exchange + = import, real change of stored energy + = charge). None when the quarter cannot be compared."""
         t = int(q["t"])
         day = datetime.fromtimestamp(t, tijd.zone(tz)).date().isoformat()
-        if (self.sim_day != day or self.sim_level is None) and real_level_start is not None:
+        if self.sim_level is None and real_level_start is not None:  # once: the first quarter that is stored; after that Pro's battery keeps its own level (never set back to the real one)
             self.sim_level = min(max(real_level_start, spec.low), spec.high)
+        elif self.sim_level is not None:
+            self.sim_level = min(max(self.sim_level, spec.low), spec.high)  # the battery of the house may have changed in size
+        if self.sim_level is not None:
             self.sim_day = day
         # Counterfactual on the MEASURED grid flow: take the real battery out, put Pro's battery in, leave everything else as
         # measured (EV charger, sensor coverage, rounding in the use figure all cancel out of the comparison).
@@ -124,7 +129,8 @@ class ShadowBook:
         row: dict[str, Any] = {"t": t, "buy": round(q["buy"], 5), "sell": round(q["sell"], 5), "use": round(q["use"], 4), "ev": round(ev, 4), "af": marks,
                                "sol": round(q["solar"], 4), "net": round(q["net"], 4), "bat": round(bat, 4), "ra": ra,
                                "cr": round(cr, 5), "dk": None, "pa": None, "pn": None, "pl": None, "cp": None,
-                               "rl": None if real_level_start is None else round(real_level_start, 3)}  # rl = real stored kWh at the start
+                               "rl": None if real_level_start is None else round(real_level_start, 3),  # rl = real stored kWh at the start
+                               "ps": None if self.sim_level is None else round(self.sim_level, 3)}  # ps = stored kWh of Pro's simulated battery at the start (it keeps its own level from day to day)
         if self.ref_level is not None:  # the references over the same quarter, whether or not Pro had a frozen decision
             row.update(reference_row(need, q["buy"], q["sell"], self.ref_level, spec, ev, sol))
             self.ref_level = row["gl"]
@@ -164,13 +170,17 @@ class ShadowBook:
             return
         last, first = rows[-1], rows[0]
         price = self.stock_price
-        if price is None:
+        if self._price_keep is not None and day in self._price_keep:
+            price = self._price_keep[day]  # replay: the price of that day
+        elif price is None:
             if day in self.stock and int(self.stock[day][3]) == len(rows):
                 price = self.stock[day][2]  # nothing new for this day: the price it was valued at stays
             else:
                 price = max(min(float(r["buy"]) for r in self.days[day]), 0.0)
-        rl, gs = first.get("rl"), first.get("gs")
-        start = float(rl) - float(gs) if isinstance(rl, (int, float)) and isinstance(gs, (int, float)) else 0.0
+        ps, gs = first.get("ps"), first.get("gs")
+        if not isinstance(ps, (int, float)):
+            ps = first.get("rl")  # a row from before Pro's battery kept its own level: that level was the real one (the replay writes "ps" for every stored row)
+        start = float(ps) - float(gs) if isinstance(ps, (int, float)) and isinstance(gs, (int, float)) else 0.0
         end = float(last["pl"]) - float(last["gl"])
         self.stock[day] = [round((end - start) * price, 4), round(end - start, 3), round(price, 4), float(len(rows)), round(start, 3)]
 
@@ -263,54 +273,80 @@ class ShadowBook:
         g = self.gaps.get(day, [])
         return {"auto": cnt("auto"), "bat_onbekend": cnt("bat_onbekend"), "geschat": cnt("schatting"), "gaten": sum(x[1] for x in g), "gat_start": [x[0] for x in g]}
 
-    def replay(self, spec: BatterySpec) -> int:
+    def replay(self, spec: BatterySpec, nom: bool = True) -> int:
         """Calculate Nul on the Meter again over ALL stored quarters in one go, from the first stored quarter on, with one imaginary battery that keeps its own level
-        (it starts at the real level of that first quarter). Before this way of calculating the reference was set back to the real level every day. The ledger and
-        the value of the stored energy are written again from it. Runs once per stored book (``ref_versie``); returns the number of quarters done.
+        (it starts at the real level of that first quarter), and Pro's simulated battery the same way: it starts at the real level of the first quarter and then applies
+        the frozen decisions (``dk``) of the rows, keeping its own level from day to day (it is not set back to the real level every day). The ledger and the value of the
+        stored energy are written again from it. Runs once per stored book (``ref_versie``); returns the number of quarters done. ``nom=False``: only Pro's battery is
+        calculated again (a book that already has NOM at its own level: the rows of NOM stay as they are).
         A row without a measured use of the charger gets an estimate from what is stored (grid flow without battery minus house use and solar): that is marked."""
         done = 0
         level: float | None = None
+        sim: float | None = None
         last_t: int | None = None
-        self.gaps = {}
+        if nom:
+            self.gaps = {}
         for day in sorted(self.days):
             rows = sorted(self.days[day], key=lambda r: r["t"])
             for r in rows:
                 t = int(r["t"])
                 bat = float(r["bat"])
                 need = float(r["net"]) - max(bat, 0.0) / spec.eta_charge + max(-bat, 0.0) * spec.eta_discharge
-                marks = [m for m in (r.get("af") or []) if m != "schatting"]
-                if r.get("ev") is None or "schatting" in (r.get("af") or []):
-                    ev = need - (float(r.get("use") or 0.0) - float(r.get("sol") or 0.0))
-                    ev = ev if ev >= EV_TOL else 0.0
-                    r["ev"] = round(ev, 4)
-                    if ev > 0:
-                        marks = [m for m in marks if m != "auto"] + ["auto", "schatting"]
-                else:
-                    ev = float(r["ev"])
-                    if ev >= EV_TOL and "auto" not in marks:
-                        marks.append("auto")
-                r["af"] = marks
-                if level is None:
+                if nom:
+                    marks = [m for m in (r.get("af") or []) if m != "schatting"]
+                    if r.get("ev") is None or "schatting" in (r.get("af") or []):
+                        ev = need - (float(r.get("use") or 0.0) - float(r.get("sol") or 0.0))
+                        ev = ev if ev >= EV_TOL else 0.0
+                        r["ev"] = round(ev, 4)
+                        if ev > 0:
+                            marks = [m for m in marks if m != "auto"] + ["auto", "schatting"]
+                    else:
+                        ev = float(r["ev"])
+                        if ev >= EV_TOL and "auto" not in marks:
+                            marks.append("auto")
+                    r["af"] = marks
+                    if level is None:
+                        start = r.get("rl")
+                        level = min(max(float(start), spec.low), spec.high) if isinstance(start, (int, float)) else spec.low
+                    if last_t is not None and t - last_t > QSEC:
+                        self._gap(day, last_t + QSEC, (t - last_t) // QSEC - 1)
+                    r.update(reference_row(need, float(r["buy"]), float(r["sell"]), level, spec, ev))
+                    level = float(r["gl"])
+                if sim is None:
                     start = r.get("rl")
-                    level = min(max(float(start), spec.low), spec.high) if isinstance(start, (int, float)) else spec.low
-                if last_t is not None and t - last_t > QSEC:
-                    self._gap(day, last_t + QSEC, (t - last_t) // QSEC - 1)
-                r.update(reference_row(need, float(r["buy"]), float(r["sell"]), level, spec, ev))
-                level = float(r["gl"])
+                    sim = min(max(float(start), spec.low), spec.high) if isinstance(start, (int, float)) else spec.low
+                sim = min(max(sim, spec.low), spec.high)
+                r["ps"] = round(sim, 3)
+                if r.get("dk") is not None:  # Pro had a frozen decision for this quarter: apply it on Pro's own battery
+                    lvl, ac_in, ac_out = apply_decision(sim, float(r["dk"]), spec)
+                    pn = need + ac_in - ac_out
+                    r.update({"pa": classify(need, ac_in, ac_out, pn, TOL), "pn": round(pn, 4), "pl": round(lvl, 3), "cp": round(grid_cost(pn, float(r["buy"]), float(r["sell"])), 5)})
+                    sim = lvl
                 last_t = t
                 done += 1
-        if last_t is not None and level is not None:
+        if last_t is not None and sim is not None:
+            self.sim_level = sim
+            self.sim_day = max(self.days)
+        if nom and last_t is not None and level is not None:
             self.ref_level = level
             self.ref_day = max(self.days)
             self.last_t = last_t
         self.ref_versie = REF_VERSIE
-        for day in sorted(self.days):  # the days that are still stored get a new ledger line and a new value of the stored energy (a day without rows keeps what it had; a day keeps its price)
-            self._book(day)
+        old_price = {d: v[2] for d, v in self.stock.items()}  # a day keeps the price it was valued at (the price of the plan of now is not the price of that day)
+        now_price, self.stock_price, self._price_keep = self.stock_price, None, old_price
+        try:
+            for day in sorted(self.days):  # the days that are still stored get a new ledger line and a new value of the stored energy (a day without rows keeps what it had)
+                self._book(day)
+        finally:
+            self.stock_price, self._price_keep = now_price, None
         return done
 
     def backfill(self, spec: BatterySpec) -> int:
-        """Once per stored book: calculate NOM again over the stored quarters (see ``replay``). Returns the number of quarters done."""
-        return self.replay(spec) if self.ref_versie < REF_VERSIE else 0
+        """Once per stored book: calculate NOM and Pro's battery again over the stored quarters (see ``replay``); a book that already has NOM at its own level (``ref_versie`` 2)
+        only gets Pro's battery calculated again. Returns the number of quarters done."""
+        if self.ref_versie >= REF_VERSIE:
+            return 0
+        return self.replay(spec, nom=self.ref_versie < 2)
 
     # ---- storage
     def to_dict(self) -> dict[str, Any]:

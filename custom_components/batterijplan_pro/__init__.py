@@ -1,4 +1,4 @@
-"""Batterijplan Pro (1.0.0, shadow mode): an optimal battery plan next to the previous version.
+"""Batterijplan Pro (1.0.1, shadow mode): an optimal battery plan next to the previous version.
 
 Pro calculates the best plan over the whole price window and compares, per quarter, what it would have done with what
 really happened. It controls NOTHING: no service call, no write to a battery, ESPHome or another controller entity. It runs next to
