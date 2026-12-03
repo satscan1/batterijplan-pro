@@ -22,6 +22,6 @@
 - Pro begint in **Schaduw**: hij rekent mee en stuurt niets. Op **Sturen** zet je hem zelf.
 - Een nieuwe installatie begint voorzichtig: hooguit 800 W per batterij en niet terugleveren. Verhoog het vermogen bij Instellingen, Batterijen, en zet terugleveren aan wanneer je dat wilt.
 - Pro zoekt de batterijen bij het starten. Heb je een batterij toegevoegd, herstart dan Home Assistant: daarna staat hij op het scherm.
-- De eerste zeven dagen leert Pro je verbruik. Kijk die dagen mee in Schaduw.
+- Na drie dagen kent Pro je verbruik grof en kun je op Sturen zetten. Na zeven dagen kent hij het goed, daarna leert hij gewoon door. Kijk tot dan mee in Schaduw.
 
 Verder: [02 · Het scherm](02-screen.nl.md)

@@ -22,6 +22,6 @@
 - Pro starts in **Shadow**: it calculates along and controls nothing. You switch it to **Steer** yourself.
 - A new installation starts carefully: at most 800 W per battery and no feeding in. Raise the power under Settings, Batteries, and switch feeding in on when you want it.
 - Pro looks for the batteries when it starts. If you added a battery, restart Home Assistant: it then shows on the screen.
-- In the first seven days Pro learns your use. Watch along in Shadow during those days.
+- After three days Pro knows your use roughly and you can switch to Steer. After seven days it knows it well, and after that it simply keeps learning. Watch along in Shadow until then.
 
 Next: [02 · The screen](02-screen.md)

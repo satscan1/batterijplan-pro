@@ -22,6 +22,6 @@
 - Pro beginnt im **Schatten**: er rechnet mit und steuert nichts. Auf **Steuern** stellst du ihn selbst.
 - Eine neue Installation beginnt vorsichtig: höchstens 800 W je Speicher und keine Einspeisung. Erhöhe die Leistung unter Einstellungen, Batterien, und schalte die Einspeisung ein, wenn du sie willst.
 - Pro sucht die Speicher beim Start. Hast du einen Speicher hinzugefügt, starte Home Assistant neu: danach steht er in der Ansicht.
-- In den ersten sieben Tagen lernt Pro deinen Verbrauch. Schau in diesen Tagen im Schatten mit.
+- Nach drei Tagen kennt Pro deinen Verbrauch grob und du kannst auf Steuern stellen. Nach sieben Tagen kennt er ihn gut, danach lernt er einfach weiter. Schau bis dahin im Schatten mit.
 
 Weiter: [02 · Die Ansichten](02-screen.de.md)

@@ -51,7 +51,7 @@ Pro can also be in Shadow after something else took over: set the switch to Stee
 
 The status card has two things that learn:
 
-- **Learning use**: Pro learns how much your house uses per hour of the day. The first seven days it says "learning", after that "learning continuously".
+- **Learning use**: Pro learns how much your house uses per hour of the day. After three days it knows your use roughly, after seven days well; after that it simply keeps learning.
 - **Zero Grid**: Pro learns how tightly it keeps the grid at zero. First "measuring", then "Learning" with a verdict (fair, good, very good) and later "Tuned". Learning counts only in hours in which Zero Grid was really possible.
 
 You do not have to do anything. Tap the (i) for details.

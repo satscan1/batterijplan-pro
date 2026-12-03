@@ -51,7 +51,7 @@ Ook na een overname door iets anders kan Pro in Schaduw staan: zet de schakelaar
 
 Op de statuskaart staan twee dingen die leren:
 
-- **Verbruik leren**: Pro leert per uur van de dag hoeveel je huis gebruikt. De eerste zeven dagen staat er "aan het leren", daarna "continu leren".
+- **Verbruik leren**: Pro leert per uur van de dag hoeveel je huis gebruikt. Na drie dagen kent hij je verbruik grof, na zeven dagen goed; daarna leert hij gewoon door.
 - **Nul op de Meter**: Pro leert hoe strak hij het net op nul houdt. Eerst "aan het meten", dan "Lerend" met een oordeel (redelijk, goed, zeer goed) en later "Afgesteld". Leren telt alleen in uren waarin Nul op de Meter echt kon.
 
 Je hoeft niets te doen. Tik op de (i) voor de details.

@@ -51,7 +51,7 @@ Pro kann auch im Schatten stehen, nachdem etwas anderes übernommen hat: stelle 
 
 Auf der Statuskarte lernen zwei Dinge:
 
-- **Verbrauch lernen**: Pro lernt je Tagesstunde, wie viel dein Haus verbraucht. In den ersten sieben Tagen steht dort, dass er noch lernt, danach, dass er laufend lernt.
+- **Verbrauch lernen**: Pro lernt je Tagesstunde, wie viel dein Haus verbraucht. Nach drei Tagen kennt er deinen Verbrauch grob, nach sieben Tagen gut; danach lernt er einfach weiter.
 - **Null am Zähler**: Pro lernt, wie straff er das Netz bei null hält. Zuerst „misst noch“, dann „Lernend“ mit einem Urteil (ordentlich, gut, sehr gut) und später „Abgestimmt“. Lernen zählt nur in Stunden, in denen Null am Zähler wirklich möglich war.
 
 Du musst nichts tun. Tippe auf das (i) für die Einzelheiten.
