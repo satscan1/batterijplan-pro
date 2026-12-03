@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.0.0*
+*Version 1.0.1*
 
 Batterijplan Pro macht einen Plan für deinen Heimspeicher 24 bis 48 Stunden im Voraus und passt ihn bei Bedarf jede Viertelstunde an. Dabei hält er den Zähler nahe null, und lädt oder entlädt, wenn das mehr bringt.
 
@@ -42,9 +42,9 @@ Die Beträge im Bild sind Beispielwerte.
 
 <p align="center"><img src="docs/screenshots/de/02-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/03-earnings.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/04-advice.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/05-settings.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/06-capacity.webp" width="48%" alt="Kapazität (Experiment)"></p>
 
-## Neu in 1.0.0
+## Neu in 1.0.1
 
-Dies ist die erste Veröffentlichung. Alle späteren Änderungen stehen im [CHANGELOG](CHANGELOG.md). Siehe auch die [Release Notes](docs/release-notes-1.0.0.md) (Englisch).
+Marstek-Batterien werden auch über ESPHome und MQTT gefunden, ein fester Vertrag kann einen Einspeisepreis haben, der der Börse folgt, eine optionale Wartungsladung hält die Batterie in Form, die Solarprognose wird auch aus Home Assistant gelesen, du kannst eigene Preissensoren wählen und der Ertrag pro Tag ist korrigiert. Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md); die [Release Notes](docs/release-notes-1.0.0.md) (Englisch) gehören zur ersten Veröffentlichung.
 
 ## Installation
 
@@ -68,7 +68,7 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 
 ## Status
 
-1.0.0 ist die erste Veröffentlichung. Lass Pro zuerst im Schatten laufen, schau ein paar Tage mit und melde, was dir auffällt, über [Issues](https://github.com/satscan1/batterijplan-pro/issues).
+Lass Pro zuerst im Schatten laufen, schau ein paar Tage mit und melde, was dir auffällt, über [Issues](https://github.com/satscan1/batterijplan-pro/issues).
 
 Alles läuft in deinem eigenen Home Assistant. Die Berichtsseite ist nur für angemeldete Administratoren.
 

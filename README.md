@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.0.0*
+*Version 1.0.1*
 
 Batterijplan Pro makes a plan for your home battery 24 to 48 hours ahead and adjusts it every quarter of an hour when needed. It keeps the meter near zero, and charges or discharges when that earns more.
 
@@ -42,9 +42,9 @@ The amounts in the picture are sample figures.
 
 <p align="center"><img src="docs/screenshots/en/02-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/03-earnings.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/04-advice.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/05-settings.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/06-capacity.webp" width="48%" alt="Capacity (experiment)"></p>
 
-## New in 1.0.0
+## New in 1.0.1
 
-This is the first release. All later changes go into the [CHANGELOG](CHANGELOG.md). See also the [release notes](docs/release-notes-1.0.0.md).
+Marstek batteries are found through ESPHome and MQTT too, a fixed contract can have a feed-in price that follows the market, an optional maintenance charge keeps the battery in shape, the solar forecast is also read from Home Assistant, you can choose your own price sensors, and the earnings per day are corrected. See the [CHANGELOG](CHANGELOG.md) for all changes, and the [release notes](docs/release-notes-1.0.0.md) of the first release.
 
 ## Installation
 
@@ -68,7 +68,7 @@ Details and what you need: [01 · Installation](docs/01-installation.md).
 
 ## Status
 
-1.0.0 is the first release. Run Pro in Shadow first, watch along for a few days and report what you notice via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
+Run Pro in Shadow first, watch along for a few days and report what you notice via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
 
 Everything runs inside your own Home Assistant. The report page is for signed-in administrators only.
 
