@@ -410,6 +410,15 @@
         "afname_zonder_eb": "Bezugspreis ohne Energiesteuer"
       }
     },
+    "onderhoudslading": {
+      "options": {
+        "uit": "Aus",
+        "1": "1 Woche",
+        "2": "2 Wochen",
+        "3": "3 Wochen",
+        "4": "4 Wochen"
+      }
+    },
     "bonus_jaar": {
       "options": {
         "kalender": "Kalenderjahr",
@@ -718,6 +727,16 @@
           "kalender": "Kalenderjahr",
           "contract": "Vertragsjahr"
         }
+      },
+      "onderhoudslading": {
+        "name": "Wartungsladung: eine volle Ladung alle",
+        "state": {
+          "uit": "Aus",
+          "1": "1 Woche",
+          "2": "2 Wochen",
+          "3": "3 Wochen",
+          "4": "4 Wochen"
+        }
       }
     },
     "switch": {
@@ -746,7 +765,7 @@
         "name": "Batterie 1 steuern"
       },
       "stuur_mt2": {
-        "name": "Batterie 2 (Abstellraum) steuern"
+        "name": "Batterie 2 steuern"
       },
       "stuur_mt3": {
         "name": "Batterie 3 steuern"
@@ -771,6 +790,9 @@
       },
       "vlaanderen": {
         "name": "Flämischer Kapazitätstarif"
+      },
+      "teruglever_volgt_beurs": {
+        "name": "Einspeisung folgt der Börse (fester Vertrag)"
       },
       "bonus_aan": {
         "name": "Einspeisebonus in Prozent: an"
@@ -881,6 +903,12 @@
       },
       "sensor_maandpiek": {
         "name": "Sensor Monatsspitze (optional; leer = Pro führt die Spitze selbst)"
+      },
+      "eigen_prijs_inkoop": {
+        "name": "Eigener Sensor Bezugspreis (optional; alles inklusive)"
+      },
+      "eigen_prijs_teruglever": {
+        "name": "Eigener Sensor Einspeisepreis (optional; alles inklusive)"
       },
       "sensor_net_eigen": {
         "name": "Eigener Netzsensor, Rückfall bei EMS-Ausfall (optional)"
@@ -1201,6 +1229,12 @@
       },
       "toeslag_boven": {
         "name": "Zuschlag darüber (EUR/kWh, negativ = Kosten)"
+      },
+      "teruglever_factor": {
+        "name": "Einspeisung: Faktor auf den Marktpreis (1,00 = der Marktpreis)"
+      },
+      "teruglever_opslag_ct": {
+        "name": "Einspeisung: Aufschlag (ct/kWh, negativ = Abzug)"
       },
       "bonus_max_kwh": {
         "name": "Bonus bis zu dieser Einspeisung pro Jahr (kWh, 0 = keine Grenze)"

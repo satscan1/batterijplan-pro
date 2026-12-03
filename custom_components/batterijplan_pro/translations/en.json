@@ -410,6 +410,15 @@
         "afname_zonder_eb": "Purchase price without energy tax"
       }
     },
+    "onderhoudslading": {
+      "options": {
+        "uit": "Off",
+        "1": "1 week",
+        "2": "2 weeks",
+        "3": "3 weeks",
+        "4": "4 weeks"
+      }
+    },
     "bonus_jaar": {
       "options": {
         "kalender": "Calendar year",
@@ -718,6 +727,16 @@
           "kalender": "Calendar year",
           "contract": "Contract year"
         }
+      },
+      "onderhoudslading": {
+        "name": "Maintenance charge: one full charge every",
+        "state": {
+          "uit": "Off",
+          "1": "1 week",
+          "2": "2 weeks",
+          "3": "3 weeks",
+          "4": "4 weeks"
+        }
       }
     },
     "switch": {
@@ -771,6 +790,9 @@
       },
       "vlaanderen": {
         "name": "Flemish capacity tariff"
+      },
+      "teruglever_volgt_beurs": {
+        "name": "Feed-in follows the market (fixed contract)"
       },
       "bonus_aan": {
         "name": "Feed-in bonus in percent: on"
@@ -881,6 +903,12 @@
       },
       "sensor_maandpiek": {
         "name": "Monthly peak sensor (optional; empty = Pro keeps the peak itself)"
+      },
+      "eigen_prijs_inkoop": {
+        "name": "Own sensor purchase price (optional; includes everything)"
+      },
+      "eigen_prijs_teruglever": {
+        "name": "Own sensor feed-in price (optional; includes everything)"
       },
       "sensor_net_eigen": {
         "name": "Own grid sensor, fallback when an EMS source fails (optional)"
@@ -1201,6 +1229,12 @@
       },
       "toeslag_boven": {
         "name": "Add-on above that (EUR/kWh, negative = costs)"
+      },
+      "teruglever_factor": {
+        "name": "Feed-in: factor on the market price (1.00 = the market price)"
+      },
+      "teruglever_opslag_ct": {
+        "name": "Feed-in: add-on (ct/kWh, negative = deduction)"
       },
       "bonus_max_kwh": {
         "name": "Bonus up to this feed-in per year (kWh, 0 = no limit)"
