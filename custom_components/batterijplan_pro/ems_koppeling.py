@@ -137,12 +137,18 @@ NAAM_EV_LAADT = "ems.ev.laadt"
 VOORRANG_WAARDEN = ("thuisbatterij", "beide", "ev", "geen")
 
 
+def is_coordinatie(voorrang: dict[str, Any] | None) -> bool:
+    """(12-12-2026, punt 26) Is there a coordination at all? Without its sensor (or when it says it is not there) nothing about "Voorrang" is shown; the rule itself does not change."""
+    return bool(voorrang) and bool(voorrang.get("bestaat")) and voorrang.get("aanwezig") != "nee"
+
+
 def lees_voorrang(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], nu_iso: str | None = None) -> dict[str, Any]:
     """What the coordination says now. ``waarde`` is one of ``VOORRANG_WAARDEN`` or None (the coordination is missing, not current, says nothing usable, says it is not there, or its answer is expired
     (``geldig_tot`` in the past)): then Pro uses its own rule."""
     v, eid, a = read_text(NAAM_VOORRANG, ems_map, get)
     aan, _e2, _a2 = read_text(NAAM_AANWEZIG, ems_map, get)
-    out: dict[str, Any] = {"waarde": None, "entiteit": eid, "reden": str(a.get("reden") or ""), "aanwezig": aan}
+    out: dict[str, Any] = {"waarde": None, "entiteit": eid, "reden": str(a.get("reden") or ""), "aanwezig": aan,
+                           "bestaat": bool(eid) and get(eid)[0] is not None}
     if v not in VOORRANG_WAARDEN or aan == "nee":
         return out
     gt = a.get("geldig_tot")

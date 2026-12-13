@@ -37,7 +37,7 @@ TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het proe
 ECHT_TEGELS = "custom:batterijplanpro-tegels"
 VOET = {"naam": "Instelscherm van Home Assistant", "pad": "/config/integrations/integration/batterijplan_pro"}
 KORT = {  # korte naam voor de samenvattingsregel en de waarschuwing (alleen waar de volledige naam te lang is)
-    "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor",
+    "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor", "text.batterijplan_pro_sensor_warmtepomp": "Warmtepompsensor",
     "text.batterijplan_pro_sensor_ev_aan": "Aan/uit-sensor", "text.batterijplan_pro_sensor_zon_vandaag": "Zonvoorspelling vandaag", "text.batterijplan_pro_sensor_zon_morgen": "Zonvoorspelling morgen",
     "text.batterijplan_pro_prijs_sensor": "Prijssensor", "text.batterijplan_pro_sensor_net_eigen": "Eigen netsensor", "text.batterijplan_pro_sensor_zon_eigen": "Eigen zonsensor",
     "text.batterijplan_pro_sensor_ev_eigen": "Eigen laadpaalsensor", "text.batterijplan_pro_sensor_maandpiek": "Maandpiek-sensor", "text.batterijplan_pro_eigen_prijs_inkoop": "Eigen sensor inkoopprijs", "text.batterijplan_pro_eigen_prijs_teruglever": "Eigen sensor terugleverprijs",
@@ -355,10 +355,11 @@ def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
              "info": "Het soort contract en de leverancier kies je in de tegel Contract (Basis). Wisselen van soort zet de regels op de standaard van dat contract."},
             {"entity": ent("alles_tonen"), "name": tr["entity"]["switch"]["alles_tonen"]["name"], "info": "Pro toont alleen de onderdelen die voor jouw land, regio en contract gelden. Met deze schakelaar zie je ze allemaal."},
             rij("vast_soort", "prijsbasis", VAST, info="Vast: een prijs voor de hele looptijd. Variabel: een prijs die de leverancier per periode aanpast; Pro rekent met de prijs die jij invult en jij houdt hem bij."),
-            kop("Wat je betaalt bij afname", "afname", "l"), rij("opslag", "afname"),
+            kop("Wat je betaalt bij afname", "afname", "l"), rij("marktprijs_factor", "afname"), rij("opslag", "afname"),
             kop("Tijdsafhankelijk nettarief", "nettarief", "r"), rij("nettarief_aan", "nettarief", info="Een bedrag per kWh bovenop de afnameprijs in bepaalde uren (hoog tarief) en een ander bedrag erbuiten. Alleen waar je netbeheerder dat rekent (bijvoorbeeld Wallonië of Duitsland met Modul 3)."),
             *[rij(k, "nettarief", [[als("nettarief_aan", "on")]]) for k in ("nettarief_hoog", "nettarief_laag", "nettarief_van", "nettarief_tot")],
             kop("Teruglevering", "teruglever", "l"), rij("teruglever_basis", "teruglever", name="Waarover je betaald wordt", info="Marktprijs: de kale marktprijs. Marktprijs plus toeslag: een vast bedrag erbij (of eraf: terugleverkosten). Vast: een vast bedrag per kWh. Maandindex: een bedrag dat de hele maand gelijk is. Afnameprijs zonder energiebelasting: de marktprijs met btw plus de toeslag; tot en met 31-12-2026 komt de energiebelasting erbij tot je eigen verbruik (saldering)."),
+            rij("marktprijs_factor_terug", "teruglever", [*basis_toeslag, [als("teruglever_basis", "markt")]]),
             rij("teruglever_toeslag", "teruglever", basis_toeslag), rij("toeslag_trap_kwh", "teruglever", basis_toeslag, nul="geen plafond", info="Sommige contracten betalen tot een aantal kWh teruglevering per jaar een toeslag en daarboven een andere. Zonder plafond (een toeslag voor alle teruglevering) laat je dit op 0 staan; dan staat er geen plafond."),
             rij("toeslag_boven", "teruglever", [[als("teruglever_basis", "markt_opslag"), niet("toeslag_trap_kwh", 0)], [als("teruglever_basis", "automatisch"), niet_land("de"), niet("toeslag_trap_kwh", 0)]]),
             rij("teruglever_opslag_pct", "teruglever", [[als("teruglever_basis", "markt", "markt_opslag", "automatisch"), als("bonus_aan", "off")]], info="Betaalt je contract bij teruglevering de marktprijs plus een percentage? Vul dat hier in. Staat de terugleverbonus hieronder aan, dan vul je het percentage daar in: deze regel verdwijnt dan, zodat het percentage maar een keer geteld wordt."),
@@ -391,7 +392,7 @@ def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
 
 
 TABS_NL = ("Basis", "Standaard", "Expert")
-NL_SECTIES = {"Basis": ("Contract", "Vlaanderen"), "Standaard": ("Batterij", "Regels", "Back-up"),
+NL_SECTIES = {"Basis": ("Contract", "Vlaanderen"), "Standaard": ("Batterij", "Aansluiting", "Regels", "Back-up"),
               "Expert": ("Batterij en plan", "Dynamisch contract", "Minimale reserve", "Auto laadt", "Nul op de Meter", "Vlaanderen")}  # (21-11-2026) de volgorde van de onderdelen is in elke taal dezelfde; de Nederlandse naam beslist wat een onderdeel is
 
 
@@ -434,6 +435,9 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
             r["kort"] = KORT[r["entity"]]
         if r.get("entity") == "text.batterijplan_pro_sensor_net":
             r["verplicht"] = True
+            r["kolom"] = "l"  # two columns on a wide screen: left the measurements, right from the solar forecast on
+        if r.get("entity") == ent(C.CONF_SOLAR_TODAY):
+            r["kolom"] = "r"
         sensor_rows.append(r)
     mt = []
     ingaan = False
@@ -447,7 +451,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
     wissel_tegel = {**WISSEL_TEGEL, "standaard": standaard_element("Slijtage verdelen", t("Slijtage verdelen"), t, rows=[{"entity": ent("slijtage_aan")}, {"entity": ent("slijtage_wissel")}])}
     std = [{"type": "kop", "naam": "Sensoren en bronnen"},
            {"type": "tegel", "naam": "Bronnen", "element": "bronnen", "som": "bronnen"},
-           {"type": "tegel", "naam": "Sensoren", "som": "sensoren", "info": sens.get("info", ""), "rows": sensor_rows,
+           {"type": "tegel", "naam": "Sensoren", "som": "sensoren", "breed": 900, "info": sens.get("info", ""), "rows": sensor_rows,
             "feiten": [{"entity": "sensor.batterijplan_pro_auto_bron", "kort": "Auto laadt via"}]},
            {"type": "tegel", "naam": "Batterijen", "som": "eenheden", "rows": oud_mt_vertaald(mt, t)},
            *([apparaten] if met_nieuw else []),
@@ -460,19 +464,22 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
     regel_auto = ent(C.CONF_RULE_EV)
     bat_tegel = next(i for i in std if i.get("naam") == "Batterijen")
     laadpaal_rij = {"entity": regel_auto}
+    bij_auto = ent(C.CONF_EV_HOUSE)
+    auto_rijen: list[dict[str, Any]] = []
     soms = {"Batterij": "batterijen", "Regels": "regels", "Back-up": "backup"}
     std_rest = [i for i in std if i is not bat_tegel and i not in (meldingen_tegel, EMS_TEGEL)]
     std[:] = std_rest
     for n, s, rows in secties("Standaard"):
         if n == "Regels":
-            rows = [r for r in rows if r.get("entity") != regel_auto]  # de schakelaar Auto laadt verhuist naar de tegel Laadpaal / auto in Basis
+            auto_rijen = [r for r in rows if r.get("entity") == bij_auto]
+            rows = [r for r in rows if r.get("entity") not in (regel_auto, bij_auto)]  # de schakelaar Auto laadt verhuist naar de tegel Laadpaal / auto in Basis
         it = {"type": "tegel", "naam": s["name"], "som": soms.get(n, "algemeen"), "rows": knop(n, s["name"], rows)}
         if n == "Batterij":
             tot = next((r.get("totaal") for r in rows if r.get("type") == "batterijen"), None)
             if tot:
                 it["feiten"] = [{"entity": tot, "kort": "Samen bruikbaar"}]
         std.append(it)
-    laadpaal = {"type": "tegel", "naam": LAADPAAL_NAAM, "som": "algemeen", "info": LAADPAAL_INFO, "rows": knop("Laadpaal / auto", LAADPAAL_NAAM, [laadpaal_rij])}
+    laadpaal = {"type": "tegel", "naam": LAADPAAL_NAAM, "som": "algemeen", "info": LAADPAAL_INFO, "rows": knop("Laadpaal / auto", LAADPAAL_NAAM, [laadpaal_rij, *auto_rijen])}
     stap1 = contract_stap1(rows0, tr, t) if met_nieuw else rows0  # stap 1 van het contract; de knop Contract aanpassen opent de tegel Contractmodel (stap 2)
     basis = [{"type": "tegel", "naam": s0["name"], "som": "algemeen", "rows": knop(n0, s0["name"], stap1), "feiten": feiten(s0["name"], FEITEN.get(n0), tr)}, laadpaal, bat_tegel,
              *([EMS_TEGEL] if met_nieuw else []), *([meldingen_tegel] if met_nieuw else [])]
@@ -544,6 +551,8 @@ def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, v
 def oud_rijen(units: Any) -> list[dict[str, Any]]:
     """The rows per battery of the tile Batterijen: the two of the old window and, for every further battery that is there, the same four rows."""
     uit = list(OUD_MT_RIJEN)
+    if "MT2" not in units:  # (punt 15) a new installation with one battery: no rows of a second one
+        uit = [r for r in uit if not (str(r.get("entity", "")).endswith("_mt2") or r.get("name") == "Batterij 2")]
     for u in units:
         if u in ("MT1", "MT2"):
             continue

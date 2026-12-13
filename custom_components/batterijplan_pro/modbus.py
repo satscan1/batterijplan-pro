@@ -15,6 +15,11 @@ import logging
 import struct
 from typing import Any
 
+try:  # package import (Home Assistant) or flat import (offline tests)
+    from . import profielen
+except ImportError:  # pragma: no cover
+    import profielen  # type: ignore[no-redef]
+
 _LOGGER = logging.getLogger(__name__)
 READ_HOLDING, WRITE_SINGLE, WRITE_MULTIPLE = 0x03, 0x06, 0x10
 
@@ -112,10 +117,17 @@ class Client:
             raise ModbusError("short answer")
         return list(struct.unpack(f">{count}H", body[2:2 + n]))
 
+    @staticmethod
+    def _may_write() -> None:
+        if not profielen.MODBUS_SCHRIJVEN_AAN:  # the one gate of every write: before a connection is made or a byte is sent
+            raise ModbusError("writing over Modbus is off: not tested on real hardware")
+
     async def write_single(self, address: int, value: int) -> None:
+        self._may_write()
         await self._request(struct.pack(">BHH", WRITE_SINGLE, address, value & 0xFFFF))
 
     async def write_multiple(self, address: int, values: list[int]) -> None:
+        self._may_write()
         pdu = struct.pack(">BHHB", WRITE_MULTIPLE, address, len(values), len(values) * 2) + struct.pack(f">{len(values)}H", *[v & 0xFFFF for v in values])
         await self._request(pdu)
 

@@ -52,11 +52,13 @@ class DeviceBook:
         self.modbus: dict[str, dict[str, Any]] = {}  # id -> {"host", "poort", "profiel"}
         self.gezien: dict[str, float] = {}  # device id -> epoch seconds Pro first recognised the battery (only Anker SOLIX: it is first only read for an hour, aansturing.ANKER_MEELEZEN_S)
         self.eenheden: dict[str, dict[str, str]] = {}  # unit key (MT1 ...) -> {"naam", entities}: the batteries an installation set up by hand, in Pro's own storage (battery.units_from_book); never in the code
+        self.versie: dict[str, str] = {}  # device id -> the version the user named for a found battery (display only)
+        self.weg: dict[str, str] = {}  # (12-12-2026, punt 15) device id -> name: found batteries the user took away; Pro does not use them until they are added again
         self.sim: dict[str, Any] = {"aan": False, "lijst": [], "scenario": "wisselend"}  # the simulation: on or off, the profile keys of the imitation batteries, the scenario
 
     # ---- storage
     def to_dict(self) -> dict[str, Any]:
-        return {"eigen": self.eigen, "teken": self.teken, "modbus": self.modbus, "sim": self.sim, "gezien": self.gezien, "eenheden": self.eenheden}
+        return {"eigen": self.eigen, "teken": self.teken, "modbus": self.modbus, "sim": self.sim, "gezien": self.gezien, "eenheden": self.eenheden, "weg": self.weg, "versie": self.versie}
 
     @classmethod
     def from_dict(cls, d: Any) -> "DeviceBook":
@@ -69,6 +71,7 @@ class DeviceBook:
         for k, v in (d.get("teken") or {}).items():
             if isinstance(v, dict):
                 b.teken[str(k)] = {f: s for f, s in v.items() if f in ("teken_instelpunt", "teken_batterijvermogen") and s in SIGNS}
+        b.versie = {str(k): v for k, v in (d.get("versie") or {}).items() if v in batteries.VERSIES}
         for k, v in (d.get("modbus") or {}).items():
             if isinstance(v, dict) and _ID.match(str(k)) and _HOST.match(str(v.get("host") or "")) and profielen.by_key(str(v.get("profiel"))) is not None:
                 b.modbus[str(k)] = {"host": str(v["host"]), "poort": int(v.get("poort") or 502), "profiel": str(v["profiel"])}
@@ -81,6 +84,7 @@ class DeviceBook:
                 if one.get("soc") and one.get("power"):
                     one["naam"] = str(v.get("naam") or k)[:40]
                     b.eenheden[str(k)] = one
+        b.weg = {str(k): str(v)[:60] for k, v in (d.get("weg") if isinstance(d.get("weg"), dict) else {}).items() if str(k)}
         s = d.get("sim") if isinstance(d.get("sim"), dict) else {}
         b.sim = {"aan": bool(s.get("aan")), "lijst": [str(x) for x in (s.get("lijst") or []) if profielen.by_key(str(x)) is not None][:MAX_SIM],
                  "scenario": str(s.get("scenario")) if s.get("scenario") in ("ontladen", "laden", "wisselend") else "wisselend"}
@@ -114,6 +118,16 @@ class DeviceBook:
             cur["teken_instelpunt"] = teken_instelpunt
         if teken_batterijvermogen is not None:
             cur["teken_batterijvermogen"] = teken_batterijvermogen
+        return []
+
+    def set_versie(self, device_id: str, versie: str) -> list[str]:
+        """The version of a found battery, named by the user ("" = forget)."""
+        if not device_id or versie not in ("", *batteries.VERSIES):
+            return ["versie" if device_id else "apparaat"]
+        if versie:
+            self.versie[str(device_id)] = versie
+        else:
+            self.versie.pop(str(device_id), None)
         return []
 
     def overrides(self, device_id: str) -> dict[str, str]:

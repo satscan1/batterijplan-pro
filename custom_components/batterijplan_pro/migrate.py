@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from .const import (BASIS_ALL_IN, BASIS_EXCL, BASIS_INCL, CONF_CONTRACT, CONF_ENERGY_TAX, CONF_FLANDERS, CONF_MIN_SPREAD, CONF_PRICE_BASIS, CONF_VAT, DEFAULTS, ENERGY_TAX_NEW,
-                        TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
+    from .const import (BASIS_ALL_IN, BASIS_EXCL, BASIS_INCL, CONF_CONTRACT, CONF_ENERGY_TAX, CONF_FLANDERS, CONF_MIN_SPREAD, CONF_PRICE_BASIS, CONF_VAT, DEFAULTS, ENERGY_TAX_OLD_START,
+                        effective_country, energy_tax_follows, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
 except ImportError:  # pragma: no cover
     from const import (BASIS_ALL_IN, BASIS_EXCL, BASIS_INCL, CONF_CONTRACT, CONF_ENERGY_TAX, CONF_FLANDERS, CONF_MIN_SPREAD, CONF_PRICE_BASIS, CONF_VAT, DEFAULTS,  # type: ignore[no-redef]
-                       ENERGY_TAX_NEW, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
+                       ENERGY_TAX_OLD_START, effective_country, energy_tax_follows, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
 
 
 def price_basis(twox: dict[str, Any] | None, nordpool_includes_vat: bool | None) -> str:
@@ -36,7 +36,7 @@ def form_value(key: str, values: dict[str, Any], country: str | None) -> Any:
 
 
 def for_new_install(settings: dict[str, Any], country: str | None) -> dict[str, Any]:
-    """The start values of a NEW installation that depend on the country: the standard VAT rate and, where there is a source for it, the energy tax. Only for a fresh start: an
+    """The start values of a NEW installation that depend on the country: the standard VAT rate; the energy tax is empty (it follows Pro's table per year). Only for a fresh start: an
     existing installation, and one that takes its settings over from 2.x, keeps what it has."""
     c = str(country or "").lower()
     out = dict(settings)
@@ -44,10 +44,30 @@ def for_new_install(settings: dict[str, Any], country: str | None) -> dict[str, 
     out.update({CONF_RULE_FEED_IN: False, CONF_VOORZICHTIG: True})
     if c in VAT_BY_COUNTRY:
         out[CONF_VAT] = VAT_BY_COUNTRY[c]
-    if c in ENERGY_TAX_NEW:
-        out[CONF_ENERGY_TAX] = ENERGY_TAX_NEW[c]
+        out[CONF_ENERGY_TAX] = None  # empty: the amount of the year from Pro's table (0 for a country without one)
+        out[ENERGY_TAX_MARK] = ENERGY_TAX_V
     if c in VAT_BY_COUNTRY and c != "nl":  # the start values of the feed-in blocks (add-on 0.02, bonus 10 %) are those of a Dutch supplier: another country starts neutral (klus F, docs 11)
         out.update({"teruglever_toeslag": 0.0, "teruglever_bonus": 0.0, "bonus_aan": False})
+    return out
+
+
+ENERGY_TAX_MARK, ENERGY_TAX_V = "energiebelasting_v", 2
+
+
+def energy_tax_follow(opts: dict[str, Any], ha_country: str | None) -> dict[str, Any]:
+    """Once : a stored energy tax that is Pro's own start or table amount (the user did not choose it) becomes empty, so it follows the table per year.
+    Any other value is the user's own and stays. The mark keeps it a one-time change."""
+    if int(opts.get(ENERGY_TAX_MARK) or 1) >= ENERGY_TAX_V:
+        return {}
+    out: dict[str, Any] = {ENERGY_TAX_MARK: ENERGY_TAX_V}
+    c = effective_country(opts, ha_country)  # the same country the engine prices with
+    v = opts.get(CONF_ENERGY_TAX)
+    try:
+        start = c in ENERGY_TAX_OLD_START and abs(float(v) - ENERGY_TAX_OLD_START[c]) <= 1e-9
+    except (TypeError, ValueError):
+        start = False
+    if start or (v not in (None, "") and energy_tax_follows(v, c)):
+        out[CONF_ENERGY_TAX] = None
     return out
 
 

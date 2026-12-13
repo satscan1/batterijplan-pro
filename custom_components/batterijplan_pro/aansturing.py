@@ -73,7 +73,7 @@ def can_steer(ext: Any) -> bool:
     if ext.schrijfwijze == "dienst":
         return bool(ext.diensten.get("stop") and (ext.diensten.get("charge") or ext.diensten.get("discharge")))
     if ext.schrijfwijze == "modbus_anker":
-        return bool(c.get("ctl_modbus"))
+        return profielen.MODBUS_SCHRIJVEN_AAN and bool(c.get("ctl_modbus"))
     if ext.schrijfwijze == "instelpunt":
         return bool(c.get("ctl_setpoint_w")) and (bool(c.get("ctl_direction")) or ext.teken_instelpunt in (profielen.SIGN_CHARGE_PLUS, profielen.SIGN_CHARGE_MINUS))
     if ext.schrijfwijze == "geforceerd":
@@ -303,7 +303,8 @@ def ext_device(ext: Any) -> str:
 
 
 def release_writes(key: str, ext: Any, state: StateGetter, attrs: AttrGetter | None = None) -> list[Write]:
-    """Hand the unit back when Pro stops steering: power to 0, the action to stop, the mode back to the battery's own regulation (the option the profile knows)."""
+    """Stop Pro's own running command when it hands the unit back: power to 0, a forced action to stop. The mode and the limits are NOT touched : what the user
+    had is put back from what was kept before the first write (``herstel.py``); without that they stay as they are. An integration action and the own Modbus link hand back by their own stop."""
     if not can_steer(ext):
         return []
     why = f"{key}: release"
@@ -315,16 +316,14 @@ def release_writes(key: str, ext: Any, state: StateGetter, attrs: AttrGetter | N
         return [Write(f"device:{ext_device(ext)}", *svc.split(".", 1), {}, why)] if svc in ACTION_SERVICES else []
     if ext.schrijfwijze == "instelpunt":
         ctx.number("ctl_setpoint_w", 0.0)
-        ctx.select("ctl_work_mode", "los")
     elif ext.schrijfwijze == "geforceerd":
         for r in ("ctl_power_w", "ctl_charge_w", "ctl_discharge_w"):
             ctx.number(r, 0.0)
         ctx.select("ctl_action", "stop")
-        ctx.select("ctl_work_mode", "los")
-    elif ext.schrijfwijze == "werkmodus":
-        ctx.select("ctl_work_mode", "self")
-        for r in ("ctl_limit_charge_w", "ctl_limit_discharge_w"):
-            ctx.number(r, 0.0)
+    elif ext.schrijfwijze == "werkmodus":  # here the mode IS the command: only a mode that charges or discharges is put on stop
+        eid = ext.ctl["ctl_work_mode"]
+        if state(eid) in [o for what in ("charge", "discharge") if (o := pick_option(ext, what, ctx.options(eid))) is not None]:
+            ctx.select("ctl_work_mode", "stop")
     return ctx.out
 
 

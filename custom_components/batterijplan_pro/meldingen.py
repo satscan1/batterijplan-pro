@@ -185,6 +185,10 @@ TXT: dict[str, dict[str, str]] = {
         "bron_rest": " Pro rekent verder zonder deze meting.",
         "bron_ok_t": "Pro: de {naam} werkt weer",
         "bron_ok": "De {naam} geeft weer een actuele waarde.",
+        "mist_t": "Pro: je zonnemeting mist een bron",
+        "mist": "Je zonnemeting mist waarschijnlijk een omvormer of bron: je levert meer terug dan zon en ontladende batterijen kunnen geven. Pro leert je huisverbruik op die momenten niet.",
+        "mist_ok_t": "Pro: je zonnemeting klopt weer",
+        "mist_ok": "De teruglevering past weer bij je zonnemeting.",
         "netmeter_t": "Pro: de netmeter ontbreekt, batterijen op stand-by",
         "netmeter": "Pro krijgt geen waarde meer van de netmeter. De batterijen blijven veilig op stand-by tot de meting terug is.",
         "netmeter_ok_t": "Pro: de netmeter werkt weer",
@@ -229,6 +233,10 @@ TXT: dict[str, dict[str, str]] = {
         "bron_rest": " Pro carries on without this measurement.",
         "bron_ok_t": "Pro: the {naam} works again",
         "bron_ok": "The {naam} gives a current value again.",
+        "mist_t": "Pro: your solar measurement misses a source",
+        "mist": "Your solar measurement probably misses an inverter or source: you feed in more than solar and discharging batteries can give. At those moments Pro does not learn your house use.",
+        "mist_ok_t": "Pro: your solar measurement fits again",
+        "mist_ok": "The feed-in fits your solar measurement again.",
         "netmeter_t": "Pro: the grid meter is missing, batteries on standby",
         "netmeter": "Pro no longer gets a value from the grid meter. The batteries stay safely on standby until the measurement is back.",
         "netmeter_ok_t": "Pro: the grid meter works again",
@@ -273,6 +281,10 @@ TXT: dict[str, dict[str, str]] = {
         "bron_rest": " Pro rechnet ohne diese Messung weiter.",
         "bron_ok_t": "Pro: {naam} funktioniert wieder",
         "bron_ok": "Der {naam} liefert wieder einen aktuellen Wert.",
+        "mist_t": "Pro: deiner Solarmessung fehlt eine Quelle",
+        "mist": "Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle: du speist mehr ein, als Sonne und entladende Batterien liefern können. In diesen Momenten lernt Pro deinen Hausverbrauch nicht.",
+        "mist_ok_t": "Pro: deine Solarmessung passt wieder",
+        "mist_ok": "Die Einspeisung passt wieder zu deiner Solarmessung.",
         "netmeter_t": "Pro: Netzzähler fehlt, Batterien im Standby",
         "netmeter": "Pro bekommt keinen Wert mehr vom Netzzähler. Die Batterien bleiben sicher im Standby, bis die Messung zurück ist.",
         "netmeter_ok_t": "Pro: Netzzähler funktioniert wieder",
@@ -335,7 +347,10 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
     ok = actie == "herstel"
     nm = info.get("naam") or key.split(":", 1)[-1].upper()
     nom = NOM[lg]
-    if soort == "bron":
+    if key == "bron:zon_mist":
+        pre = "mist_ok" if ok else "mist"
+        titel, tekst = t[pre + "_t"], t[pre]
+    elif soort == "bron":
         a = info.get("alert") or {}
         naam = NAMEN[lg].get(a.get("soort"), a.get("soort") or "sensor")
         if ok:

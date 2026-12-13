@@ -11,6 +11,7 @@ never in a public folder. Capacity advice has its own button and is not part of 
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime
 from html import escape
 from typing import Any
@@ -310,12 +311,16 @@ def _hour_table(p: Page, nom_leren: dict[str, Any]) -> str:
 
 
 def learning(p: Page, plan: dict[str, Any]) -> str:
-    """Learning is never done: 'learning' for the first seven days, then 'learning continuously'."""
+    """Learning is never done: 'learning' for the first three days, 'roughly learned' from three to seven days (Pro knows the use roughly and may steer), then 'learning continuously'."""
     le = _dct(plan.get("leren"))
     dagen = _f(le.get("dagen")) or 0
     if le.get("staat") == "prima":
         return p.t("continu leren", "learning continuously", "lernt laufend")
-    return p.t(f"aan het leren: dag {min(int(dagen) + 1, 7)} van 7", f"learning: day {min(int(dagen) + 1, 7)} of 7", f"lernt: Tag {min(int(dagen) + 1, 7)} von 7")
+    if le.get("staat") == "grof":
+        d = min(int(dagen) + 1, 7)
+        return p.t(f"grof geleerd: dag {d} van 7", f"roughly learned: day {d} of 7", f"grob gelernt: Tag {d} von 7")
+    d = min(int(dagen) + 1, 3)
+    return p.t(f"aan het leren: dag {d} van 3", f"learning: day {d} of 3", f"lernt: Tag {d} von 3")
 
 
 def explain(p: Page, key: str) -> str:
@@ -381,9 +386,9 @@ def explain(p: Page, key: str) -> str:
         "Die Zusammenfassung oben gewichtet jede Stunde nach ihrer Dauer. Deaktivieren über Expert → Stundenhistorie Null am Zähler. Die laufende Stunde geht bei einem Neustart verloren.")
     texts = {
         "tuner": tuner, "core": core, "nomhist": nomhist, "months": periods, "days": periods,
-        "summary": t("Links wat het is, rechts de stand van nu. Bedragen zijn altijd het verschil met Nul op de Meter: groen met een plus is beter, oranje met een min is minder goed. Leren is nooit klaar: eerst 7 dagen 'aan het leren', daarna 'continu leren'. Een aantekening zegt waar de werkelijkheid afwijkt van wat Nul op de Meter aanneemt (auto aan de lader, batterij of meting onbekend).",
-                     "On the left what it is, on the right the state now. Amounts are always the difference with Zero Grid: green with a plus is better, orange with a minus is worse. Learning is never done: first 7 days 'learning', then 'learning continuously'. A note says where reality departs from what Zero Grid assumes (car on the charger, battery or measurement unknown).",
-                     "Links was es ist, rechts der Stand jetzt. Beträge sind immer der Unterschied zu Null am Zähler: grün mit Plus ist besser, orange mit Minus ist schlechter. Lernen ist nie fertig: erst 7 Tage 'lernt', dann 'lernt laufend'. Ein Hinweis sagt, wo die Wirklichkeit von dem abweicht, was Null am Zähler annimmt (Auto an der Ladestation, Batterie oder Messung unbekannt)."),
+        "summary": t("Links wat het is, rechts de stand van nu. Bedragen zijn altijd het verschil met Nul op de Meter: groen met een plus is beter, oranje met een min is minder goed. Leren is nooit klaar: de eerste 3 dagen 'aan het leren', daarna tot 7 dagen 'grof geleerd', dan 'continu leren'. Een aantekening zegt waar de werkelijkheid afwijkt van wat Nul op de Meter aanneemt (auto aan de lader, batterij of meting onbekend).",
+                     "On the left what it is, on the right the state now. Amounts are always the difference with Zero Grid: green with a plus is better, orange with a minus is worse. Learning is never done: the first 3 days 'learning', then until 7 days 'roughly learned', then 'learning continuously'. A note says where reality departs from what Zero Grid assumes (car on the charger, battery or measurement unknown).",
+                     "Links was es ist, rechts der Stand jetzt. Beträge sind immer der Unterschied zu Null am Zähler: grün mit Plus ist besser, orange mit Minus ist schlechter. Lernen ist nie fertig: die ersten 3 Tage 'lernt', dann bis 7 Tage 'grob gelernt', dann 'lernt laufend'. Ein Hinweis sagt, wo die Wirklichkeit von dem abweicht, was Null am Zähler annimmt (Auto an der Ladestation, Batterie oder Messung unbekannt)."),
         "plan": t("Eerst hoeveel kwartieren Pro welke actie kiest, daarna de komende kwartieren: prijs, verwachte zon, wat Pro doet, wat Nul op de Meter zou doen en hoeveel lading Pro dan heeft.",
                   "First how many quarters Pro chooses which action, then the coming quarters: price, expected solar, what Pro does, what Zero Grid would do and how much charge Pro then has.",
                   "Erst wie viele Viertelstunden Pro welche Aktion wählt, dann die kommenden Viertelstunden: Preis, erwartete Sonne, was Pro tut, was Null am Zähler täte und wie viel Ladung Pro dann hat."),
@@ -409,9 +414,24 @@ def explain(p: Page, key: str) -> str:
     return f'<details class="hl"><summary><span class="i">i</span>{t("Hoe lees je dit?", "How to read this?", "Wie liest du das?")}</summary><p>{body}</p></details>'
 
 
+_NAAM = re.compile(r"gebruiker: .*?(?=(?: \(contract naar [a-z_]+\))?(?:$|; ))", re.S)  # "door gebruiker: <naam>", with "; why" or "(contract naar ...)" behind it
+
+
+def _zonder_namen(v: Any) -> Any:
+    """The report is downloaded and shared: who did something stays ("gebruiker"), the name of that user does not. Home Assistant itself (log, sensor) keeps the name."""
+    if isinstance(v, str):
+        return _NAAM.sub("gebruiker", v)
+    if isinstance(v, dict):
+        return {k: _zonder_namen(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_zonder_namen(x) for x in v]
+    return v
+
+
 def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
     """The report page. ``data``: the views of the coordinator (plan, shadow, total, battery, live, uitvoering, bronnen, *_health). ``meta``: name, created (ISO),
     version, lang, tz, ha_version, filename."""
+    data = _zonder_namen(data)
     p = Page(str(meta.get("lang") or "en"), str(meta.get("tz") or "UTC"))
     t = p.t
     plan, shadow, total = _dct(data.get("plan")), _dct(data.get("shadow")), _dct(data.get("total"))
@@ -452,6 +472,9 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
         (t("Aantekening", "Note", "Hinweis"), escape("; ".join(note_txt))),
         (t("Gemaakt op", "Made on", "Erstellt am"), escape(str(meta.get("created") or "–"))[:16].replace("T", " ")),
     ]
+    gp = _dct(plan.get("geen_prijzen"))
+    if gp:  # (punt 27) why there is no plan and what to do
+        rows.insert(0, (t("Geen plan", "No plan", "Kein Plan"), escape(str(gp.get(p.lang) or gp.get("en") or ""))))
     sections.append(("summary", t("Samenvatting", "Summary", "Zusammenfassung"), _kv(rows)))
 
     # ---- per month and per day (newest first, trend straight after the label)

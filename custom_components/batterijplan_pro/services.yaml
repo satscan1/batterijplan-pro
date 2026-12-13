@@ -1,3 +1,16 @@
+afwezig:
+  fields:
+    van:
+      required: true
+      selector:
+        date:
+    tot:
+      required: false
+      selector:
+        date:
+
+afwezig_stop:
+
 apparaten:
   fields:
     actie:
@@ -7,7 +20,10 @@ apparaten:
           options:
             - eigen_toevoegen
             - eigen_verwijderen
+            - weghalen
+            - terugzetten
             - teken
+            - versie
             - modbus_instellen
             - modbus_verwijderen
             - simulatie

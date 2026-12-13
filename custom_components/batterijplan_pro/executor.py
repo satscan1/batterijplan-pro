@@ -11,6 +11,7 @@ Set-points: positive = charge, negative = discharge (watt, total of all units).
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -75,6 +76,8 @@ class ExecInput:
     unit_idle: dict[str, float] | None = None  # per unit that waits with its relay on (asked IDLE_W): since when; after IDLE_RELAIS_S ``spread`` switches it off
     proef: tuple[str, float] | None = None  # (25-11-2026) the test step for the reaction time (reactietijd.py): (unit, W more charge); only while Pro steers
     nom_stil: bool = False  # (25-11-2026) the regulator waits (during a test step and just after it): the set-point stays
+    ev_huis_w: float | None = None  # (punt 16) the car charges and the user chose "house from the battery": the most that may be discharged (house without the car, less a margin); None = nothing
+    ontlast: dict[str, float] | None = None  # units that relieve their phase now (fasegrens.py): W asked (+ charge, - discharge, 0 stop); it goes before the plan and every rule
 
 
 @dataclass
@@ -142,6 +145,33 @@ def batteries_empty(inp: ExecInput) -> bool:
 
 
 def decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
+    """What the batteries should do now; units that relieve a phase that threatens to overload stand outside the plan and the regulation as long as it lasts."""
+    if not inp.ontlast:
+        return _decide(inp, reg, steering)
+    mee = {u.key: w for u in inp.units for k, w in inp.ontlast.items() if u.key == k and u.steer and not u.ongeldig}
+    eigen = sum(float(u.power_w or 0.0) for u in inp.units if u.key in mee)
+    rest = [dataclasses.replace(u, steer=False) if u.key in mee else u for u in inp.units]
+    intent = _decide(dataclasses.replace(inp, units=rest, ontlast=None, battery_w=None if inp.battery_w is None else inp.battery_w - eigen), reg, steering)
+    afname = any(w < 0 for w in mee.values())
+    teruglevering = any(w > 0 for w in mee.values())
+    out = []
+    for uc in intent.units:
+        if uc.key in mee:
+            w = mee[uc.key]
+            act = "charge" if w >= 1 else "discharge" if w <= -1 else "stop"
+            out.append(UnitCmd(uc.key, act, int(round(abs(w))), True, "fase_ontlasten"))
+        elif inp.point is not None and inp.point.get("action") == "L":
+            out.append(uc)  # charging by plan goes on (the guard of its own phase limits it)
+        elif (afname and uc.action == "charge") or (teruglevering and uc.action == "discharge"):
+            out.append(UnitCmd(uc.key, "stop", 0, uc.controlled, "fase_ontlasten"))  # the batteries of other phases do not take up what the relief gives
+        else:
+            out.append(uc)
+    intent.units = out
+    intent.reasons = [*intent.reasons, "fase_ontlasten"]
+    return intent
+
+
+def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     """What the batteries should do now. ``steering``: the regulator keeps its own state (the battery follows it); in shadow it restarts from the
     measured battery power at every call, so the shown set-point is the correction Pro would apply to what the battery really does now."""
     s = inp.s
@@ -260,12 +290,20 @@ def decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         paused = False
         if mode == "laden_net" and source == "plan":
             mode, u, paused = "stand_by", absorb(), True
+        elif mode == "verkopen" and (inp.ev_huis_w or 0.0) > 0.0:  # a quarter to discharge: the house comes from the battery, nothing is sold and the car stays on the grid
+            mode, u = "zelfverbruik", -inp.ev_huis_w
+            reasons.append("auto_huis")
         elif mode == "verkopen":
             mode, u, paused = "stand_by", absorb(), True
         elif mode == "zelfverbruik" and u < 0:
-            u, paused = 0.0, True
-            if steering:
-                reg.reset(0.0)  # the regulator must not wind up while it is held back: it restarts from zero when the car is done
+            mag = inp.ev_huis_w or 0.0
+            if mag <= 0.0:
+                u, paused = 0.0, True
+                if steering:
+                    reg.reset(0.0)  # the regulator must not wind up while it is held back: it restarts from zero when the car is done
+            elif u < -mag:  # the house from the battery, the car from the grid: never more than the house takes (reg.apply below keeps the regulator here)
+                u = -mag
+                reasons.append("auto_huis")
         if paused:
             reasons.append("auto_laadt")
     elif inp.ev_unknown:

@@ -11,7 +11,7 @@ from .entity import ProEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(ProButton(entry.runtime_data, k) for k in BACKUP_BUTTONS)
+    async_add_entities(ProButton(entry.runtime_data, k) for k in BACKUP_BUTTONS if entry.runtime_data.first_done())
 
 
 class ProButton(ProEntity, ButtonEntity):

@@ -24,10 +24,11 @@ def _p(land: str, **kv: Any) -> dict[str, Any]:
 
 PROFIELEN: dict[str, dict[str, Any]] = {
     # ---- Nederland
-    # Zonneplan Dynamisch : afname = EPEX x 1,21 + inkoopvergoeding 0,02 incl. btw + energiebelasting 0,11085 incl. btw (2026); Pro telt btw op opslag en
-    # energiebelasting, dus hier zonder btw (0,02 / 1,21 en 0,11085 / 1,21, op 5 decimalen). Teruglevering = afnameprijs zonder energiebelasting (EPEX x 1,21 + 0,02), t/m 31-12-2026 plus de
+    # Zonneplan Dynamisch : afname = EPEX x 1,21 + inkoopvergoeding 0,02 incl. btw + energiebelasting; Pro telt btw op opslag en
+    # energiebelasting, dus hier zonder btw (0,02 / 1,21, op 5 decimalen). De energiebelasting staat niet in het profiel: die komt per jaar uit const.TAXES. Teruglevering = afnameprijs zonder energiebelasting (EPEX x 1,21 + 0,02), t/m 31-12-2026 plus de
     # energiebelasting tot het eigen verbruik (saldering). Zonnebonus 10 % van (EPEX + 0,02), zonsopkomst tot zonsondergang, alleen bij een positieve basis, tot 7500 kWh per kalenderjaar.
-    "Zonneplan": _p("nl", opslag=0.01653, energiebelasting=0.09161, teruglever_basis="afname_zonder_eb", teruglever_toeslag=0.02, bonus_aan=True, teruglever_bonus=10.0, bonus_auto=True,
+    # Vanaf 1-1-2027 valt de inkoopvergoeding 0,02 bij terugleveren onder de Zonnebonus: zelfde voorwaarde als de 10 %, daarbuiten EPEX x 1,21.
+    "Zonneplan": _p("nl", opslag=0.01653, teruglever_basis="afname_zonder_eb", teruglever_toeslag=0.02, bonus_aan=True, teruglever_bonus=10.0, bonus_auto=True,
                     bonus_alleen_positief=True, bonus_max_kwh=7500, bonus_jaar="kalender"),
     "Frank Energie (met Slim Terugleveren)": _p("nl", teruglever_basis="markt_opslag", teruglever_toeslag=0.0182, bonus_aan=True, teruglever_bonus=15.0, bonus_auto=True),
     "Frank Energie (zonder Slim Terugleveren)": _p("nl", teruglever_basis="markt_opslag", teruglever_toeslag=-0.0127),
@@ -57,7 +58,7 @@ PROFIELEN: dict[str, dict[str, Any]] = {
 NOTES: dict[str, str] = {
     "Frank Energie (met Slim Terugleveren)": "Het percentage is ongeveer 15 procent en geldt alleen als Slim Terugleveren aanstaat.",
     "Budget Thuis (vanaf 2027)": "Het contract begint in 2027; de bonus is over de basis tot hoogstens 0,20 per kWh.",
-    "Zonneplan": "Teruglevering is de afnameprijs zonder energiebelasting. Tot en met 31-12-2026 komt de energiebelasting erbij, tot je eigen verbruik (saldering).",
+    "Zonneplan": "Teruglevering is de afnameprijs zonder energiebelasting. Tot en met 31-12-2026 komt de energiebelasting erbij, tot je eigen verbruik (saldering). Vanaf 1-1-2027 hoort de inkoopvergoeding van 2 cent bij de Zonnebonus: alleen tussen zonsopkomst en zonsondergang, bij een positieve prijs en tot 7500 kWh per jaar; daarbuiten krijg je de kale marktprijs.",
     "Innova": "De toeslag geldt tot 5000 kWh teruglevering per jaar, daarboven de lagere waarde.",
     "Duitsland: dynamisch met EEG-vergoeding": "Geen vergoeding bij een negatieve marktprijs (nieuwe installaties).",
 }

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import ems_koppeling, suite
+    from . import ems_koppeling, suite, zonwacht
     from .battery import BAD, number
     from .const import (SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0)
     from .const import (CONF_EMS_AANSLUITEN, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP, SUITE_MAX_CADANS,
@@ -28,6 +28,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import ems_koppeling  # type: ignore[no-redef]
     import suite  # type: ignore[no-redef]
+    import zonwacht  # type: ignore[no-redef]
     from battery import BAD, number  # type: ignore[no-redef]
     from const import SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0  # type: ignore[no-redef]
     from const import (CONF_EMS_AANSLUITEN, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP,  # type: ignore[no-redef]
@@ -77,6 +78,7 @@ class SourceLayer:
         self.ems_tekst: "Callable[[str], tuple[str | None, str, dict[str, Any]]] | None" = None  # ems_naam -> (text, entity id, attributes); None = not connected
         self.ems_voorrang: "Callable[[], dict[str, Any]] | None" = None  # the answer of the coordination (``ems_koppeling.lees_voorrang``); None = not connected: Pro uses its own rule
         self._unit_found: dict[str, dict[str, str]] = {}
+        self.zon = zonwacht.ZonWacht()  # the solar measurement when it drops out or misses a source (stepped by the engine, punt 19)
         self.ems_gebruikt: dict[str, str] = {}  # ems_naam -> the entity id that served it just now (for ``bronnen`` of the shared units)
         self.ems_batterij: dict[str, str] = {}  # unit key -> the battery id Marstek Capacity Monitor uses for the same battery (``ems_koppeling.battery_ids``; only while connected)
 
@@ -317,7 +319,22 @@ class SourceLayer:
         v = number(self._state, getattr(spec, "measured", None))
         return v if v is not None and v > 0 else None
 
+    def zon_stap(self, now: float, dag: bool, kw: float, kwp: float) -> str:
+        """One sample of the solar measurement (``zonwacht``); returns its status. Call once per sample, before reading the solar."""
+        self.zon.verloop(now)
+        return self.zon.stap(now, self._read_source("zon").waarde, dag, kw, kwp)[1]
+
     def read(self, kind: str) -> Reading:
+        """The source as Pro uses it: for the solar with what ``zonwacht`` puts in its place (held value, 0 W at night or by day)."""
+        r = self._read_source(kind)
+        if kind != "zon" or self.zon.stand is None or not self.has(kind):
+            return r
+        w, status = self.zon.stand
+        if status == zonwacht.ECHT:
+            return r if r.waarde is None else Reading(kind, r.entiteit, r.herkomst, r.kwaliteit, r.terugval, w)
+        return Reading(kind, r.entiteit, r.herkomst, ONTBREEKT if status == zonwacht.DAG_NUL else ACTUEEL, r.terugval, w, r.leeftijd_s)
+
+    def _read_source(self, kind: str) -> Reading:
         """The source with its origin. A usable shared unit of the suite is used by itself, with the own measurement as fallback (and the label says so);
         a unit that is too slow or does not exist changes nothing: the own measurement or the sensor you chose."""
         e = self.ems_unit(kind)
@@ -373,7 +390,10 @@ class SourceLayer:
             if not self.has(k):
                 continue
             r = self.read(k)
-            if r.waarde is not None and not r.terugval:
+            if k == "zon" and self.zon.stand is not None:  # punt 19: the solar is only told when it stayed away for hours while the forecast expects production
+                if not self.zon.lang_weg:
+                    continue
+            elif r.waarde is not None and not r.terugval:
                 continue
             main, _own = self._entity(k)
             q, age = r.kwaliteit, r.leeftijd_s
@@ -381,6 +401,8 @@ class SourceLayer:
                 _v, q, age = self._usable(main, k == "net")
             out.append({"soort": k, "probleem": "verouderd" if q == NIET_ACTUEEL else "ontbreekt", "minuten": None if age is None or q != NIET_ACTUEEL else int(age // 60),
                         "entiteit": main or r.entiteit, "terugval": r.terugval and r.waarde is not None, "veilig_standby": k == "net" and r.waarde is None})
+        if self.zon.mist_gemeld and self.has("zon"):
+            out.append({"soort": "zon_mist", "probleem": "mist", "minuten": None, "entiteit": self._entity("zon")[0], "terugval": False, "veilig_standby": False})
         return out
 
     # ---- the overview shown in the panel
@@ -445,7 +467,7 @@ class SourceLayer:
                 row["cycli_bron"] = None if row["cycli"] is None else ("ems" if cy is not None else "eigen")
             rows.append(row)
         vr = self.voorrang_info()
-        if vr is not None:  # connected to the EMS (step B): where the priority for the car and the home battery comes from
+        if ems_koppeling.is_coordinatie(vr):  # only with a coordination (step B, punt 26): where the priority for the car and the home battery comes from
             rows.append({"soort": "voorrang", "entiteit": vr.get("entiteit") or "", "herkomst": EMS if vr.get("waarde") else EIGEN, "kwaliteit": ACTUEEL if vr.get("waarde") else ONTBREEKT,
                          "terugval": False, "waarde": None, "voorrang_bron": "ems" if vr.get("waarde") else "eigen"})
         p = self.price_id
@@ -476,9 +498,18 @@ _NAMES = {"nl": {"net": "netmeter", "zon": "zonsensor", "laadpaal": "laadpaalsen
           "de": {"net": "Netzzähler", "zon": "Solarsensor", "laadpaal": "Ladestationssensor"}}
 
 
+_ZON_MIST = {
+    "nl": {"titel": "Batterijplan Pro: je zonnemeting mist waarschijnlijk een omvormer of bron", "tekst": "Je levert meer terug dan je zonnesensor en de ontladende batterijen samen kunnen geven. Waarschijnlijk mist je zonnemeting een omvormer of bron. Pro leert je huisverbruik op die momenten niet. Kies in Instellingen, onder Sensoren, een sensor die alle omvormers samen meet."},
+    "en": {"titel": "Batterijplan Pro: your solar measurement probably misses an inverter or source", "tekst": "You feed in more than your solar sensor and the discharging batteries together can give. Your solar measurement probably misses an inverter or source. At those moments Pro does not learn your house use. In Settings, under Sensors, choose a sensor that measures all inverters together."},
+    "de": {"titel": "Batterijplan Pro: deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle", "tekst": "Du speist mehr ein, als dein Solarsensor und die entladenden Batterien zusammen liefern können. Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle. In diesen Momenten lernt Pro deinen Hausverbrauch nicht. Wähle unter Einstellungen, Sensoren, einen Sensor, der alle Wechselrichter zusammen misst."},
+}
+
+
 def melding_tekst(a: dict[str, Any], lang: str = "nl") -> dict[str, str]:
     """Title and text of the message for one failed source (alert of ``SourceLayer.alerts``). No technical words but the name of the sensor."""
     lg = lang if lang in _NAMES else "en"
+    if a["soort"] == "zon_mist":
+        return dict(_ZON_MIST[lg])
     naam = _NAMES[lg].get(a["soort"], a["soort"])
     ent, minuten = a.get("entiteit") or "", a.get("minuten")
     if lg == "nl":
