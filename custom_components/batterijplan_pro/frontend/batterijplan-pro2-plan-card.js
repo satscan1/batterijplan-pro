@@ -18,6 +18,21 @@ function proRechterAs(waarden) {
 }
 // PRO: amounts are always the difference with Nul op de Meter: a plus is green, a minus orange (Huisstijl: groen #66bb6a = goed, oranje #ff9800 = let op)
 const BP_PLUS = '#66bb6a', BP_MIN = '#ff9800';
+// PRO (punt 17): away, from the two dates of Pro; null when not away and nothing is planned. tot '' = until switched off.
+const BP_AW_TX = {
+  nl: { naam: 'Afwezig', aan: 'aan', tot: 'tot {d}', vanaf: 'vanaf {d}', zin: 'Afwezig{p}: Pro leert je normale verbruik niet en rekent met het verbruik van een leeg huis (per uur wat Pro tijdens Afwezig mat; voor uren met minder dan 4 gemeten kwartieren het laagste geleerde nachtuur).', straks: 'Afwezig {p}: voor die dagen rekent het plan met het verbruik van een leeg huis.' },
+  en: { naam: 'Away', aan: 'on', tot: 'until {d}', vanaf: 'from {d}', zin: 'Away{p}: Pro does not learn your normal use and counts with the use of an empty house (per hour what Pro measured while Away; for hours with fewer than 4 measured quarters the lowest learned night hour).', straks: 'Away {p}: for those days the plan counts with the use of an empty house.' },
+  de: { naam: 'Abwesend', aan: 'an', tot: 'bis {d}', vanaf: 'ab {d}', zin: 'Abwesend{p}: Pro lernt deinen normalen Verbrauch nicht und rechnet mit dem Verbrauch eines leeren Hauses (je Stunde das, was Pro bei Abwesend gemessen hat; für Stunden mit weniger als 4 gemessenen Viertelstunden die niedrigste gelernte Nachtstunde).', straks: 'Abwesend {p}: für diese Tage rechnet der Plan mit dem Verbrauch eines leeren Hauses.' } };
+// PRO: a phase that threatens to overload now, as Pro says it
+function proOntlast(S) { return (((S['sensor.batterijplan_pro_fasebewaking'] || {}).attributes || {}).ontlast || []).map(x => String(x.tekst || '')).filter(Boolean); }
+function proAfwezig(S, lang) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/, v = k => String((S['text.batterijplan_pro_' + k] || {}).state || ''), van = v('afwezig_van'), tot = v('afwezig_tot');
+  const n = new Date(), nu = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  if (!iso.test(van) || (iso.test(tot) && (tot < nu || tot < van))) return null;
+  const W = BP_AW_TX[lang] || BP_AW_TX.nl, d = x => `${x.slice(8)}-${x.slice(5, 7)}`, nuWeg = van <= nu;
+  const p = [nuWeg ? '' : W.vanaf.replace('{d}', d(van)), iso.test(tot) ? W.tot.replace('{d}', d(tot)) : ''].filter(Boolean).join(' ');
+  return { W, nuWeg, p, zin: nuWeg ? W.zin.replace('{p}', p ? ' ' + p : '') : W.straks.replace('{p}', p), regel: nuWeg ? W.aan + (p ? ` (${p})` : '') : p };
+}
 const bpKl = v => (v == null || isNaN(v) ? 'var(--secondary-text-color)' : v > 0.005 ? BP_PLUS : v < -0.005 ? BP_MIN : 'var(--secondary-text-color)');
 const bpEurS = (v, dec) => (v == null || isNaN(v) ? '–' : (v > 0.005 ? '+ ' : v < -0.005 ? '– ' : '') + '€ ' + dec(Math.abs(+v).toFixed(2)));
 const BP_PLAN_TX = {
@@ -31,8 +46,8 @@ const BP_PLAN_TX = {
     'Waar Pro bijstuurt': 'Where Pro steers', 'Pro hoeft nergens bij te sturen.': 'Pro does not need to steer anywhere.', 't.o.v. Nul op de Meter': 'versus Zero Grid', 'Laden van het net': 'Charging from the grid', 'Nachtladen (dubbel tarief)': 'Night charging (dual rate)', 'Auto laadt: niet ontladen': 'Car charges: no discharge', 'Piekafvlakking': 'Peak shaving', 'Regels': 'Rules',
     'zon verwachting (kW)': 'solar forecast (kW)', 'lading Pro (kWh)': 'charge Pro (kWh)', 'lading Nul op de Meter (kWh)': 'charge Zero Grid (kWh)', 'prijs (ct)': 'price (ct)',
     'bijgestuurd kwartier (kleur = actie)': 'steered quarter (colour = action)',  'balk Plan': 'Plan bar', 'Nu': 'Now', 'Plan': 'Plan',
-    'Kale prijs': 'Bare price', 'Zon verwacht': 'Solar expected', 'Zon voorzichtig': 'Solar cautious', 'Lading Nul op de Meter': 'Charge Zero Grid', 'Lading Pro': 'Charge Pro', 'Actie Pro': 'Action Pro',
-    'stroomkosten': 'electricity cost', 'stroomkosten tot': 'electricity cost until', 'Kale prijs nu': 'Bare price now', 'Nog te besparen tot': 'Still to save until', 'Pro volgt NOM (Nul op de Meter)': 'Pro follows NOM (Zero Grid)', 'vandaag': 'today', 'In de batterij nu': 'In the battery now',
+    'Zon verwacht': 'Solar expected', 'Zon voorzichtig': 'Solar cautious', 'Lading Nul op de Meter': 'Charge Zero Grid', 'Lading Pro': 'Charge Pro', 'Actie Pro': 'Action Pro',
+    'stroomkosten': 'electricity cost', 'stroomkosten tot': 'electricity cost until', 'Nog te besparen tot': 'Still to save until', 'Pro volgt NOM (Nul op de Meter)': 'Pro follows NOM (Zero Grid)', 'vandaag': 'today', 'In de batterij nu': 'In the battery now',
   },
   de: {
     'laden van het net': 'aus dem Netz laden', 'ontladen': 'entladen', 'vasthouden': 'halten', 'terugleveren': 'einspeisen', 'niet laden / niet ontladen': 'nicht laden / nicht entladen', 'alleen zon / niets': 'nur Sonne / nichts',
@@ -44,8 +59,8 @@ const BP_PLAN_TX = {
     'Waar Pro bijstuurt': 'Wo Pro nachsteuert', 'Pro hoeft nergens bij te sturen.': 'Pro muss nirgends nachsteuern.', 't.o.v. Nul op de Meter': 'gegenüber Null am Zähler', 'Laden van het net': 'Laden aus dem Netz', 'Nachtladen (dubbel tarief)': 'Nachtladen (Zweitarif)', 'Auto laadt: niet ontladen': 'Auto lädt: nicht entladen', 'Piekafvlakking': 'Spitzenglättung', 'Regels': 'Regeln',
     'zon verwachting (kW)': 'Sonnenprognose (kW)', 'lading Pro (kWh)': 'Ladung Pro (kWh)', 'lading Nul op de Meter (kWh)': 'Ladung Null am Zähler (kWh)', 'prijs (ct)': 'Preis (ct)',
     'bijgestuurd kwartier (kleur = actie)': 'nachgesteuerte Viertelstunde (Farbe = Aktion)',  'balk Plan': 'Balken Plan', 'Nu': 'Jetzt', 'Plan': 'Plan',
-    'Kale prijs': 'Reiner Preis', 'Zon verwacht': 'Sonne erwartet', 'Zon voorzichtig': 'Sonne vorsichtig', 'Lading Nul op de Meter': 'Ladung Null am Zähler', 'Lading Pro': 'Ladung Pro', 'Actie Pro': 'Aktion Pro',
-    'stroomkosten': 'Stromkosten', 'stroomkosten tot': 'Stromkosten bis', 'Kale prijs nu': 'Reiner Preis jetzt', 'Nog te besparen tot': 'Noch zu sparen bis', 'Pro volgt NOM (Nul op de Meter)': 'Pro folgt NOM (Null am Zähler)', 'vandaag': 'heute', 'In de batterij nu': 'Jetzt in der Batterie',
+    'Zon verwacht': 'Sonne erwartet', 'Zon voorzichtig': 'Sonne vorsichtig', 'Lading Nul op de Meter': 'Ladung Null am Zähler', 'Lading Pro': 'Ladung Pro', 'Actie Pro': 'Aktion Pro',
+    'stroomkosten': 'Stromkosten', 'stroomkosten tot': 'Stromkosten bis', 'Nog te besparen tot': 'Noch zu sparen bis', 'Pro volgt NOM (Nul op de Meter)': 'Pro folgt NOM (Null am Zähler)', 'vandaag': 'heute', 'In de batterij nu': 'Jetzt in der Batterie',
   },
 };
 // 2.0.0-dev1: Fixed contract (single / dual rate): the card shows tariffs instead of a plan (see _briefingVast / _renderVast)
@@ -56,8 +71,8 @@ Object.assign(BP_PLAN_TX.en, {
   'Batterij op Self-consumption: eerst eigen zonne-energie, niet van het net laden.': 'Battery on Self-consumption: own solar first, no charging from the grid.',
   'Terugleveren levert {p} per kWh.': 'Feeding in earns {p} per kWh.', 'Maandpiek tot nu {m} kW, doelgrens {g} kW (minimum 2,5 kW).': 'Monthly peak so far {m} kW, target limit {g} kW (minimum 2.5 kW).',
   'Wat de batterij doet': 'What the battery does',  'Volgende wissel': 'Next change', '{d} vanaf {t}': '{d} from {t}', '{n} vanaf {t}': '{n} from {t}',
-  'Alleen bij dynamisch contract': 'Only with a dynamic contract', 'Prijs nu': 'Price now', 'lading batterij (kWh)': 'battery charge (kWh)', 'Lading batterij': 'Battery charge',
-  'Terugleververgoeding': 'Feed-in price', 'Tarief': 'Rate', 'Nu': 'Now', 'Nachtladen ({d})': 'Night charging ({d})',
+  'Alleen bij dynamisch contract': 'Only with a dynamic contract', 'Prijs': 'Price', 'Prijs nu': 'Price now', 'lading batterij (kWh)': 'battery charge (kWh)', 'Lading batterij': 'Battery charge',
+  'Terugleververgoeding': 'Feed-in price', 'laadniveau': 'charge level', 'reserve': 'reserve', 'telt niet mee': 'not counted', 'Tarief': 'Rate', 'Nu': 'Now', 'Nachtladen ({d})': 'Night charging ({d})',
   'Weekend en feestdagen als dal': 'Weekend and public holidays off-peak', 'Vlaanderen (capaciteitstarief)': 'Flanders (capacity tariff)',
   'Nu: dekt je huisverbruik (NOM)': 'Now: covers your house use (NOM)', 'Nu: laadt met zon': 'Now: charging with solar', 'Nu: laadt van het net (dal)': 'Now: charging from the grid (off-peak)',
   'Nu: batterij leeg, het huis draait op het net of de zon': 'Now: battery empty, the house runs on the grid or the sun', 'Nu: batterij vol': 'Now: battery full',
@@ -76,8 +91,8 @@ Object.assign(BP_PLAN_TX.de, {
   'Batterij op Self-consumption: eerst eigen zonne-energie, niet van het net laden.': 'Batterie auf Self-consumption: zuerst eigener Solarstrom, kein Laden aus dem Netz.',
   'Terugleveren levert {p} per kWh.': 'Einspeisen bringt {p} pro kWh.', 'Maandpiek tot nu {m} kW, doelgrens {g} kW (minimum 2,5 kW).': 'Monatsspitze bisher {m} kW, Zielgrenze {g} kW (Minimum 2,5 kW).',
   'Wat de batterij doet': 'Was die Batterie tut',  'Volgende wissel': 'Nächster Wechsel', '{d} vanaf {t}': '{d} ab {t}', '{n} vanaf {t}': '{n} ab {t}',
-  'Alleen bij dynamisch contract': 'Nur bei dynamischem Vertrag', 'Prijs nu': 'Preis jetzt', 'lading batterij (kWh)': 'Batterieladung (kWh)', 'Lading batterij': 'Batterieladung',
-  'Terugleververgoeding': 'Einspeisevergütung', 'Tarief': 'Tarif', 'Nu': 'Jetzt', 'Nachtladen ({d})': 'Nachtladen ({d})',
+  'Alleen bij dynamisch contract': 'Nur bei dynamischem Vertrag', 'Prijs': 'Preis', 'Prijs nu': 'Preis jetzt', 'lading batterij (kWh)': 'Batterieladung (kWh)', 'Lading batterij': 'Batterieladung',
+  'Terugleververgoeding': 'Einspeisevergütung', 'laadniveau': 'Ladestand', 'reserve': 'Reserve', 'telt niet mee': 'zählt nicht mit', 'Tarief': 'Tarif', 'Nu': 'Jetzt', 'Nachtladen ({d})': 'Nachtladen ({d})',
   'Weekend en feestdagen als dal': 'Wochenende und Feiertage als Nebenzeit', 'Vlaanderen (capaciteitstarief)': 'Flandern (Kapazitätstarif)',
   'Nu: dekt je huisverbruik (NOM)': 'Jetzt: deckt deinen Hausverbrauch (NOM)', 'Nu: laadt met zon': 'Jetzt: lädt mit Sonne', 'Nu: laadt van het net (dal)': 'Jetzt: lädt aus dem Netz (Nebenzeit)',
   'Nu: batterij leeg, het huis draait op het net of de zon': 'Jetzt: Batterie leer, das Haus läuft auf Netz oder Sonne', 'Nu: batterij vol': 'Jetzt: Batterie voll',
@@ -126,17 +141,22 @@ const bpPts = (s) => {
 };
 const BP_PLAN_LOC = { nl: 'nl-NL', en: 'en-GB', de: 'de-DE' };
 // PRO: texts of the fixed line "Prijsverschil" ({d} day, {x}/{y} price in ct, {tx}/{ty} time, {v} difference, {n} needed, {l} loss, {dr} threshold, {a} charge time, {b} delivery time)
+const BP_PRIJS_UITLEG = {
+  nl: 'Wat je nu per kWh betaalt: de energieprijs met belasting en opslag van je contract. Vaste kosten, zoals netbeheer en het vaste maandbedrag van je contract, tellen niet mee; die betaal je toch.',
+  en: 'What you pay per kWh now: the energy price with the taxes and surcharges of your contract. Fixed costs, such as grid charges and the fixed monthly fee of your contract, are not included; you pay those anyway.',
+  de: 'Was du jetzt je kWh bezahlst: der Energiepreis mit den Steuern und Aufschlägen deines Vertrags. Feste Kosten, etwa das Netzentgelt und die monatliche Grundgebühr deines Vertrags, zählen nicht mit; die zahlst du ohnehin.',
+};
 const BP_PV_TX = {
-  nl: { regel: 'Prijsverschil tot einde {d}: laden {x} ct ({tx}), leveren {y} ct ({ty}), verschil {v} ct. Nodig: {l} ct verlies door rendement ({r} %) + {dr} ct = {n} ct.', laadt: 'Genoeg: Pro laadt om {a} en levert om {b}.', laadtAlleen: 'Genoeg: Pro laadt om {a}.',
-    houdt: 'Pro houdt lading vast en levert om {b}.', houdtAlleen: 'Pro houdt lading vast voor later.', terug: 'Pro levert om {b} terug aan het net.', geenHandel: 'Laden van het net loont pas vanaf {n} ct.', anders: 'Pro wijkt om {b} af van Nul op de Meter.', teKlein: 'Niet genoeg, dus alleen Nul op de Meter.',
+  nl: { regel: 'Prijsverschil tot einde {d}: laden {x} ct ({tx}), leveren {y} ct ({ty}), verschil {v} ct. Nodig: {l} ct verlies door rendement ({r} %) + {dr} ct = {n} ct.', 
+    geenHandel: 'Bijladen van het net loont pas als het prijsverschil minstens {n} ct is.', teKlein: 'Niet genoeg, dus alleen Nul op de Meter.',
     wintNiets: 'Genoeg, maar handelen levert nu niets extra op (batterij vol of een regel uit): alleen Nul op de Meter.', budgetRuim: 'Cyclusbudget: {g} van {m} cycli gebruikt, ruimte genoeg.', budgetOp: 'Cyclusbudget bereikt: de handel met de kleinste winst is overgeslagen.', hoe: 'Uitleg',
     uitleg: 'Laden loont alleen als opslaan en later gebruiken goedkoper is dan op dat latere moment inkopen. Bij laden en ontladen gaat een deel verloren (het gemeten rendement van je eigen batterijen); dat verlies groeit mee met de inkoopprijs. Daarbovenop moet minstens 2 ct per kWh overblijven. Wat Pro doet volgt uit het hele plan.' },
-  en: { regel: 'Price difference until the end of {d}: charge {x} ct ({tx}), deliver {y} ct ({ty}), difference {v} ct. Needed: {l} ct efficiency loss ({r} %) + {dr} ct = {n} ct.', laadt: 'Enough: Pro charges at {a} and delivers at {b}.', laadtAlleen: 'Enough: Pro charges at {a}.',
-    houdt: 'Pro holds the charge and delivers at {b}.', houdtAlleen: 'Pro holds the charge for later.', terug: 'Pro feeds in to the grid at {b}.', geenHandel: 'Charging from the grid only pays from {n} ct.', anders: 'Pro differs from Zero Grid at {b}.', teKlein: 'Not enough, so only Zero Grid.',
+  en: { regel: 'Price difference until the end of {d}: charge {x} ct ({tx}), deliver {y} ct ({ty}), difference {v} ct. Needed: {l} ct efficiency loss ({r} %) + {dr} ct = {n} ct.', 
+    geenHandel: 'Topping up from the grid only pays when the price difference is at least {n} ct.', teKlein: 'Not enough, so only Zero Grid.',
     wintNiets: 'Enough, but trading gains nothing now (battery full or a rule off): only Zero Grid.', budgetRuim: 'Cycle budget: {g} of {m} cycles used, enough room.', budgetOp: 'Cycle budget reached: the trade with the smallest gain was skipped.', hoe: 'Explanation',
     uitleg: 'Charging only pays when storing and using later is cheaper than buying at that later moment. Part is lost in charging and discharging (the measured efficiency of your own batteries); that loss grows with the buying price. On top of that at least 2 ct per kWh has to remain. What Pro does follows from the whole plan.' },
-  de: { regel: 'Preisunterschied bis Ende {d}: laden {x} ct ({tx}), liefern {y} ct ({ty}), Unterschied {v} ct. Nötig: {l} ct Wirkungsgradverlust ({r} %) + {dr} ct = {n} ct.', laadt: 'Genug: Pro lädt um {a} und liefert um {b}.', laadtAlleen: 'Genug: Pro lädt um {a}.',
-    houdt: 'Pro hält die Ladung und liefert um {b}.', houdtAlleen: 'Pro hält die Ladung für später.', terug: 'Pro speist um {b} ins Netz ein.', geenHandel: 'Laden aus dem Netz lohnt erst ab {n} ct.', anders: 'Pro weicht um {b} von Null am Zähler ab.', teKlein: 'Nicht genug, also nur Null am Zähler.',
+  de: { regel: 'Preisunterschied bis Ende {d}: laden {x} ct ({tx}), liefern {y} ct ({ty}), Unterschied {v} ct. Nötig: {l} ct Wirkungsgradverlust ({r} %) + {dr} ct = {n} ct.', 
+    geenHandel: 'Nachladen aus dem Netz lohnt erst, wenn der Preisunterschied mindestens {n} ct beträgt.', teKlein: 'Nicht genug, also nur Null am Zähler.',
     wintNiets: 'Genug, aber Handeln bringt jetzt nichts zusätzlich (Batterie voll oder Regel aus): nur Null am Zähler.', budgetRuim: 'Zyklenbudget: {g} von {m} Zyklen genutzt, genug Spielraum.', budgetOp: 'Zyklenbudget erreicht: der Handel mit dem kleinsten Gewinn wurde ausgelassen.', hoe: 'Erklärung',
     uitleg: 'Laden lohnt nur, wenn Speichern und späteres Nutzen günstiger ist als der Einkauf zu diesem späteren Zeitpunkt. Beim Laden und Entladen geht ein Teil verloren (der gemessene Wirkungsgrad deiner eigenen Batterien); dieser Verlust wächst mit dem Einkaufspreis. Darüber hinaus müssen mindestens 2 ct je kWh bleiben. Was Pro tut, folgt aus dem ganzen Plan.' }
 };
@@ -178,7 +198,7 @@ class BatterijplanPlanCard extends HTMLElement {
     // like the status card: with a second Batterijplan (sensor.batterijplan_2) the _2 one is the live one
     const id = this._c.entity === 'sensor.batterijplan' && h.states['sensor.batterijplan_2'] ? 'sensor.batterijplan_2' : this._c.entity;
     const s = h.states[id];
-    const rg = ['laden', 'ontladen', 'vasthouden', 'terugleveren'].map(k => (h.states['switch.batterijplan_regel_' + k] || {}).state).join() + this._lng();
+    const rg = ['laden', 'ontladen', 'vasthouden', 'terugleveren'].map(k => (h.states['switch.batterijplan_regel_' + k] || {}).state).join() + ['van', 'tot'].map(k => (h.states['text.batterijplan_pro_afwezig_' + k] || {}).state).join() + ((h.states['sensor.batterijplan_pro_fasebewaking'] || {}).state || '') + this._lng();
     if (rg !== this._rg) { this._rg = rg; this._sig = null; }
     const sig = (s ? s.last_updated : '') + '|' + this._liveState().last_updated + '|' + (h.themes && h.themes.darkMode);
     this._s = s;
@@ -236,7 +256,8 @@ class BatterijplanPlanCard extends HTMLElement {
       const p0 = pt[i - 1] || pt[i], p1 = pt[i], p2 = pt[i + 1], p3 = pt[i + 2] || p2;
       const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
       const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
-      d += `C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`;
+      const tussen = x => Math.min(Math.max(x, p1[0]), p2[0]);
+      d += `C${tussen(c1x)},${c1y} ${tussen(c2x)},${c2y} ${p2[0]},${p2[1]}`;
     }
     return d;
   }
@@ -246,6 +267,12 @@ class BatterijplanPlanCard extends HTMLElement {
   _F(k, o) { return this._T(k).replace(/\{(\w+)\}/g, (m, x) => (o[x] != null ? o[x] : m)); }
   _eur(v) { const d = x => (this._lng() === 'en' ? x : String(x).replace('.', ',')); return v == null || isNaN(v) ? '–' : '€ ' + d((+v).toFixed(2)); }  // amounts on the dashboard: two decimals (the settings fields keep five)
   _wanneer(ts) { const L = BP_PLAN_LOC[this._lng()], d = new Date(ts * 1000), t = d.toLocaleTimeString(L, { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString(L, { weekday: 'short' }) + ' ' + t; }
+  _socNu() { const v = (this._liveState().attributes || {}).soc; return v == null || !Number.isFinite(+v) ? null : Math.round(+v); }  // (punt 11)
+  _socRegel(dec) {  // "charge level 42 %", and the reserve that the kWh above leaves out
+    const soc = this._socNu(), res = +(this._liveState().attributes || {}).reserve;
+    if (soc == null) return '';
+    return `<div class="o soc">${this._T('laadniveau')} ${soc} %${res > 0 ? ` · ${this._T('reserve')} ${dec(res.toFixed(1))} kWh ${this._T('telt niet mee')}` : ''}</div>`;
+  }
   _levelNu() { const v = parseFloat(this._liveState().state); return Number.isFinite(v) ? v : null; }
   // the one-line story of the contract: price now, when charging from the grid starts or stops, weekend rule, feed-in, Flanders peak
   _vastTekst(vd) {
@@ -272,6 +299,7 @@ class BatterijplanPlanCard extends HTMLElement {
   }
   // the switches of 2.0.0-dev1 in the RULES block: name + on / off only (no numbers or prices), and only when they belong to the chosen
   // contract: night charging and the weekend rule with Fixed + dual rate, Flanders only when it is on. Otherwise not shown at all.
+  _awRegel(aw, kleur) { return aw ? `<div class="awr"><span style="color:var(--secondary-text-color)">${aw.W.naam}</span> <b style="color:${kleur}">${bpEsc(aw.regel)}</b></div>` : ''; }
   _nieuweRegels(a, ACT) {  // 20-11-2026 : no night-charging rule and no weekend rule any more (a fixed contract steers like Nul op de Meter); only Flanders is left, when it is on
     const T = k => this._T(k), S = (this._h || {}).states || {}, st = id => (S[id] || {}).state === 'on';
     const row = (n, on) => `<div><span style="color:var(--secondary-text-color)">${n}</span> <b style="color:${on ? ACT.O : ACT.H}">${on ? T('aan') : T('uit')}</b></div>`;
@@ -311,12 +339,15 @@ class BatterijplanPlanCard extends HTMLElement {
     const tlTxt = this._tijdlijn(vd); if (tlTxt) lijst += rij('#8b5cf6', bpEsc(tlTxt));
     if (dual && vd.volgende_wissel) lijst += rij('#8b5cf6', `${T('Volgende wissel')}: <b>${this._F(vd.dal_nu ? '{n} vanaf {t}' : '{d} vanaf {t}', { n: w.n, d: w.d, t: this._wanneer(vd.volgende_wissel) })}</b>`);
     const RG = proRegels(T, this._s);  // PRO: the rules of Pro
+    const aw = proAfwezig((this._h || {}).states || {}, this._lng());
+    if (aw) lijst += rij('#8b5cf6', bpEsc(aw.zin));
+    for (const x of proOntlast((this._h || {}).states || {})) lijst += rij('#ff9800', bpEsc(x));
     const a = s ? s.attributes : {}, ACTC = { O: ACT, H: LICHT ? '#ca8208' : '#f59e0b' };
     // 20-11-2026 : a fixed contract does what Nul op de Meter does; only the car rule and peak shaving (Flanders) are Pro's. The rules of the plan are dimmed under their label.
     const DYN = ['laden', 'vasthouden', 'ontladen', 'terugleveren'], aanUit = k => (((this._h && this._h.states['switch.batterijplan_regel_' + k]) || {}).state !== 'off');
     const rijR = ([k, n], dim) => { const on = aanUit(k); return `<div${dim ? ' style="opacity:.45"' : ''}><span style="color:var(--secondary-text-color)">${n}</span> <b style="color:${on ? ACTC.O : ACTC.H}">${on ? T('aan') : T('uit')}</b></div>`; };
     const regels = RG.filter(([k]) => !DYN.includes(k)).map(x => rijR(x, false)).join('') + this._nieuweRegels(a, ACTC) + RG.filter(([k]) => DYN.includes(k)).map(x => rijR(x, true)).join('')
-      + `<div class="rn">${T('Alleen bij dynamisch contract')}</div>`;
+      + `<div class="rn">${T('Alleen bij dynamisch contract')}</div>` + this._awRegel(aw, ACT);
     this.shadowRoot.innerHTML = `<style>
       ha-card{padding:12px 16px}
       .t{font-size:16px;font-weight:600;color:var(--primary-text-color);margin-bottom:8px}
@@ -366,6 +397,7 @@ class BatterijplanPlanCard extends HTMLElement {
     svg += `<line x1="${x0}" x2="${xn}" y1="${y0}" y2="${y0}" stroke="rgba(148,163,184,.35)"/>`;
     svg += `<line class="hl" data-dyn="1" x1="0" x2="0" y1="${Tp}" y2="${H - B}" stroke="var(--secondary-text-color)" stroke-width="1" visibility="hidden" pointer-events="none"/>`;
     svg += `<line x1="${xNu}" x2="${xNu}" y1="${Tp}" y2="${y0}" stroke="${BG}" stroke-width="1.5"/><rect x="${xNu - 13}" y="${Tp - 11}" width="26" height="13" rx="3" fill="#0e7490"/><text x="${xNu}" y="${Tp - 1}" font-size="9" text-anchor="middle" fill="#fff">${T('Nu')}</text>`;
+    if (this._socNu() != null) svg += `<text class="socnu" x="${xNu + 4}" y="${Tp + 12}" font-size="10" fill="${BGT}">${this._socNu()} %</text>`;
     rows.forEach((r, i) => { if (i % 12 === 0) { const x = L + i * bw, tl = new Date(r[0] * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
       svg += `<line x1="${x}" x2="${x}" y1="${Tp}" y2="${y0}" stroke="rgba(148,163,184,.10)" stroke-dasharray="2 4"/><text x="${x}" y="${H - 8}" font-size="10" fill="var(--secondary-text-color)">${tl}</text>`; } });
     for (const k of as.ticks) svg += `<text class="asr" x="${W - R + 4}" y="${yE(k) + 3}" font-size="10" fill="var(--secondary-text-color)">${dec(k)}</text>`;
@@ -375,7 +407,7 @@ class BatterijplanPlanCard extends HTMLElement {
     const titel = this._c.titel ? bpEsc(this._c.titel) : `<span style="color:${BGT}">Batterijplan</span>`;
     const second = dual ? `<div class="f">${bpEsc(this._F(vd.dal_nu ? '{n} vanaf {t}' : '{d} vanaf {t}', { n: w.n + ' ' + this._eur(vd.prijs_normaal), d: w.d + ' ' + this._eur(vd.prijs_dal), t: vd.volgende_wissel ? this._wanneer(vd.volgende_wissel) : '–' }))}</div>` : '';
     const top = `<div class="top vast"><div class="kader"><div class="g">${this._eur(vd.prijs_nu)}<small> /kWh</small></div><div class="o">${T('Prijs nu')} · ${bpEsc(dual ? (vd.dal_nu ? w.d : w.n) : w.e)}</div>${second}</div>
-      <div class="re"><div class="g" style="color:${BGT}">${lv != null ? dec(lv.toFixed(2)) : '–'}<small> kWh</small></div><div class="o">${T('In de batterij nu')}</div>${+vd.terugleverprijs > 0 ? `<div class="f">${T('Terugleververgoeding')} ${this._eur(vd.terugleverprijs)}</div>` : ''}</div></div>`;
+      <div class="re"><div class="g" style="color:${BGT}">${lv != null ? dec(lv.toFixed(2)) : '–'}<small> kWh</small></div><div class="o">${T('In de batterij nu')}</div>${this._socRegel(dec)}${+vd.terugleverprijs > 0 ? `<div class="f">${T('Terugleververgoeding')} ${this._eur(vd.terugleverprijs)}</div>` : ''}</div></div>`;
     this.shadowRoot.innerHTML = `<style>${BP_VAST_CSS}
       .top.vast{grid-template-columns:1fr 1fr}</style><ha-card>
       <div class="k"><span class="t">${titel}</span></div>${top}
@@ -411,10 +443,11 @@ class BatterijplanPlanCard extends HTMLElement {
     const dec = x => (this._lng() === 'en' ? x : String(x).replace('.', ','));
     const eur = v => (v == null || isNaN(v) ? '–' : '€ ' + dec((+v).toFixed(2)));
     const opb = s ? parseFloat(s.state) : NaN;
-    let kop = T('Nog geen berekening.'), lijst = '';
+    const gp = a.geen_prijzen;  // PRO (punt 27): why there is no plan and what to do
+    let kop = gp ? bpEsc(gp[this._lng()] || gp.en) : T('Nog geen berekening.'), lijst = '';
     if (pts.length) {
       const p = pts[0];
-      kop = `<b>${dec(this._liveLading(a).toFixed(1))} kWh</b> ${T('in de batterij')}. ${T('Kwartier')} ${tijd(p[0])} (${dec(p[1])} ct): Pro <b style="color:${BGT}">${NAAM[p[5]]}</b>.`
+      kop = `${`<b>${dec(this._liveLading(a).toFixed(1))} kWh</b> ${T('in de batterij')}.`} ${T('Kwartier')} ${tijd(p[0])} (${dec(p[1])} ct): Pro <b style="color:${BGT}">${NAAM[p[5]]}</b>.`
         + `<br>${T('Tot')} ${this._eind(pts[pts.length - 1][0])}: <b style="color:${bpKl(opb)}">${bpEurS(opb, dec)}</b> ${T('t.o.v. Nul op de Meter')}.`;
       const om = a.onderhoud;  // (1.0.1) the planned maintenance charge: the day, and the quarters in which Pro charges from the grid for it
       if (om && om.dag) {
@@ -436,7 +469,10 @@ class BatterijplanPlanCard extends HTMLElement {
         : '<div class="r"><span>' + T('Pro hoeft nergens bij te sturen.') + '</span></div>';
     }
     const RG = proRegels(T, this._s);  // PRO: the rules of Pro
-    const regels = RG.map(([k, n]) => { const on = ((this._h && this._h.states['switch.batterijplan_regel_' + k]) || {}).state !== 'off'; return `<div><span style="color:var(--secondary-text-color)">${n}</span> <b style="color:${on ? ACT.O : ACT.H}">${on ? T('aan') : T('uit')}</b></div>`; }).join('') + this._nieuweRegels(a, ACT);
+    const aw = proAfwezig((this._h || {}).states || {}, this._lng());
+    if (aw) kop += `<br><span class="aw">${bpEsc(aw.zin)}</span>`;
+    for (const x of proOntlast((this._h || {}).states || {})) kop += `<br><b class="fo" style="color:#ff9800">${bpEsc(x)}</b>`;
+    const regels = RG.map(([k, n]) => { const on = ((this._h && this._h.states['switch.batterijplan_regel_' + k]) || {}).state !== 'off'; return `<div><span style="color:var(--secondary-text-color)">${n}</span> <b style="color:${on ? ACT.O : ACT.H}">${on ? T('aan') : T('uit')}</b></div>`; }).join('') + this._nieuweRegels(a, ACT) + this._awRegel(aw, ACT.O);
     this.shadowRoot.innerHTML = `<style>
       ha-card{padding:12px 16px}
       .t{font-size:16px;font-weight:600;color:var(--primary-text-color);margin-bottom:8px}
@@ -464,16 +500,19 @@ class BatterijplanPlanCard extends HTMLElement {
     const dec = x => (x == null || isNaN(x) ? '–' : lang === 'en' ? (+x).toFixed(1) : (+x).toFixed(1).replace('.', ','));
     const dag = (t, lengte) => new Date(t * 1000).toLocaleDateString(LOC, { weekday: lengte });
     const tijd = t => (t == null ? '' : (new Date(t * 1000).toDateString() === new Date().toDateString() ? '' : dag(t, 'short') + ' ') + new Date(t * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }));
-    const w = { d: dag(+v.tot, 'long'), x: dec(v.laag.ct), tx: tijd(v.laag.t), y: dec(v.hoog.ct), ty: tijd(v.hoog.t), v: dec(v.verschil_ct), n: dec(v.nodig_ct), l: dec(v.verlies_ct), r: dec(v.rendement_pct), dr: Number.isInteger(+v.drempel_ct) ? String(+v.drempel_ct) : dec(v.drempel_ct), a: tijd(v.laadt), b: tijd(v.levert), g: v.budget ? v.budget.gebruikt : null, m: v.budget ? v.budget.mag : null };
+    const w = { d: dag(+v.tot, 'long'), x: dec(v.laag.ct), tx: tijd(v.laag.t), y: dec(v.hoog.ct), ty: tijd(v.hoog.t), v: dec(v.verschil_ct), n: dec(v.nodig_ct), l: dec(v.verlies_ct), r: dec(v.rendement_pct), dr: Number.isInteger(+v.drempel_ct) ? String(+v.drempel_ct) : dec(v.drempel_ct), g: v.budget ? v.budget.gebruikt : null, m: v.budget ? v.budget.mag : null };
     const vul = s => bpEsc(s.replace(/\{(\w+)\}/g, (m, k) => (w[k] != null ? w[k] : m)));
-    const wat = v.soort === 'laadt' ? (v.levert != null ? W.laadt : W.laadtAlleen).replace(v.genoeg === false ? /^[^:]+: / : '', '') : v.soort === 'houdt' ? (v.levert != null ? W.houdt : W.houdtAlleen) : v.soort === 'terug' ? W.terug : v.soort === 'anders' ? W.anders : v.soort === 'te_klein' ? W.teKlein : W.wintNiets;
-    const klein = ['houdt', 'terug', 'anders'].includes(v.soort) && v.genoeg === false ? vul(W.geenHandel) + ' ' : '';  // below what charging from the grid needs: say so, then what Pro does differently
-    return `<div class="pv" style="margin-top:6px">${vul(W.regel)} ${klein}${vul(v.budget && v.budget.bereikt && v.soort === 'wint_niets' ? wat.replace(/\s*\([^)]*\)/, '') : wat)}${v.budget ? ' ' + vul(v.budget.bereikt ? W.budgetOp : W.budgetRuim) : ''} <span class="pvi" role="button" tabindex="0" title="${bpEsc(W.hoe)}" style="cursor:pointer;color:#8ab4f8">(i)</span>${this._pvUit ? `<div style="color:var(--secondary-text-color);margin-top:4px">${bpEsc(W.uitleg)}</div>` : ''}</div>`;
+    const wat = v.soort === 'te_klein' ? W.teKlein : v.soort === 'wint_niets' ? W.wintNiets : '';  // (13-12-2026) when Pro charges or delivers is not said here: "Where Pro steps in" and the chart show it
+    const klein = ['houdt', 'terug', 'anders'].includes(v.soort) && v.genoeg === false ? vul(W.geenHandel) : '';  // below what charging from the grid needs: say so
+    return `<div class="pv" style="margin-top:6px">${[vul(W.regel), klein, vul(v.budget && v.budget.bereikt && v.soort === 'wint_niets' ? wat.replace(/\s*\([^)]*\)/, '') : wat), v.budget ? vul(v.budget.bereikt ? W.budgetOp : W.budgetRuim) : ''].filter(Boolean).join(' ')} <span class="pvi" role="button" tabindex="0" title="${bpEsc(W.hoe)}" style="cursor:pointer;color:#8ab4f8">(i)</span>${this._pvUit ? `<div style="color:var(--secondary-text-color);margin-top:4px">${bpEsc(W.uitleg)}</div>` : ''}</div>`;
   }
   _pvTik() {
     if (this._pvWired || !this.shadowRoot || !this.shadowRoot.addEventListener) return;
     this._pvWired = true;
-    const tik = e => { if (e.composedPath().some(x => x.classList && x.classList.contains && x.classList.contains('pvi'))) { e.preventDefault(); this._pvUit = !this._pvUit; this._render(this._s); } };
+    const tik = e => {
+      const raak = k => e.composedPath().some(x => x.classList && x.classList.contains && x.classList.contains(k));
+      if (raak('pvi')) { e.preventDefault(); this._pvUit = !this._pvUit; this._render(this._s); }
+    };
     this.shadowRoot.addEventListener('click', tik);
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') tik(e); });
   }
@@ -500,22 +539,30 @@ class BatterijplanPlanCard extends HTMLElement {
     const a = s ? s.attributes : {};
     const W = Math.max(480, Math.round((this.getBoundingClientRect().width || 748) - 28)), H = 290, L = 34, R = 30, Tp = 22, B = 64;
     const iw = W - L - R, ih = H - Tp - B;
-    const n = pts.length || 1, bw = iw / n;
+    // the main chart starts 24 hours back: one slot per quarter, empty where Pro has nothing
+    const t0 = pts.length ? pts[0][0] : 0, num = v => (v == null || !Number.isFinite(+v) ? null : +v);
+    const oud = (w === 'samen' && toonP && pts.length && Array.isArray(a.terug) ? a.terug : []).filter(r => Array.isArray(r) && +r[0] >= t0 - 96 * 900 && +r[0] < t0);
+    const m = oud.length ? 96 : 0, verleden = Array(m).fill(null);
+    oud.forEach(r => { const k = Math.round((+r[0] - t0) / 900) + m; if (k >= 0 && k < m) verleden[k] = [+r[0], num(r[1]), num(r[2]), 'LZOVH'.includes(String(r[3])) && String(r[3]).length === 1 ? String(r[3]) : '']; });
+    const n = (pts.length || 1) + m, bw = iw / n, xs0 = L + m * bw;
     const pmax = Math.max(40, ...pts.map(p => p[1])), pmin = Math.min(0, ...pts.map(p => p[1]));
     // PRO: the right axis follows the lines that are shown, with their start level 
-    const as = proRechterAs([...(aan('zon') ? pts.map(p => p[7]) : []), ...(toonP && aan('plan') ? [a.lading, ...pts.map(p => p[6])] : []), ...(toonH && aan('nom') ? [a.nom_lading != null ? a.nom_lading : a.lading, ...pts.map(p => p[4])] : [])]), cap = as.cap;
+    const as = proRechterAs([...(aan('zon') ? pts.map(p => p[7]) : []), ...(toonP && aan('plan') ? [a.lading, ...pts.map(p => p[6])] : []), ...(toonH && aan('nom') ? [a.nom_lading != null ? a.nom_lading : a.lading, ...pts.map(p => p[4])] : []), ...oud.flatMap(r => [num(r[1]), num(r[2])])]), cap = as.cap;
     const yP = v => Tp + ih - (v - pmin) / (pmax - pmin) * ih;
     const yE = v => Tp + ih - v / cap * ih;
     const x0 = L, xn = L + n * bw, y0 = yE(0);
     const anders = p => p[5] !== p[3];
     const r1 = H - B + 8, r2 = r1 + 12;
+    // Nu lies inside the first quarter of the plan, also when the clock does not match the data (a plan of an earlier quarter, the example board). With a past, the measured line ends and the plan line starts in ONE point there
+    const xKlok = xs0 + ((Date.now() / 1000 - t0) / 900) * bw, xNu = m ? Math.min(xs0 + bw * 0.999, Math.max(xs0, xKlok)) : Math.min(xn, Math.max(x0, xKlok));
+    const nuKwh = this._levelNu() != null ? this._levelNu() : num(a.lading);
     let svg = '';
     // raster
     for (const k of as.ticks) svg += `<line x1="${x0}" x2="${xn}" y1="${yE(k)}" y2="${yE(k)}" stroke="rgba(148,163,184,.10)" stroke-dasharray="2 4"/>`;
     // bijgestuurde kwartieren: zachte band
-    if (toonP && aan('band')) pts.forEach((p, i) => { if (anders(p)) svg += `<rect x="${L + i * bw}" y="${Tp}" width="${bw + 0.2}" height="${ih}" fill="${ACT[p[5]]}" fill-opacity=".16"/>`; });
+    if (toonP && aan('band')) pts.forEach((p, i) => { if (anders(p)) svg += `<rect x="${xs0 + i * bw}" y="${Tp}" width="${bw + 0.2}" height="${ih}" fill="${ACT[p[5]]}" fill-opacity=".16"/>`; });
     // zon verwachting (paars vlak)
-    const zp = pts.map((p, i) => [L + (i + 0.5) * bw, yE(p[7] || 0)]);
+    const zp = pts.map((p, i) => [xs0 + (i + 0.5) * bw, yE(p[7] || 0)]);
     if (aan('zon') && zp.length > 1 && pts.some(p => (p[7] || 0) > 0.01)) {
       const d = this._glad(zp);
       svg += `<path d="${d}L${zp[zp.length - 1][0]},${y0}L${zp[0][0]},${y0}Z" fill="rgba(139,92,246,.40)"/>`;
@@ -523,32 +570,50 @@ class BatterijplanPlanCard extends HTMLElement {
     }
     // prijs (dunne trap)
     let dp = '';
-    pts.forEach((p, i) => { const x = L + i * bw; dp += (i ? `L${x},${yP(p[1])}` : `M${x},${yP(p[1])}`) + `L${x + bw},${yP(p[1])}`; });
+    pts.forEach((p, i) => { const x = xs0 + i * bw; dp += (i ? `L${x},${yP(p[1])}` : `M${x},${yP(p[1])}`) + `L${x + bw},${yP(p[1])}`; });
     if (aan('prijs')) svg += `<path d="${dp}" fill="none" stroke="${LICHT ? 'rgba(100,116,139,.8)' : 'rgba(203,213,225,.55)'}" stroke-width="1.2"/>`;
     // lading
     // PRO: the line of Nul op de Meter starts at the level of its own imaginary battery (nom_lading), not at what the real battery holds
-    const lp = idx => { const st = idx === 4 && a.nom_lading != null ? +a.nom_lading : (a.lading != null ? +a.lading : pts[0] ? pts[0][idx] : 0); return [[x0, yE(st)]].concat(pts.map((p, i) => [L + (i + 1) * bw, yE(p[idx])])); };
+    const lp = idx => { const st = idx === 4 && a.nom_lading != null ? +a.nom_lading : (a.lading != null ? +a.lading : pts[0] ? pts[0][idx] : 0); return [m && nuKwh != null ? [xNu, yE(nuKwh)] : [xs0, yE(st)]].concat(pts.map((p, i) => [xs0 + (i + 1) * bw, yE(p[idx])])); };
     if (toonP && aan('plan')) {
       const q = lp(6), d = this._glad(q);
-      svg += `<path d="${d}L${xn},${y0}L${x0},${y0}Z" fill="rgba(6,182,212,.30)"/>`;
+      svg += `<path d="${d}L${xn},${y0}L${q[0][0]},${y0}Z" fill="rgba(6,182,212,.30)"/>`;
       svg += `<path d="${d}" fill="none" stroke="${BG}" stroke-width="2.5"/>`;
     }
     if (toonH && aan('nom')) svg += `<path d="${this._glad(lp(4))}" fill="none" stroke="${GEEL}" stroke-width="2" stroke-dasharray="5 4"/>`;
     svg += `<line x1="${x0}" x2="${xn}" y1="${y0}" y2="${y0}" stroke="rgba(148,163,184,.35)"/>`;
     svg += `<line class="hl" data-dyn="1" x1="0" x2="0" y1="${Tp}" y2="${r1 + 8}" stroke="var(--secondary-text-color)" stroke-width="1" visibility="hidden" pointer-events="none"/>`;
+    // the past, left of Nu and a little dimmed: measured (solid), what the plan expected then (dotted), and what Pro really did (bars)
+    const DEED = { L: ACT.L, Z: ZON, O: ACT.O, V: ACT.V, H: 'rgba(148,163,184,.10)' };
+    if (m) {
+      const stukken = punt => verleden.reduce((uit, r, k) => { const q = r && punt(r, k); if (!q) uit.push([]); else uit[uit.length - 1].push(q); return uit; }, [[]]).filter(x => x.length);
+      const recht = q => 'M' + q.map(p => `${p[0]},${p[1]}`).join('L');  // straight pieces through the points, never a curl
+      let g = '';
+      if (aan('gemeten')) {
+        const delen = stukken((r, k) => (r[1] == null ? null : [L + k * bw, yE(r[1])])), tot = r => r && r[1] != null;
+        // to Nu; the quarter that just ended may not be settled yet, so one empty slot is still bridged
+        if (delen.length && (tot(verleden[m - 1]) || tot(verleden[m - 2])) && nuKwh != null) delen[delen.length - 1].push([xNu, yE(nuKwh)]);
+        delen.forEach(q => { if (q.length < 2) return; const d = recht(q); g += `<path d="${d}L${q[q.length - 1][0]},${y0}L${q[0][0]},${y0}Z" fill="rgba(6,182,212,.30)"/><path class="gemeten" d="${d}" fill="none" stroke="${BG}" stroke-width="2.5"/>`; });
+      }
+      if (aan('verwacht')) stukken((r, k) => (r[2] == null ? null : [L + (k + 1) * bw, yE(r[2])])).forEach(q => { if (q.length > 1) g += `<path class="verwacht" d="${recht(q)}" fill="none" stroke="${BG}" stroke-width="2" stroke-dasharray="2 4"/>`; });
+      if (aan('rijP')) verleden.forEach((r, k) => { if (r && DEED[r[3]]) g += `<rect class="deed" x="${L + k * bw}" y="${r1}" width="${bw + 0.2}" height="8" fill="${DEED[r[3]]}"/>`; });
+      svg += `<g class="terug" opacity=".65">${g}</g>`;
+    }
     // nu-lijn
-    if (pts.length) { const xs = Math.min(xn, Math.max(x0, L + ((Date.now() / 1000 - pts[0][0]) / 900) * bw)); svg += `<line x1="${xs}" x2="${xs}" y1="${Tp}" y2="${y0}" stroke="${BG}" stroke-width="1.5"/><rect x="${xs - 13}" y="${Tp - 11}" width="26" height="13" rx="3" fill="#0e7490"/><text x="${xs}" y="${Tp - 1}" font-size="9" text-anchor="middle" fill="#fff">${T('Nu')}</text>`; }
+    if (pts.length) { const xs = xNu; svg += `<line x1="${xs}" x2="${xs}" y1="${Tp}" y2="${y0}" stroke="${BG}" stroke-width="1.5"/><rect x="${xs - 13}" y="${Tp - 11}" width="26" height="13" rx="3" fill="#0e7490"/><text x="${xs}" y="${Tp - 1}" font-size="9" text-anchor="middle" fill="#fff">${T('Nu')}</text>`; if (this._socNu() != null) svg += `<text class="socnu" x="${xs + 4}" y="${Tp + 12}" font-size="10" fill="${BGT}">${this._socNu()} %</text>`; }
     // balk
     pts.forEach((p, i) => {
-      const x = L + i * bw;
+      const x = xs0 + i * bw;
  /* PRO: no second (reference) bar row */ if (false && toonH && aan('rijH')) svg += `<rect x="${x}" y="${r1}" width="${bw + 0.2}" height="8" fill="${p[3] === 'Z' ? 'rgba(148,163,184,.10)' : ACT[p[3]]}" opacity="${toonP ? .45 : 1}"/>`;
       if (toonP && aan('rijP')) svg += `<rect x="${x}" y="${r1}" width="${bw + 0.2}" height="8" fill="${anders(p) ? ACT[p[5]] : 'rgba(148,163,184,.10)'}"/>`;
-      if (i % 12 === 0) {
-        const tl = new Date(p[0] * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
-        svg += `<line x1="${x}" x2="${x}" y1="${Tp}" y2="${y0}" stroke="rgba(148,163,184,.10)" stroke-dasharray="2 4"/>`;
-        svg += `<text x="${x}" y="${H - 6}" font-size="10" fill="var(--secondary-text-color)">${tl}</text>`;
-      }
     });
+    // the time axis over the whole chart; with the past in it the labels stand further apart where needed
+    const stap = m ? Math.max(12, Math.ceil(40 / bw / 12) * 12) : 12;
+    if (pts.length) for (let k = 0; k < n; k += stap) {
+      const x = L + k * bw, tl = new Date((t0 + (k - m) * 900) * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+      svg += `<line x1="${x}" x2="${x}" y1="${Tp}" y2="${y0}" stroke="rgba(148,163,184,.10)" stroke-dasharray="2 4"/>`;
+      svg += `<text x="${x}" y="${H - 6}" font-size="10" fill="var(--secondary-text-color)">${tl}</text>`;
+    }
     if (toonP) svg += `<text x="${L - 4}" y="${r1 + 7}" font-size="9" text-anchor="end" fill="${BG}">Pro</text>`;
     for (const k of as.ticks) svg += `<text class="asr" x="${W - R + 4}" y="${yE(k) + 3}" font-size="10" fill="var(--secondary-text-color)">${dec(k)}</text>`;
     for (let k = 0; k <= pmax; k += 10) svg += `<text x="${L - 6}" y="${yP(k) + 3}" font-size="10" text-anchor="end" fill="var(--secondary-text-color)">${k}</text>`;
@@ -558,25 +623,26 @@ class BatterijplanPlanCard extends HTMLElement {
     const kop = `${T('stroomkosten')} ${eur(a.kosten_plan)} · <b style="color:${ok}">${bpEurS(opb, dec)} ${T('t.o.v. Nul op de Meter')}</b>`;  // PRO: Pro's own cost and the difference with Nul op de Meter
     const i = (k, t, lijn, id, tk) => `<span${tk ? ` style="color:${tk}"` : ''}${id ? ` data-k="${id}" class="kl${aan(id) ? '' : ' uit'}" title="${T('klik: tonen / verbergen')}"` : ''}><i style="background:${k}${lijn ? ';height:3px;vertical-align:3px' : ''}"></i>${t}</span>`;
     const legLijn = i('rgba(139,92,246,.7)', T('zon verwachting (kW)'), 0, 'zon') + (toonP ? i(BG, T('lading Pro (kWh)'), 0, 'plan', BG) : '') + (toonH ? i(GEEL, T('lading Nul op de Meter (kWh)'), 1, 'nom', GEEL) : '') + i(LICHT ? 'rgba(100,116,139,.9)' : 'rgba(203,213,225,.7)', T('prijs (ct)'), 1, 'prijs') + (toonP ? i('linear-gradient(90deg,rgba(59,130,246,.45),rgba(34,197,94,.45),rgba(245,158,11,.45))', T('bijgestuurd kwartier (kleur = actie)'), 0, 'band') : '')
-      + (toonP ? i(LICHT ? BG : 'rgba(6,182,212,.8)', T('balk Plan'), 0, 'rijP', BG) : '');
-    const legAct = ['L', 'O', 'H', 'V', 'Z'].filter(k => toonP || k !== 'Z').map(k => i(ACT[k], NAAM[k])).join('');
+      + (toonP ? i(LICHT ? BG : 'rgba(6,182,212,.8)', T('balk Plan'), 0, 'rijP', BG) : '')
+      + (m ? i(BG, T('lading gemeten (kWh)'), 0, 'gemeten', BG) + i(BG, T('lading verwacht (kWh)'), 1, 'verwacht', BG) : '');
+    const legAct = ['L', 'O', 'H', 'V', 'Z'].filter(k => toonP || k !== 'Z').map(k => i(ACT[k], NAAM[k])).join('') + (m ? i(ZON, T('laden met zon')) : '');
     const pNu = pts.length ? pts[0][1] : null;
     const tEind = pts.length ? this._eind(pts[pts.length - 1][0]) : '';
     // 14-11-2026 : the figure runs from now to the end of the plan, so say until when (today or the named day)
     const tNog = (() => { if (!pts.length) return ''; const ls = pts[pts.length - 1][0], e = new Date((ls + 900) * 1000), d = new Date(ls * 1000);
       if (e.getHours() !== 0 || e.getMinutes() !== 0) return tEind;
       return T('einde') + ' ' + (d.toDateString() === new Date().toDateString() ? T('vandaag') : d.toLocaleDateString(LOC, { weekday: 'long' })) + ' (24:00)'; })();
-    const kop3 = `<div class="top"><div class="kader"><div class="g">${pNu != null ? dec((+pNu).toFixed(1)) : '–'}<small> ct</small></div><div class="o">${T('Kale prijs nu')}</div><div class="f"><span style="color:${BGT}">Pro ${eur(a.kosten_plan)}</span><br>${T('stroomkosten tot')} ${tEind}</div></div><div class="mid" style="cursor:pointer" title="${a.volgt_nom ? ({ nl: 'NOM (Nul op de Meter) is een begrip en een streven, geen norm die altijd gehaald wordt. Het verbruik is niet fijn te voorspellen: de meter schommelt rond nul en dat is normaal. Pro volgt NOM als het plan voor de komende kwartieren niets wint. Tik voor vandaag in detail.', en: 'NOM (Zero Grid) is a notion and an aim, not a norm that is always met. Use is hard to predict finely: the meter swings around zero and that is normal. Pro follows NOM when the plan for the coming quarters wins nothing. Tap for today in detail.', de: 'NOM (Null am Zähler) ist ein Begriff und ein Ziel, keine Norm, die immer erreicht wird. Der Verbrauch lässt sich nicht fein vorhersagen: der Zähler schwankt um null und das ist normal. Pro folgt NOM, wenn der Plan für die nächsten Viertelstunden nichts gewinnt. Tippen für heute im Detail.' })[this._lng()] : ({ nl: 'Tik voor vandaag in detail', en: 'Tap for today in detail', de: 'Tippen für heute im Detail' })[this._lng()] || ''}"><div class="g" style="color:${a.volgt_nom ? bpKl(0) : ok}">${bpEurS(a.volgt_nom ? 0 : opb, dec)}</div><div class="o">${a.volgt_nom ? T('Pro volgt NOM (Nul op de Meter)') : T('Nog te besparen tot') + ' ' + tNog}</div></div><div class="re">${(() => {
+    const kop3 = `<div class="top"><div class="kader"><div class="g">${pNu != null ? dec((+pNu).toFixed(1)) : '–'}<small> ct</small></div><div class="o">${T('Prijs nu')} <span class="pni" role="button" tabindex="0" title="${bpEsc(BP_PRIJS_UITLEG[this._lng()])}" style="cursor:pointer;color:#8ab4f8">(i)</span></div>${this._pnUit ? `<div class="f pnu" style="max-width:220px">${bpEsc(BP_PRIJS_UITLEG[this._lng()])}</div>` : ''}<div class="f"><span style="color:${BGT}">Pro ${eur(a.kosten_plan)}</span><br>${T('stroomkosten tot')} ${tEind}</div></div><div class="mid" style="cursor:pointer" title="${a.volgt_nom ? ({ nl: 'NOM (Nul op de Meter) is een begrip en een streven, geen norm die altijd gehaald wordt. Het verbruik is niet fijn te voorspellen: de meter schommelt rond nul en dat is normaal. Pro volgt NOM als het plan voor de komende kwartieren niets wint. Tik voor vandaag in detail.', en: 'NOM (Zero Grid) is a notion and an aim, not a norm that is always met. Use is hard to predict finely: the meter swings around zero and that is normal. Pro follows NOM when the plan for the coming quarters wins nothing. Tap for today in detail.', de: 'NOM (Null am Zähler) ist ein Begriff und ein Ziel, keine Norm, die immer erreicht wird. Der Verbrauch lässt sich nicht fein vorhersagen: der Zähler schwankt um null und das ist normal. Pro folgt NOM, wenn der Plan für die nächsten Viertelstunden nichts gewinnt. Tippen für heute im Detail.' })[this._lng()] : ({ nl: 'Tik voor vandaag in detail', en: 'Tap for today in detail', de: 'Tippen für heute im Detail' })[this._lng()] || ''}"><div class="g" style="color:${a.volgt_nom ? bpKl(0) : ok}">${bpEurS(a.volgt_nom ? 0 : opb, dec)}</div><div class="o">${a.volgt_nom ? T('Pro volgt NOM (Nul op de Meter)') : T('Nog te besparen tot') + ' ' + tNog}</div></div><div class="re">${(() => {
       const ls = this._liveState() || {};
       const real = parseFloat(ls.state);
       // never a deviation when the expected level is unknown or 0 (Number(null) is 0: that gave "+610 %" without a plan)
       const e0 = (ls.attributes || {}).lading_plan, eP = e0 != null ? Number(e0) : (a.lading != null ? Number(a.lading) : NaN);
       const e = Number.isFinite(eP) && eP > 0 ? eP : NaN;
-      if (!Number.isFinite(real) || !Number.isFinite(e)) return `<div class="g" style="color:${BGT}">${Number.isFinite(real) ? dec(real.toFixed(2)) : (a.lading != null ? dec((+a.lading).toFixed(2)) : '–')}<small> kWh</small></div><div class="o">${T('In de batterij nu')}</div>`;
+      if (!Number.isFinite(real) || !Number.isFinite(e)) return `<div class="g" style="color:${BGT}">${Number.isFinite(real) ? dec(real.toFixed(2)) : (a.lading != null ? dec((+a.lading).toFixed(2)) : '–')}<small> kWh</small></div><div class="o">${T('In de batterij nu')}</div>${this._socRegel(dec)}`;
       const dev = (real - e) / Math.max(e, 1);
       const kl = dev > 0.10 ? '#a855f7' : dev < -0.25 ? '#ef4444' : dev < -0.10 ? '#f97316' : '#1dab52';
       const pct = Math.round(dev * 100);
-      return `<div class="g" style="color:${kl}">${dec(real.toFixed(2))}<small> kWh</small></div><div class="o">${T('In de batterij nu')}</div><div class="o" style="color:${kl}">${T('verwacht')} ${dec(e.toFixed(2))} kWh (${pct > 0 ? '+' : ''}${pct} %)</div>`;
+      return `<div class="g" style="color:${kl}">${dec(real.toFixed(2))}<small> kWh</small></div><div class="o">${T('In de batterij nu')}</div>${this._socRegel(dec)}<div class="o" style="color:${kl}">${T('verwacht')} ${dec(e.toFixed(2))} kWh (${pct > 0 ? '+' : ''}${pct} %)</div>`;
     })()}</div></div>`;
     this.shadowRoot.innerHTML = `<style>
       ha-card{padding:12px 14px}
@@ -598,7 +664,7 @@ class BatterijplanPlanCard extends HTMLElement {
       .l i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
     </style><ha-card>
       <div class="k"><span class="t">${titel}</span>${w === 'samen' ? '' : `<span class="s">${kop}</span>`}</div>${w === 'samen' ? kop3 : ''}
-      ${pts.length ? `<div class="cw"><svg viewBox="0 0 ${W} ${H}">${svg}</svg><div class="tip" data-dyn="1"></div></div>` : `<div class="s">${T('Nog geen berekening.')}</div>`}
+      ${pts.length ? `<div class="cw"><svg viewBox="0 0 ${W} ${H}">${svg}</svg><div class="tip" data-dyn="1"></div></div>` : `<div class="s">${a.geen_prijzen ? bpEsc(a.geen_prijzen[this._lng()] || a.geen_prijzen.en) : T('Nog geen berekening.')}</div>`}
       <div class="l">${legLijn}</div><div class="l">${legAct}</div>
     </ha-card>`;
     if (!this._ro && window.ResizeObserver) { this._ro = new ResizeObserver(() => { const cw = this.getBoundingClientRect().width; if (Math.abs(cw - (this._cw || 0)) > 20) { this._cw = cw; this._render(this._s); } }); this._ro.observe(this); }
@@ -608,11 +674,18 @@ class BatterijplanPlanCard extends HTMLElement {
       const row = (k, v) => `<div class="tr"><span>${T(k)}</span><b>${v}</b></div>`;
       const act = (k, c) => `<i style="background:${ACT[c]}"></i>${NAAM[c] || '–'}`;
       return `<div class="th">${d.toLocaleDateString(LOC, { weekday: 'short' })} ${tm(d)}–${tm(new Date(d.getTime() + 900000))}</div>`
-        + row('Kale prijs', `${dec((+p[1]).toFixed(1))} ct`) + row('Zon verwacht', `${f2(p[7])} kW`) + row('Zon voorzichtig', `${f2(p[8])} kW`)
+        + row('Prijs', `${dec((+p[1]).toFixed(1))} ct`) + row('Zon verwacht', `${f2(p[7])} kW`) + row('Zon voorzichtig', `${f2(p[8])} kW`)
         + (toonH ? row('Lading Nul op de Meter', `${f2(p[4])} kWh`) : '') + (toonP ? row('Lading Pro', `${f2(p[6])} kWh`) : '')
         + (toonP ? row('Actie Pro', act('p', p[5])) : '');
     };
-    this._hover(pts, { W, L, xn, bw }, hvHtml);
+    const oudHtml = (s, k) => {
+      const d = new Date((t0 + (k - m) * 900) * 1000), tm = t => t.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+      const row = (k, v) => `<div class="tr"><span>${T(k)}</span><b>${v}</b></div>`;
+      const DEDE = { L: T('laden van het net'), Z: T('laden met zon'), O: T('ontladen'), V: T('terugleveren'), H: T('niet laden / niet ontladen') };
+      return `<div class="th">${d.toLocaleDateString(LOC, { weekday: 'short' })} ${tm(d)}–${tm(new Date(d.getTime() + 900000))}</div>`
+        + row('lading gemeten (kWh)', s ? f2(s[1]) : '–') + row('lading verwacht (kWh)', s ? f2(s[2]) : '–') + row('Actie Pro', s && DEDE[s[3]] ? `<i style="background:${DEED[s[3]]}"></i>${DEDE[s[3]]}` : '–');
+    };
+    this._hover(pts.length ? verleden.map((s, k) => ({ oud: s, k })).concat(pts) : [], { W, L, xn, bw }, p => (p.oud !== undefined ? oudHtml(p.oud, p.k) : hvHtml(p)));
     // PRO: clicks are handled once on the card itself (a redraw only changes what changed, so nodes are not replaced and listeners are not made again)
     this._w = w;
     if (!this._klikWired) {
@@ -623,6 +696,7 @@ class BatterijplanPlanCard extends HTMLElement {
         if ((n = el('solo'))) { const k = n.dataset.solo; this._solo = this._solo === k ? null : k; this._render(this._s); }
         else if (el('kl')) { const k = el('kl').dataset.k; if (this._uit.has(k)) this._uit.delete(k); else this._uit.add(k); try { localStorage.setItem('batterijplanpro_legenda_' + this._w, JSON.stringify([...this._uit])); } catch (x) {} this._render(this._s); }
         else if (el('mid')) this._openVandaag();
+        else if (el('pni')) { this._pnUit = !this._pnUit; this._render(this._s); }
       });
     }
   }

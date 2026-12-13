@@ -12,7 +12,7 @@
   if (window.proAdapt) return;
   var P = 'batterijplan_pro_', ID = {
     plan: 'sensor.' + P + 'plan', tot: 'sensor.' + P + 'verschil_totaal', dag: 'sensor.' + P + 'verschil_vandaag', uitv: 'sensor.' + P + 'uitvoering',
-    bron: 'sensor.' + P + 'bronnen', live: 'sensor.' + P + 'live', bat: 'sensor.' + P + 'batterij', mode: 'select.' + P + 'stuurmodus'
+    bron: 'sensor.' + P + 'bronnen', live: 'sensor.' + P + 'live', bat: 'sensor.' + P + 'batterij', mode: 'select.' + P + 'stuurmodus', totb: 'sensor.' + P + 'tot_bruikbaar'
   };
   // 2.x entity -> Pro's own entity (same state, same attributes)
   var ALIAS = {
@@ -44,16 +44,18 @@
       prevP = lp; prevR = lr; minBuy = Math.min(minBuy, q[1]);
     });
     var first = rows[0], eind = num(pa.eindwaarde);
+    var bruik = function (v) { var n = num(v); return n === null ? null : Math.round(Math.max(n - onder, 0) * 1000) / 1000; };  // (13-12-2026) the past in usable kWh, as the plan
+    var terug = lijst(pa.terug).filter(Array.isArray).map(function (r) { return [num(r[0]), bruik(r[1]), bruik(r[2]), String(r[3] || '')]; });
     return tst('sensor.batterijplan', vg.voordeel === undefined ? 'unknown' : vg.voordeel, {
-      punten: rows, kw: kw, pmin_b: eind !== null && eind > 0 ? eind : (isFinite(minBuy) ? minBuy : 0), nom_delta: delta, nom_lading: lv0 === null ? null : Math.max(Math.round((lv0 - delta) * 1000) / 1000, 0), kosten_nom: vg.kosten_gewoon, kosten_plan: vg.kosten_pro, opbrengst: vg.voordeel, volgt_nom: !!vg.volgt_nom,
+      punten: rows, terug: terug, kw: kw, pmin_b: eind !== null && eind > 0 ? eind : (isFinite(minBuy) ? minBuy : 0), nom_delta: delta, nom_lading: lv0 === null ? null : Math.max(Math.round((lv0 - delta) * 1000) / 1000, 0), kosten_nom: vg.kosten_gewoon, kosten_plan: vg.kosten_pro, opbrengst: vg.voordeel, volgt_nom: !!vg.volgt_nom,
       lading: lv0, start: first ? first[0] : null, komend_kwartier: first ? first[0] : null, actie: first ? first[5] : null, nom_actie: first ? first[3] : null,
-      modus: uit.actief === 'sturen' ? 'live' : 'schaduw', contract: 'dynamisch', tarief: inst.tarief || 'enkel', versie: pa.versie, nom_strategie: null, zon_vandaag: null, zon_morgen: null, vlaanderen: !!inst.vlaanderen, prijsverschil_nu: pa.prijsverschil_nu || null
+      modus: uit.actief === 'sturen' ? 'live' : 'schaduw', contract: 'dynamisch', tarief: inst.tarief || 'enkel', versie: pa.versie, nom_strategie: null, zon_vandaag: null, zon_morgen: null, vlaanderen: !!inst.vlaanderen, prijsverschil_nu: pa.prijsverschil_nu || null, inhoud: pa.inhoud || null, geen_prijzen: pa.geen_prijzen || null
     }, p);
   }
   function profiel2x(S) {
     var pa = ((S[ID.plan] || {}).attributes) || {}, le = pa.leren || {}, dagen = Number(le.dagen) || 0, prof = Array.isArray(le.profiel) ? le.profiel : [], n = [], uur = [], i;
     for (i = 0; i < 24; i++) { n.push(Math.round(dagen * 4 * 100) / 100); uur.push(typeof prof[i] === 'number' ? prof[i] : null); }
-    return { profiel: tst('sensor.batterijplan_verbruiksprofiel', le.staat === 'prima' ? 'prima' : 'meten', { n: n, uur: uur }, S[ID.plan]), voorspelling: tst('sensor.batterijplan_voorspelling', le.oordeel || 'nog aan het meten', {}, S[ID.plan]) };
+    return { profiel: tst('sensor.batterijplan_verbruiksprofiel', le.staat === 'prima' ? 'prima' : le.staat === 'grof' ? 'grof' : 'meten', { n: n, uur: uur }, S[ID.plan]), voorspelling: tst('sensor.batterijplan_voorspelling', le.oordeel || 'nog aan het meten', {}, S[ID.plan]) };
   }
   // the day ledger of Pro as one list [day, benefit, benefit versus grid only, quarters], oldest first
   // The value of a day = the grid cost difference of the ledger + the value of the stored energy that Pro holds more (or less) than the ordinary battery at the end of the day (a column of its own,
@@ -80,6 +82,10 @@
   function lading2x(S) {
     var bat = ((S[ID.bat] || {}).attributes) || {}, pa = ((S[ID.plan] || {}).attributes) || {}, now = num(bat.bruikbaar), onder = num(pa.onder_kwh) || 0, vw = num(pa.verwacht_nu_kwh), at = {};
     if (vw !== null && vw > onder + 0.05) at.lading_plan = Math.round((vw - onder) * 1000) / 1000;
+    // (12-12-2026, punt 11) the charge level of the batteries themselves and the reserve: the kWh above is only what lies above the lowest level, which a reserve raises
+    var soc = num(bat.soc), res = num((((S[ID.totb] || {}).attributes) || {}).reserve_kwh);
+    if (soc !== null) at.soc = soc;
+    if (res !== null && res > 0) at.reserve = res;
     return tst('sensor.batterijplan_lading', now === null ? 'unknown' : now, at, S[ID.bat]);
   }
   function synth(S) {
