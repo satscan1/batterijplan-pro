@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.0.2*
+*Versie 1.0.3*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -49,9 +49,9 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit (experiment)"></p>
 
-## Nieuw in 1.0.2
+## Nieuw in 1.0.3
 
-Een reeks verbeteringen en reparaties: fase per batterij en actief ontlasten van een volle fase, hoofdzekering en aantal fasen instellen, de schakelaar Afwezig, de grafiek die 24 uur terugkijkt, meer batterijen die Pro zelf vindt en steviger omgaan met wegvallende prijzen en zonnesensoren. Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.2.md) (Engels).
+Pro stuurt nu elke batterij waarvan de integratie stuur-entiteiten heeft. Een Marstek gaat via Modbus TCP/IP (vanaf V3, zonder extra hardware), via een ESP32-bordje (ESPHome, RS485) of via MQTT. Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.3.md) (Engels).
 
 ## Installatie
 

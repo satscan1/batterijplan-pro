@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.3 — 13-12-2026
+
+### Steering
+- Change: Pro steers every battery whose integration has control entities.
+- New: a Marstek is steered over Modbus TCP/IP (from V3, without extra hardware), next to an ESP32 board (ESPHome, RS485) and MQTT.
+- New: Sigenergy SigenStor and Victron GX are steered, a Victron with three phases too.
+- New: a Marstek over the Local API integration is steered when that integration offers its action to force a power.
+- New: capacity, maximum charge and maximum discharge are read from the integration, also the released power (for example 800 or 2500 W); else the factory value of the model. Factory values for Zendure SolarFlow 2400 AC and Anker SOLIX Solarbank Max AC.
+- Change: the value of a power limit entity now counts as the released power, not only its maximum.
+- New: when control entities are switched off in the integration, Pro names the ones to switch on.
+- Change: a confirmation given while Pro could only read such a battery is cleared once: confirm it again.
+- Removed: Pro's own Modbus connection for Anker SOLIX. Use the official Anker SOLIX integration. A stored connection is cleared away. Pro writes no registers itself.
+
+### Fixes
+- Fix: Pro no longer stops steering because of its own command, an old value an integration still reports, a rounded number or a change of an attribute only. A change by a user or an automation still stops Pro at once; a value the integration reports by itself counts when it happens twice or stays for 90 seconds.
+- Fix: every found battery can be removed, also one without a place in Pro.
+- Fix: no empty second battery any more when you have one battery; its entities are removed.
+- Fix: the same battery through two integrations (same hardware address or serial number) is one battery.
+- Fix: on the screen Meters the hour is shown with the right abbreviation in English and German.
+
 ## 1.0.2 — 13-12-2026
 
 - Change: Home Assistant 2026.11 or newer is needed.

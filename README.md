@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.0.2*
+*Version 1.0.3*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -49,9 +49,9 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity (experiment)"></p>
 
-## New in 1.0.2
+## New in 1.0.3
 
-A series of improvements and fixes: a phase per battery and active relief of a full phase, setting the main fuse and number of phases, the Away switch, the chart that looks back 24 hours, more batteries that Pro finds by itself and sturdier handling of missing prices and solar sensors. All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.2.md).
+Pro now steers every battery whose integration has control entities. A Marstek is steered over Modbus TCP/IP (from V3, without extra hardware), through an ESP32 board (ESPHome, RS485) or through MQTT. All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.3.md).
 
 ## Installation
 
