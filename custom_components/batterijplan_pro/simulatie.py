@@ -99,7 +99,7 @@ def _make_ext(p: profielen.Profile, ctl: dict[str, str], sw: str, sid: str) -> A
         from . import battery
     except ImportError:  # pragma: no cover
         import battery  # type: ignore[no-redef]
-    return battery.UnitExt(profiel=p.key, soort=p.soort, schrijfwijze=sw, ctl=ctl, opties=dict(p.opties), diensten=dict(p.diensten),
+    return battery.UnitExt(profiel=p.key, soort=p.soort_nu, schrijfwijze=sw, ctl=ctl, opties=dict(p.opties), diensten=dict(p.diensten),
                            teken_instelpunt=p.teken_instelpunt or (profielen.SIGN_CHARGE_PLUS if sw == "instelpunt" else None), eenheid_besturing_w=p.eenheid_besturing_w, leverancier=p.leverancier,
                            extra={"device_id": f"{PREFIX}{sid}"})
 
@@ -181,7 +181,7 @@ def _row(s: _Sim, steerable: bool) -> dict[str, Any]:
     p = s.p
     why = "" if steerable else ("leverancier" if p.leverancier else (aansturing.why_not(s.ext) if s.ext is not None else "alleen_uitlezen"))
     kind = p.kind()
-    return {"id": s.id, "profiel": p.key, "label": p.label(), "soort": p.soort, "schrijfwijze": p.schrijfwijze, "gestuurd": steerable, "reden_niet": why,
+    return {"id": s.id, "profiel": p.key, "label": p.label(), "soort": p.soort_nu, "schrijfwijze": p.schrijfwijze, "gestuurd": steerable, "reden_niet": why,
             "per_seconde": kind["per_seconde"], "reactie_s": p.value("reaction_s"), "min_interval_s": kind["min_interval_s"],
             "capaciteit_kwh": round(s.cap, 2), "max_laden_w": round(s.max_c), "max_ontladen_w": round(s.max_d),
             "schrijfacties": s.writes, "eerste_acties": s.first, "vermogen_eind_w": round(s.power), "soc_eind": round(s.soc, 1), "voorbeeld": example_fields(p)}

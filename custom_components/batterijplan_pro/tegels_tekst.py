@@ -43,6 +43,7 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Netsensor", "Grid sensor", "Netzsensor"),
     ("Zonsensor", "Solar sensor", "Solarsensor"),
     ("Laadpaalsensor", "Charger sensor", "Ladestationssensor"),
+    ("Warmtepompsensor", "Heat pump sensor", "Wärmepumpensensor"),
     ("Aan/uit-sensor", "On/off sensor", "Ein/Aus-Sensor"),
     ("Zonvoorspelling vandaag", "Solar forecast today", "Solarprognose heute"),
     ("Zonvoorspelling morgen", "Solar forecast tomorrow", "Solarprognose morgen"),
@@ -220,7 +221,8 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
      "Wähle zuerst deinen Lieferanten: das Profil setzt alles auf die Startwerte."),
     # ---- de leveranciersprofielen: alleen de notities (de naam is de sleutel en blijft)
     ("Het percentage is ongeveer 15 procent en geldt alleen als Slim Terugleveren aanstaat.", "The percentage is about 15 percent and only applies when Slim Terugleveren is on.", "Der Prozentsatz beträgt etwa 15 Prozent und gilt nur, wenn Slim Terugleveren an ist."),
-    ("Teruglevering is de afnameprijs zonder energiebelasting. Tot en met 31-12-2026 komt de energiebelasting erbij, tot je eigen verbruik (saldering).", "Feed-in is the purchase price without energy tax. Up to and including 31-12-2026 the energy tax is added, up to your own consumption (net metering).", "Einspeisung ist der Bezugspreis ohne Energiesteuer. Bis einschließlich 31-12-2026 kommt die Energiesteuer dazu, bis zu deinem eigenen Verbrauch (Saldierung)."),
+    ("Teruglevering is de afnameprijs zonder energiebelasting. Tot en met 31-12-2026 komt de energiebelasting erbij, tot je eigen verbruik (saldering). Vanaf 1-1-2027 hoort de inkoopvergoeding van 2 cent bij de Zonnebonus: alleen tussen zonsopkomst en zonsondergang, bij een positieve prijs en tot 7500 kWh per jaar; daarbuiten krijg je de kale marktprijs.", "Feed-in is the purchase price without energy tax. Up to and including 31-12-2026 the energy tax is added, up to your own consumption (net metering). From 1-1-2027 the purchase fee of 2 cents is part of the sun bonus: only between sunrise and sunset, at a positive price and up to 7500 kWh a year; outside that you get the bare market price.",
+     "Einspeisung ist der Bezugspreis ohne Energiesteuer. Bis einschließlich 31-12-2026 kommt die Energiesteuer dazu, bis zu deinem eigenen Verbrauch (Saldierung). Ab dem 1.1.2027 gehört die Einkaufsvergütung von 2 Cent zum Sonnenbonus: nur zwischen Sonnenaufgang und Sonnenuntergang, bei positivem Preis und bis 7500 kWh pro Jahr; sonst bekommst du den reinen Marktpreis."),
     ("Het contract begint in 2027; de bonus is over de basis tot hoogstens 0,20 per kWh.", "The contract starts in 2027; the bonus is over the basis up to at most 0.20 per kWh.", "Der Vertrag beginnt 2027; der Bonus gilt auf die Basis bis höchstens 0,20 pro kWh."),
     ("De toeslag geldt tot 5000 kWh teruglevering per jaar, daarboven de lagere waarde.", "The add-on applies up to 5000 kWh of feed-in per year, above that the lower value.", "Der Zuschlag gilt bis 5000 kWh Einspeisung pro Jahr, darüber der niedrigere Wert."),
     ("Geen vergoeding bij een negatieve marktprijs (nieuwe installaties).", "No compensation at a negative market price (new installations).", "Keine Vergütung bei negativem Marktpreis (neue Anlagen)."),

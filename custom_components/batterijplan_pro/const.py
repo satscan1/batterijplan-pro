@@ -4,9 +4,14 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
+try:  # package import (Home Assistant) or flat import (offline tests)
+    from . import fasegrens
+except ImportError:  # pragma: no cover
+    import fasegrens  # type: ignore[no-redef]
+
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -16,11 +21,16 @@ BACKUP_BUTTONS = ("backup_maken", "backup_terugzetten", "afstelling_standaard", 
 # ---- Pro settings (config entry options). Key names equal those of the previous version where the meaning is the same.
 CONF_SENSOR_NET = "sensor_net"
 CONF_SENSOR_SOLAR = "sensor_zon"
+CONF_SENSOR_HP = "sensor_warmtepomp"  # (punt 24) the power of the heat pump, optional: it is part of the house use (the batteries cover it), only shown apart
 CONF_SENSOR_EV = "sensor_ev"
 CONF_SENSOR_NET_OWN = "sensor_net_eigen"  # own measurement to fall back on when the grid source is an EMS unit that fails
 CONF_SENSOR_SOLAR_OWN = "sensor_zon_eigen"
 CONF_SENSOR_EV_OWN = "sensor_ev_eigen"
 CONF_SENSOR_EV_ON = "sensor_ev_aan"  # optional on/off sensor (binary_sensor or input_boolean): on = the car really charges; the main source of "the car charges", without delay ; empty = HESC session, then the power of the charger
+CONF_PHASES = "aansluiting_fasen"  # weet_niet (Pro looks at the meter) | 1 | 3
+CONF_FUSE = "hoofdzekering"  # niet_gekozen | a value from the list | eigen
+CONF_FUSE_OWN = "hoofdzekering_eigen"  # A, 6-250
+CONF_FUSE_OK = "zekering_bevestigd"  # the user is responsible for a safe installation
 CONF_SENSOR_PEAK = "sensor_maandpiek"  # Flanders, optional: a sensor with the monthly peak (of the meter or the grid operator, e.g. sensor.maximum_month_demand); empty = Pro keeps the peak itself
 EMS_PREFIX = "sensor.ems_"  # a shared EMS Compute Unit: shown as "via EMS"
 # The central price source : despite the prefix it may be chosen as price sensor. Pro reads its raw_today / raw_tomorrow (market price incl. VAT).
@@ -60,8 +70,12 @@ UNIT_KEYS = tuple(f"MT{n}" for n in range(1, MAX_BATTERIES + 1))  # one line of 
 BASE_UNIT_KEYS = UNIT_KEYS[:2]  # these two always have their settings and sensors; the others only when that many batteries are there (no empty entities)
 
 
-def units_present(keys: Iterable[str]) -> tuple[str, ...]:
-    """The unit keys that get settings, sensors and screen lines: the two base units and every further battery that is there."""
+def units_present(keys: Iterable[str], as_needed: bool = False) -> tuple[str, ...]:
+    """The unit keys that get settings, sensors and screen lines: the two base units and every further battery that is there. ``as_needed`` (a new installation): only the batteries that are
+    there, and the first one when none is known yet."""
+    keys = set(keys)
+    if as_needed:
+        return tuple(u for u in UNIT_KEYS if u in keys) or UNIT_KEYS[:1]
     have = {*BASE_UNIT_KEYS, *keys}
     return tuple(u for u in UNIT_KEYS if u in have)
 
@@ -96,6 +110,7 @@ CONF_PRICE_NIGHT = "prijs_nacht"
 CONF_FEED_IN_PRICE = "terugleverprijs_vast"  # EUR/kWh paid for feed-in under a fixed contract
 # dynamic
 CONF_VAT = "btw"  # %
+CONF_PRICE_FACTOR, CONF_PRICE_FACTOR_FEED = "marktprijs_factor", "marktprijs_factor_terug"  # (punt 21) dynamic contract: factor on the market price, 1 = none
 CONF_STORAGE_FEE = "opslag"  # EUR/kWh excl. VAT supplier mark-up
 CONF_FEED_IN_FEE = "teruglever_toeslag"  # EUR/kWh added to the exchange price when feeding in
 CONF_FEED_IN_BONUS = "teruglever_bonus"  # % extra on a positive feed-in price in daytime
@@ -107,13 +122,12 @@ CONF_FEED_IN_MARKUP = "teruglever_opslag_pct"  # % on the market part of the fee
 CONF_CONTRACT_START = "contract_start"  # start date of the energy contract (YYYY-MM-DD, empty = unknown): the contract year of the totals
 CONF_FEED_IN_FIXED = "teruglever_vast"  # EUR/kWh fixed feed-in tariff, only used when Home Assistant's country is Germany
 CONF_COUNTRY = "prijs_land"  # the country the prices and the off-peak hours follow: "auto" = the country of Home Assistant
-CONF_SUPPLIER = "leverancier"  # the name of the energy supplier, free text, only shown (Pro calculates with the mark-up, not with the name)
+CONF_SUPPLIER = "leverancier"  # the name of the energy supplier, free text, Pro calculates with the amounts, not with the name; one exception: "Zonneplan" (the profile) puts the purchase fee on feed-in under the sun bonus from 2027
 COUNTRY_AUTO = "auto"
 COUNTRIES = ("nl", "be", "de", "at", "fr", "es", "fi")  # the countries with the euro, the only currency Pro prices in
 VAT_BY_COUNTRY: dict[str, float] = {"nl": 21.0, "be": 21.0, "de": 19.0, "at": 20.0, "fr": 20.0, "es": 21.0, "fi": 25.5}  # standard VAT rate in %, the start value of a NEW installation
-# Energy tax on electricity in EUR/kWh excl. VAT, the start value of a NEW installation (an existing installation keeps what it has; the tax changes every 1 January, so it can be changed).
-# Netherlands 2026: 0.0916 (first bracket). No source for the other countries: they start at 0.
-ENERGY_TAX_NEW: dict[str, float] = {"nl": 0.0916}
+# The energy tax of a new installation is empty (None): it follows the table TAXES per year. The old start value below is turned into empty once (migrate.energy_tax_follow).
+ENERGY_TAX_OLD_START: dict[str, float] = {"nl": 0.0916}
 
 
 def effective_country(settings: "dict[str, object]", ha_country: "str | None") -> str:
@@ -175,6 +189,12 @@ CONF_RULE_FEED_IN = "regel_terugleveren"
 CONF_RULE_PEAK = "regel_piekafvlakking"  # Flanders: keep the quarter average import under the target limit
 CONF_RULE_EV = "regel_auto"  # while the car charges the battery does not discharge (it may charge with solar surplus)
 CONF_EV_ON_W, CONF_EV_ON_S, CONF_EV_OFF_W, CONF_EV_OFF_MIN = "auto_aan_w", "auto_aan_s", "auto_uit_w", "auto_uit_min"  # when "the car charges" starts and stops
+CONF_EV_HOUSE = "bij_auto_laden"  # (punt 16) while the car charges: the batteries do not discharge (standard), or they still feed the house, never the car
+EV_HOUSE_OPTIONS = ["niet_ontladen", "huis"]
+EV_HOUSE_MARGE_W = 50.0  # the discharge stays this much under the house use without the car
+EV_HOUSE_START_S = 60.0  # nothing is discharged in the first minute of a charge: the charger meter runs behind while the car ramps up
+EV_HOUSE_VAST_S = 10.0  # the lowest house use of the last seconds counts: the meters are not read at the same moment
+CONF_AWAY_FROM, CONF_AWAY_TO = "afwezig_van", "afwezig_tot"  # (punt 17) away from home, both days included (YYYY-MM-DD, empty = not away)
 RULE_KEYS = (CONF_RULE_CHARGE, CONF_RULE_DISCHARGE, CONF_RULE_HOLD, CONF_RULE_FEED_IN, CONF_RULE_PEAK, CONF_RULE_EV)
 
 # ---- control settings (the settings tab "Regelinstellingen"): targets, zero-on-the-meter regulation
@@ -190,6 +210,8 @@ CONF_NOM_KI = "nom_ki"
 CONF_NOM_KD = "nom_kd"
 CONF_NOM_ERR_DAMP = "nom_demping_fout"  # % damping of the error signal
 CONF_NOM_OUT_DAMP = "nom_demping_uit"  # % damping of the output
+CONF_FIRST_DONE = "eerste_klaar"  # (12-12-2026, punt 15) False = a new installation whose first start was never finished: only the entities of the first start exist. Set once, never back. Missing = an installation from before: everything
+CONF_LAYOUT = "opzet_naar_behoefte"  # (12-12-2026, punt 15) True = a new installation: settings and sensors only for the batteries that are there (no empty second battery). Missing = as before
 CONF_SETUP_DONE = "setup_done"  # the first start in the panel is finished (a missing value counts as finished: entries made before the first start existed)
 CONF_WEAR_ROTATION = "slijtage_wissel"  # how often the unit that leads changes: "dag" (default) or "week" 
 CONF_EXP_CAPACITY = "experiment_capaciteit"  # show the experiment Capaciteit (button in the menu); the feature itself keeps working 
@@ -201,6 +223,7 @@ CONF_WEAR_ON = "slijtage_aan"  # balance the wear between battery units (shares 
 CONF_STEER_MODE = "stuurmodus"  # "schaduw" (default) | "sturen": the main switch. Not an option: the coordinator keeps the choice in Pro's own storage and applies it again after a restart (checks first).
 CONF_STEER_MT1 = "stuur_mt1"  # steer unit MT1 when Pro steers
 CONF_STEER_MT2 = "stuur_mt2"  # steer unit MT2: on by default like MT1
+PHASE_UNIT_KEYS = {u: f"fase_{u.lower()}" for u in UNIT_KEYS}  # per battery the phase it is on: weet_niet (Pro finds out with a test) | 1 | 2 | 3
 STEER_UNIT_KEYS = {u: f"stuur_{u.lower()}" for u in UNIT_KEYS}  # one switch per battery, on by default (a battery Pro found itself also needs its confirmation)
 # A battery Pro found by itself is only steered after the user confirmed it : the setting holds the device id of the battery that was confirmed for this unit
 # (empty = not confirmed = the battery stays in Shadow). A different battery behind the unit (another device) is not confirmed. The two units set up by hand are already confirmed.
@@ -234,7 +257,8 @@ RULES_PER_CONTRACT: dict[str, dict[str, bool]] = {
 # VAT (%) and energy tax (EUR/kWh excl. VAT) per country and year: what Pro fills in itself. Only values that are known; a missing year or amount is
 # never invented (then the user's value or the profile counts). Add the energy tax of a new year here once it is published (one number).
 TAXES: dict[str, dict[int, dict[str, float]]] = {
-    "nl": {2026: {"btw": 21.0, "energiebelasting": 0.09161}},  # energy tax 2026: 0.11085 incl. VAT = 0.09161 excl. (docs 11, hoofdstuk 11)
+    "nl": {2026: {"btw": 21.0, "energiebelasting": 0.09161},  # energy tax 2026: 0.11085 incl. VAT = 0.09161 excl. (docs 11, hoofdstuk 11)
+           2027: {"btw": 21.0, "energiebelasting": 0.08802}},  # 2027: 0.1065 incl. VAT = 0.08802 excl. (government amounts, mail Zonneplan 10-12-2026)
     "be": {2026: {"btw": 6.0}},
     "de": {2026: {"btw": 19.0}},
 }
@@ -245,22 +269,41 @@ def taxes(country: str | None, year: int) -> dict[str, float]:
     return dict(TAXES.get(str(country or "").lower(), {}).get(int(year), {}))
 
 
+def energy_tax_table(country: str | None) -> dict[int, float]:
+    """year -> energy tax (EUR/kWh excl. VAT) Pro knows for this country."""
+    return {y: v[CONF_ENERGY_TAX] for y, v in TAXES.get(str(country or "").lower(), {}).items() if CONF_ENERGY_TAX in v}
+
+
+def energy_tax_follows(value: object, country: str | None) -> bool:
+    """Does the stored setting follow the table: empty, or the amount of a known year (what a profile or Pro's own screen fills in). Without a table for the country: no."""
+    tab = energy_tax_table(country)
+    if not tab:
+        return False
+    if value in (None, ""):
+        return True
+    try:
+        return any(abs(float(value) - v) <= 1e-9 for v in tab.values())  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
 DEFAULTS: dict[str, object] = {
-    CONF_SENSOR_NET: "", CONF_SENSOR_SOLAR: "", CONF_SENSOR_EV: "", CONF_SENSOR_NET_OWN: "", CONF_SENSOR_SOLAR_OWN: "", CONF_SENSOR_EV_OWN: "", CONF_SENSOR_EV_ON: "", CONF_SENSOR_PEAK: "", CONF_SOLAR_TODAY: "", CONF_SOLAR_TOMORROW: "",
+    CONF_SENSOR_NET: "", CONF_SENSOR_SOLAR: "", CONF_SENSOR_EV: "", CONF_SENSOR_NET_OWN: "", CONF_SENSOR_SOLAR_OWN: "", CONF_SENSOR_EV_OWN: "", CONF_SENSOR_EV_ON: "", CONF_SENSOR_HP: "", CONF_SENSOR_PEAK: "", CONF_SOLAR_TODAY: "", CONF_SOLAR_TOMORROW: "",
     CONF_PRICE_SENSOR: "", CONF_PRICE_BASIS: BASIS_INCL, CONF_COUNTRY: COUNTRY_AUTO, CONF_SUPPLIER: "",
     **{unit_opt(u, f): 0 for u in UNIT_KEYS for f in UNIT_FIELDS if f != "standby_w"},  # (rendement: 0 = automatic)
+    **{k: "weet_niet" for k in PHASE_UNIT_KEYS.values()},
     **{unit_opt(u, "standby_w"): STANDBY_W_MARSTEK for u in UNIT_KEYS},  # standby use of a unit (W): what a resting battery draws is filtered out of the measured power (0 = no filter); 25 W for the Marstek units
     CONF_DEFAULT_POWER: 2500, CONF_ROUND_TRIP: 85, CONF_MIN_SPREAD: 10, CONF_SPREAD_AUTO: True, CONF_MARGIN: 0.3, CONF_RESERVE_KWH: 0.0,
     CONF_CONTRACT: CONTRACT_DYNAMIC, CONF_TARIFF: TARIFF_SINGLE, CONF_PRICE_FIXED: 0.30, CONF_PRICE_DAY: 0.35, CONF_PRICE_NIGHT: 0.25,
     CONF_FEED_IN_PRICE: 0.0,
-    CONF_VAT: 21.0, CONF_STORAGE_FEE: 0.0, CONF_FEED_IN_FEE: 0.02, CONF_FEED_IN_BONUS: 10.0, CONF_BONUS_FROM: 8, CONF_BONUS_TO: 17, CONF_BONUS_AUTO: False,
+    CONF_VAT: 21.0, CONF_PRICE_FACTOR: 1.0, CONF_PRICE_FACTOR_FEED: 1.0, CONF_STORAGE_FEE: 0.0, CONF_FEED_IN_FEE: 0.02, CONF_FEED_IN_BONUS: 10.0, CONF_BONUS_FROM: 8, CONF_BONUS_TO: 17, CONF_BONUS_AUTO: False,
     CONF_FEED_IN_FIXED: 0.077, CONF_ENERGY_TAX: 0.0, CONF_FEED_IN_MARKUP: 0.0, CONF_CONTRACT_START: "",
-    CONF_FIXED_KIND: "vast", CONF_FEED_FOLLOWS: False, CONF_OWN_BUY: "", CONF_OWN_SELL: "", CONF_FEED_FACTOR: 1.0, CONF_FEED_ADD_CT: 0.0, CONF_MAINT: "uit", CONF_FEED_BASIS: "automatisch", CONF_FEED_MONTHLY: 0.0, CONF_FEE_TIER_KWH: 0, CONF_FEE_ABOVE: 0.0, CONF_BONUS_ON: True, CONF_BONUS_POSITIVE: True, CONF_BONUS_CAP_KWH: 0, CONF_BONUS_YEAR: "kalender",
+    CONF_FIXED_KIND: "vast", CONF_FEED_FOLLOWS: False, CONF_OWN_BUY: "", CONF_OWN_SELL: "", CONF_FEED_FACTOR: 1.0, CONF_FEED_ADD_CT: 0.0, CONF_MAINT: "uit", CONF_PHASES: "weet_niet", CONF_FUSE: "niet_gekozen", CONF_FUSE_OWN: 25.0, CONF_FUSE_OK: False, CONF_FEED_BASIS: "automatisch", CONF_FEED_MONTHLY: 0.0, CONF_FEE_TIER_KWH: 0, CONF_FEE_ABOVE: 0.0, CONF_BONUS_ON: True, CONF_BONUS_POSITIVE: True, CONF_BONUS_CAP_KWH: 0, CONF_BONUS_YEAR: "kalender",
     CONF_BONUS_CAP_PRICE: 0.0, CONF_BONUS_BATTERY: True, CONF_FLOOR_ON: False, CONF_FLOOR: 0.0, CONF_EEG_NO_NEGATIVE: True, CONF_FEED_START_KWH: 0, CONF_NET_ON: False, CONF_NET_HIGH: 0.0, CONF_NET_LOW: 0.0, CONF_NET_FROM: 7, CONF_NET_TO: 23,
     CONF_FIXED_FEE: 0.0, CONF_FEED_LIMIT_PCT: 100, CONF_SOLAR_KWP: 0.0, CONF_SHOW_ALL: False, CONF_EMS_AANSLUITEN: False, CONF_EMS_GEVRAAGD: False,
     CONF_FLANDERS: False, CONF_CAP_TARIFF: 55, CONF_OWN_LIMIT: 0,
     CONF_RULE_CHARGE: True, CONF_RULE_DISCHARGE: True, CONF_RULE_HOLD: True, CONF_RULE_FEED_IN: True,
-    CONF_RULE_PEAK: True, CONF_RULE_EV: True, CONF_EV_ON_W: 1000, CONF_EV_ON_S: 60, CONF_EV_OFF_W: 500, CONF_EV_OFF_MIN: 3,
+    CONF_RULE_PEAK: True, CONF_RULE_EV: True, CONF_EV_HOUSE: "niet_ontladen", CONF_AWAY_FROM: "", CONF_AWAY_TO: "", CONF_EV_ON_W: 1000, CONF_EV_ON_S: 60, CONF_EV_OFF_W: 500, CONF_EV_OFF_MIN: 3,
     CONF_NOM_REGELAAR: "meter", CONF_NOM_ON: True, CONF_NOM_TARGET: 0, CONF_NOM_HYST: 30, CONF_NOM_IDLE: 5, CONF_NOM_KP: 0.3, CONF_NOM_KI: 0.3, CONF_NOM_KD: 0.1,
     CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_EXP_CAPACITY: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
     **{k: "" for k in CONFIRM_UNIT_KEYS.values()},
@@ -274,11 +317,11 @@ STEP_FIELDS: dict[str, list[str]] = {
     "vast": [CONF_TARIFF, CONF_FEED_IN_PRICE],
     "vast_enkel": [CONF_PRICE_FIXED],
     "vast_dubbel": [CONF_PRICE_DAY, CONF_PRICE_NIGHT],
-    "dynamisch": [CONF_PRICE_SENSOR, CONF_PRICE_BASIS, CONF_VAT, CONF_STORAGE_FEE, CONF_ENERGY_TAX, CONF_FEED_IN_FEE, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_BONUS_FROM,
+    "dynamisch": [CONF_PRICE_SENSOR, CONF_PRICE_BASIS, CONF_VAT, CONF_PRICE_FACTOR, CONF_PRICE_FACTOR_FEED, CONF_STORAGE_FEE, CONF_ENERGY_TAX, CONF_FEED_IN_FEE, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_BONUS_FROM,
                   CONF_BONUS_TO, CONF_FEED_IN_FIXED],
     "vlaanderen": [CONF_CAP_TARIFF, CONF_OWN_LIMIT, CONF_SENSOR_PEAK],
 }
-SELECT_OPTIONS: dict[str, list[str]] = {CONF_MAINT: MAINT_OPTIONS, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_WEAR_ROTATION: ["dag", "week"]}
+SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_WEAR_ROTATION: ["dag", "week"]}
 
 # the cautious start of a NEW installation: this power per battery until the user raises it, and no feeding in until the user switches it on
 VOORZICHTIG_W = 800

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import time
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
@@ -10,7 +11,7 @@ from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import ems_koppeling
+from . import ems_koppeling, ontbreekt
 from .const import CARD_VERSIONS_KEY, ISSUE_TRACKER, REPORT_URL, UNIT_KEYS, VERSION, unit_of_key
 from .coordinator import ProConfigEntry
 from .entity import ProEntity
@@ -49,21 +50,23 @@ SENSORS: tuple[ProSensorDescription, ...] = (
     # per unit: what Pro would have it do now, and the values in use (own setting, else own entity, else default)
     *(ProSensorDescription(key=f"{kind}_{u.lower()}", section=f"{kind}_{u.lower()}", icon="mdi:battery-sync" if kind == "eenheid" else "mdi:battery-heart-variant")
       for u in UNIT_KEYS for kind in ("eenheid", "grenzen")),
+    *(ProSensorDescription(key=f"fase_{u.lower()}", section=f"fase_{u.lower()}", icon="mdi:sine-wave") for u in UNIT_KEYS),
     *(ProSensorDescription(key=f"slijtage_{u.lower()}", section=f"slijtage_{u.lower()}", icon="mdi:battery-sync") for u in UNIT_KEYS),
     *(ProSensorDescription(key=f"bruikbaar_{u.lower()}", section=f"bruikbaar_{u.lower()}", icon="mdi:battery-heart-variant", native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
                            suggested_display_precision=2) for u in UNIT_KEYS),
     ProSensorDescription(key="maandpiek_nu", section="maandpiek_nu", icon="mdi:chart-line-variant", native_unit_of_measurement="kW", suggested_display_precision=2),  # Flanders: the peak of this month that counts (settings)
     ProSensorDescription(key="auto_bron", section="auto_bron", icon="mdi:ev-station"),
+    ProSensorDescription(key="fasebewaking", section="fasebewaking", icon="mdi:fuse"),  # phases and main fuse Pro goes by, and whether the guard holds back now
     ProSensorDescription(key="nom_leren", section="nom_leren", icon="mdi:school-outline"),  # the self-learning regulation: Lerend / Afgesteld with a quality word, and the learned values (shown only; status card and Expert)  # the source Pro uses now for "the car charges" (settings, sensors)
     ProSensorDescription(key="piekgrens_nu", section="piekgrens_nu", icon="mdi:speedometer", native_unit_of_measurement="kW", suggested_display_precision=2),  # Flanders: the limit Pro keeps the import under now
 )
 
 # Large or fast-changing attributes are read live by the card; they are not written to the recorder database.
-UNRECORDED = frozenset({"prijs_volgende_kwartieren", "meldingen", "punten", "kwartieren", "dagen", "eenheden", "berekend", "kosten_plan", "kosten_geen", "kosten_zelf",
+UNRECORDED = frozenset({"terug", "prijs_volgende_kwartieren", "meldingen", "punten", "kwartieren", "dagen", "eenheden", "berekend", "kosten_plan", "kosten_geen", "kosten_zelf",
                         "besparing_geen", "besparing_zelf", "doel_w", "reden_eenheid", "gestuurd", "actie", "nu_kwh", "cycli_30d", "uren_hoog_30d", "uren_laag_30d", "weging", "bewaarniveau", "drempelkosten", "eindwaarde", "eindlading", "stap",
                         "acties_log", "capaciteit", "contractjaar", "perioden", "beste_dag", "acties", "dagboek", "dagen_zonder", "maanden", "verstreken_s", "verbruikt_kwh", "toegestaan_w", "instellingen", "commandos", "eenheden", "nom", "tijdschema", "redenen", "setpoint_w", "regels", "vergelijking", "leren", "onder_kwh", "bruikbaar",
                         "werkelijk_laden", "werkelijk_ontladen", "stroom", "historie", "net_in_max", "net_uit_max", "rest", "prijs", "kwartieren", "totaal", "tijd", "net_w", "zon_w", "huis_w", "ev_w", "batterij_w", "zelfvoorziening_pct", "referentie", "bronnen", "gevonden", "via_ems", "terugval", "auto",
-                        "huis_periodes", "huis_blokken", "samen", "standby_w", "per_batterij", "dure_uren", "ems", "laatst_berekend", "bron_tot", "uitbreidingen", "laatste_uitvoering", "laatste_succes", "foutmelding", "duur", "kaarten", "rapport", "nom_strak", "nom_dagen", "nom_leren", "nom_uren", "nom_regel", "nom_uitleg", "nom_situaties", "log", "waarden", "standaard", "grenzen"})
+                        "huis_periodes", "huis_blokken", "samen", "standby_w", "per_batterij", "dure_uren", "ems", "laatst_berekend", "bron_tot", "uitbreidingen", "laatste_uitvoering", "laatste_succes", "foutmelding", "duur", "kaarten", "rapport", "nom_strak", "nom_dagen", "nom_leren", "nom_uren", "nom_regel", "nom_uitleg", "nom_situaties", "log", "waarden", "standaard", "grenzen", "laatste_ingreep"})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -100,6 +103,7 @@ class ProSensor(ProEntity, SensorEntity):
             attrs["rapport_gemaakt"] = getattr(self.coordinator, "report_made", None)  # when the report was last opened (None = not since the start)
             attrs["meld_url"] = ISSUE_TRACKER + "/new"  # where the window Rapport en back-up sends a message (bug, wish, new device)
             attrs["versie"] = VERSION
+            attrs["ontbreekt"] = ontbreekt.codes(self.coordinator, time.time())  # the card on top of the dashboard says this in plain words
         return attrs or None
 
     @property

@@ -1,4 +1,4 @@
-"""Batterijplan Pro (1.0.1, shadow mode): an optimal battery plan next to the previous version.
+"""Batterijplan Pro (1.0.2, shadow mode): an optimal battery plan next to the previous version.
 
 Pro calculates the best plan over the whole price window and compares, per quarter, what it would have done with what
 really happened. It controls NOTHING: no service call, no write to a battery, ESPHome or another controller entity. It runs next to
@@ -104,6 +104,7 @@ def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
 
     new = {**new, **migrate.carried_over(new)}  # the old threshold becomes the price difference
     new = {**new, **migrate.nom_regelaar(new)}  # the dead zone of the regulation: 30 -> 15 W (v2, 23-11), 15 -> 30 W (v3, 25-11: the regulation on the meter only), each once
+    new = {**new, **migrate.energy_tax_follow(new, hass.config.country)}  # (12-12-2026) Pro's own energy tax amounts become empty: they follow the table per year
     clean = migrate.without_retired(new)  # the values of settings that no longer exist leave the entry, their entities leave the registry (once)
     _drop_retired_entities(hass, entry)
     data_schoon = migrate.without_retired(dict(entry.data))  # the same values in the data of the entry (a new installation writes its start values there)
@@ -143,16 +144,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry) -> bool:
 
 
 def _register_services(hass: HomeAssistant) -> None:
-    """Two services of Pro, both only for Pro's own records: ``batterijplan_pro.apparaten`` (the devices the user adds, apparaten.py) and ``batterijplan_pro.meldingen`` (the choices for the messages
-    to the mobile app and a test message, meldingen.py). Neither writes anything to a battery; they only reach the coordinator."""
+    """Services of Pro, all only for Pro's own records: ``batterijplan_pro.afwezig`` / ``afwezig_stop`` (away from-to, punt 17), ``batterijplan_pro.apparaten`` (the devices the user adds, apparaten.py) and ``batterijplan_pro.meldingen`` (the choices for the messages
+    to the mobile app and a test message, meldingen.py). Neither writes anything to a battery; they only reach the coordinator. Both change Pro's records, so only administrators may call them."""
     import voluptuous as vol
+    from homeassistant.helpers.service import async_register_admin_service
 
     def _runtime() -> Any:
         entry = next((e for e in hass.config_entries.async_entries(DOMAIN) if getattr(e, "runtime_data", None) is not None), None)
         return None if entry is None else entry.runtime_data
 
+    if not hass.services.has_service(DOMAIN, "afwezig"):
+
+        async def _handle_afwezig(call: Any) -> None:
+            coord = _runtime()
+            if coord is None:
+                return
+            van, tot = str(call.data["van"]), str(call.data.get("tot") or "")
+            try:
+                await coord.async_afwezig(van, tot)
+            except ValueError as err:
+                from homeassistant.exceptions import ServiceValidationError
+
+                raise ServiceValidationError(str(err)) from err
+
+        async def _handle_afwezig_stop(call: Any) -> None:
+            coord = _runtime()
+            if coord is not None:
+                await coord.async_afwezig("", "")
+
+        async_register_admin_service(hass, DOMAIN, "afwezig", _handle_afwezig, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
+        async_register_admin_service(hass, DOMAIN, "afwezig_stop", _handle_afwezig_stop, schema=vol.Schema({}))
     if not hass.services.has_service(DOMAIN, "apparaten"):
-        acts = ["eigen_toevoegen", "eigen_verwijderen", "teken", "modbus_instellen", "modbus_verwijderen", "simulatie"]
+        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "modbus_instellen", "modbus_verwijderen", "simulatie"]
 
         async def _handle(call: Any) -> None:
             coord = _runtime()
@@ -162,7 +185,7 @@ def _register_services(hass: HomeAssistant) -> None:
             if problems:
                 _LOGGER.warning("Batterijplan Pro: devices %s not done: %s", call.data["actie"], ", ".join(problems))
 
-        hass.services.async_register(DOMAIN, "apparaten", _handle, schema=vol.Schema({vol.Required("actie"): vol.In(acts), vol.Optional("gegevens"): dict}))
+        async_register_admin_service(hass, DOMAIN, "apparaten", _handle, schema=vol.Schema({vol.Required("actie"): vol.In(acts), vol.Optional("gegevens"): dict}))
     if not hass.services.has_service(DOMAIN, "meldingen"):
         async def _handle_meldingen(call: Any) -> None:
             coord = _runtime()
@@ -172,7 +195,7 @@ def _register_services(hass: HomeAssistant) -> None:
             if problems:
                 _LOGGER.warning("Batterijplan Pro: messages %s not done: %s", call.data["actie"], ", ".join(problems))
 
-        hass.services.async_register(DOMAIN, "meldingen", _handle_meldingen, schema=vol.Schema({vol.Required("actie"): vol.In(["instellen", "test"]), vol.Optional("gegevens"): dict}))
+        async_register_admin_service(hass, DOMAIN, "meldingen", _handle_meldingen, schema=vol.Schema({vol.Required("actie"): vol.In(["instellen", "test"]), vol.Optional("gegevens"): dict}))
 
 
 async def _settings_changed(hass: HomeAssistant, entry: ProConfigEntry) -> None:

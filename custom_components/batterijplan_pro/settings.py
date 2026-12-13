@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover
 
 # keys whose change needs a reload (sources that are tracked, the battery adapter built at start); every other change is applied live
 RELOAD_KEYS = (C.CONF_SENSOR_NET, C.CONF_SENSOR_SOLAR, C.CONF_SENSOR_EV, C.CONF_SENSOR_EV_ON, C.CONF_SENSOR_NET_OWN, C.CONF_SENSOR_SOLAR_OWN, C.CONF_SENSOR_EV_OWN, C.CONF_SOLAR_TODAY, C.CONF_SOLAR_TOMORROW, C.CONF_PRICE_SENSOR, C.CONF_OWN_BUY, C.CONF_OWN_SELL,
-               C.CONF_DEFAULT_POWER, C.CONF_COUNTRY, C.CONF_EMS_AANSLUITEN)
+               C.CONF_DEFAULT_POWER, C.CONF_COUNTRY, C.CONF_EMS_AANSLUITEN, C.CONF_FIRST_DONE)
 
 
 @dataclass(frozen=True)
@@ -49,12 +49,15 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     # the main switch: Shadow (default) / Steer; not an option: the coordinator keeps the choice in Pro's own storage and applies it after a restart
     SettingDef(C.CONF_STEER_MODE, "select", "mdi:steering", runtime=True),
     SettingDef(C.CONF_WEAR_ON, "switch", "mdi:battery-sync"), SettingDef(C.CONF_WEAR_COUNT, "switch", "mdi:battery-clock"), SettingDef(C.CONF_EXP_CAPACITY, "switch", "mdi:flask-outline"), SettingDef(C.CONF_EXP_WEAR, "switch", "mdi:flask-outline"), SettingDef(C.CONF_SPREAD_AUTO, "switch", "mdi:auto-fix"), SettingDef(C.CONF_BONUS_AUTO, "switch", "mdi:weather-sunset-up"), SettingDef(C.CONF_WEAR_ROTATION, "select", "mdi:calendar-sync"), SettingDef(C.CONF_SETUP_DONE, "switch", "mdi:flag-checkered"),
+    *(SettingDef(C.PHASE_UNIT_KEYS[u], "select", "mdi:sine-wave") for u in C.UNIT_KEYS),
     *(SettingDef(C.STEER_UNIT_KEYS[u], "switch", "mdi:battery-check" if u == "MT1" else "mdi:battery-check-outline") for u in C.UNIT_KEYS),
     *(SettingDef(C.CONFIRM_UNIT_KEYS[u], "text", "mdi:shield-check" if u == "MT1" else "mdi:shield-check-outline", text_kind="vrij") for u in C.UNIT_KEYS),
     # texts: sources
     SettingDef(C.CONF_SENSOR_NET, "text", "mdi:transmission-tower"), SettingDef(C.CONF_SENSOR_SOLAR, "text", "mdi:solar-power"),
+    SettingDef(C.CONF_SENSOR_HP, "text", "mdi:heat-pump"),
     SettingDef(C.CONF_SENSOR_EV, "text", "mdi:ev-station"), SettingDef(C.CONF_SENSOR_EV_ON, "text", "mdi:ev-plug-type2", domains=("binary_sensor", "input_boolean")), SettingDef(C.CONF_SOLAR_TODAY, "text", "mdi:weather-sunny"),
     SettingDef(C.CONF_SOLAR_TOMORROW, "text", "mdi:weather-sunny-alert"), SettingDef(C.CONF_PRICE_SENSOR, "text", "mdi:currency-eur"),
+    SettingDef(C.CONF_AWAY_FROM, "text", "mdi:bag-suitcase-outline", text_kind="datum"), SettingDef(C.CONF_AWAY_TO, "text", "mdi:home-import-outline", text_kind="datum"),
     SettingDef(C.CONF_CONTRACT_START, "text", "mdi:calendar-start", text_kind="datum"), SettingDef(C.CONF_SUPPLIER, "text", "mdi:domain", text_kind="vrij"),
     SettingDef(C.CONF_SENSOR_PEAK, "text", "mdi:chart-line-variant"), SettingDef(C.CONF_OWN_BUY, "text", "mdi:cash-minus"), SettingDef(C.CONF_OWN_SELL, "text", "mdi:cash-plus"), SettingDef(C.CONF_SENSOR_NET_OWN, "text", "mdi:transmission-tower-off"), SettingDef(C.CONF_SENSOR_SOLAR_OWN, "text", "mdi:solar-power-variant"), SettingDef(C.CONF_SENSOR_EV_OWN, "text", "mdi:ev-station"),
     # numbers: battery
@@ -72,11 +75,14 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_CONTRACT, "select", "mdi:file-document-outline"), SettingDef(C.CONF_TARIFF, "select", "mdi:clock-time-eight-outline"),
     SettingDef(C.CONF_PRICE_BASIS, "select", "mdi:percent"), SettingDef(C.CONF_COUNTRY, "select", "mdi:earth"),
     SettingDef(C.CONF_FLANDERS, "switch", "mdi:flag"),
+    # the connection: phases, main fuse and the responsibility of the user (the guard per phase)
+    SettingDef(C.CONF_PHASES, "select", "mdi:sine-wave"), SettingDef(C.CONF_FUSE, "select", "mdi:fuse"),
+    _n(C.CONF_FUSE_OWN, "mdi:fuse", "A", 6, 250, 1), SettingDef(C.CONF_FUSE_OK, "switch", "mdi:check-decagram-outline"),
     # numbers: fixed contract (step 0.00001: prices have five decimals)
     _n(C.CONF_PRICE_FIXED, "mdi:currency-eur", EUR, 0, 2, 0.00001), _n(C.CONF_PRICE_DAY, "mdi:white-balance-sunny", EUR, 0, 2, 0.00001),
     _n(C.CONF_PRICE_NIGHT, "mdi:weather-night", EUR, 0, 2, 0.00001), _n(C.CONF_FEED_IN_PRICE, "mdi:transmission-tower-export", EUR, 0, 1, 0.00001),
     # numbers: dynamic contract
-    _n(C.CONF_VAT, "mdi:percent", "%", 0, 30, 0.5), _n(C.CONF_STORAGE_FEE, "mdi:plus-circle-outline", EUR, 0, 0.5, 0.00001),
+    _n(C.CONF_VAT, "mdi:percent", "%", 0, 30, 0.5), _n(C.CONF_PRICE_FACTOR, "mdi:close", "", 0, 3, 0.001), _n(C.CONF_PRICE_FACTOR_FEED, "mdi:close", "", 0, 3, 0.001), _n(C.CONF_STORAGE_FEE, "mdi:plus-circle-outline", EUR, 0, 0.5, 0.00001),
     _n(C.CONF_ENERGY_TAX, "mdi:bank", EUR, 0, 0.5, 0.00001), _n(C.CONF_FEED_IN_MARKUP, "mdi:percent-outline", "%", -50, 100, 0.1),
     _n(C.CONF_FEED_IN_FEE, "mdi:transmission-tower-export", EUR, -0.5, 0.5, 0.00001), _n(C.CONF_FEED_IN_BONUS, "mdi:percent", "%", 0, 50, 1),
     _n(C.CONF_BONUS_FROM, "mdi:weather-sunny", "h", 0, 23, 1), _n(C.CONF_BONUS_TO, "mdi:weather-sunset", "h", 1, 24, 1),
@@ -103,6 +109,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_RULE_HOLD, "switch", "mdi:battery-lock"), SettingDef(C.CONF_RULE_FEED_IN, "switch", "mdi:transmission-tower-export"),
     SettingDef(C.CONF_RULE_PEAK, "switch", "mdi:chart-areaspline"),
     SettingDef(C.CONF_RULE_EV, "switch", "mdi:ev-station"),
+    SettingDef(C.CONF_EV_HOUSE, "select", "mdi:home-battery-outline"),
     _n(C.CONF_EV_ON_W, "mdi:ev-plug-type2", "W", 100, 12000, 50), _n(C.CONF_EV_ON_S, "mdi:timer-play-outline", "s", 0, 600, 5),
     _n(C.CONF_EV_OFF_W, "mdi:ev-plug-type2", "W", 0, 12000, 50), _n(C.CONF_EV_OFF_MIN, "mdi:timer-stop-outline", "min", 0, 30, 1),
     # zero-on-the-meter regulation
@@ -115,6 +122,20 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
 )
 BY_KEY = {d.key: d for d in SETTING_DEFS}
 BY_PLATFORM: dict[str, tuple[SettingDef, ...]] = {p: tuple(d for d in SETTING_DEFS if d.platform == p) for p in ("number", "select", "switch", "text")}
+
+
+# (12-12-2026, punt 15) what the first start in the panel reads and writes; a new installation gets only these until the first start is finished (per battery: steer, confirm and the two power limits)
+FIRST_START = ("contract_soort", "tarief", "prijs_basis", "prijs_land", "stuurmodus", "setup_done", "vlaanderen", "sensor_net", "sensor_zon", "sensor_ev", "sensor_warmtepomp", "prijs_sensor", "leverancier",
+               "prijs_dag", "prijs_nacht", "prijs_vast", "terugleverprijs_vast", "opslag", "energiebelasting", "btw", "teruglever_toeslag", "teruglever_opslag_pct", "capaciteitstarief", "eigen_grens",
+               "aansluiting_fasen", "hoofdzekering", "hoofdzekering_eigen", "zekering_bevestigd", "marktprijs_factor", "marktprijs_factor_terug")
+FIRST_START_UNIT = ("max_laden_w", "max_ontladen_w")
+
+
+def in_first_start(key: str) -> bool:
+    unit = C.unit_of_key(key)
+    if unit:
+        return key in (C.STEER_UNIT_KEYS[unit], C.CONFIRM_UNIT_KEYS[unit]) or key in tuple(C.unit_opt(unit, f) for f in FIRST_START_UNIT)
+    return key in FIRST_START
 
 
 def for_units(platform: str, units: Any) -> tuple[SettingDef, ...]:
@@ -154,12 +175,13 @@ def validate(d: SettingDef, value: Any) -> Any:
 # the settings whose every change goes into Pro's action log with who did it: the contract (steps 1 and 2) and the six rules
 CONTRACT_LOG_KEYS: tuple[str, ...] = (
     C.CONF_CONTRACT, C.CONF_FIXED_KIND, C.CONF_CONTRACT_START, C.CONF_SUPPLIER, C.CONF_TARIFF, C.CONF_PRICE_FIXED, C.CONF_PRICE_DAY, C.CONF_PRICE_NIGHT, C.CONF_FEED_IN_PRICE,
-    C.CONF_PRICE_BASIS, C.CONF_COUNTRY, C.CONF_VAT, C.CONF_STORAGE_FEE, C.CONF_ENERGY_TAX, C.CONF_FEED_BASIS, C.CONF_FEED_IN_FEE, C.CONF_FEE_TIER_KWH, C.CONF_FEE_ABOVE,
+    C.CONF_PRICE_BASIS, C.CONF_COUNTRY, C.CONF_VAT, C.CONF_PRICE_FACTOR, C.CONF_PRICE_FACTOR_FEED, C.CONF_STORAGE_FEE, C.CONF_ENERGY_TAX, C.CONF_FEED_BASIS, C.CONF_FEED_IN_FEE, C.CONF_FEE_TIER_KWH, C.CONF_FEE_ABOVE,
     C.CONF_FEED_IN_MARKUP, C.CONF_FEED_MONTHLY, C.CONF_FEED_IN_FIXED, C.CONF_FEED_FOLLOWS, C.CONF_FEED_FACTOR, C.CONF_FEED_ADD_CT, C.CONF_OWN_BUY, C.CONF_OWN_SELL, C.CONF_MAINT, C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO,
     C.CONF_BONUS_POSITIVE, C.CONF_BONUS_CAP_KWH, C.CONF_BONUS_YEAR, C.CONF_BONUS_CAP_PRICE, C.CONF_BONUS_BATTERY, C.CONF_FEED_START_KWH, C.CONF_FLOOR_ON, C.CONF_FLOOR,
     C.CONF_EEG_NO_NEGATIVE, C.CONF_FEED_LIMIT_PCT, C.CONF_SOLAR_KWP, C.CONF_NET_ON, C.CONF_NET_HIGH, C.CONF_NET_LOW, C.CONF_NET_FROM, C.CONF_NET_TO, C.CONF_FIXED_FEE,
     C.CONF_FLANDERS, C.CONF_CAP_TARIFF,
-    C.CONF_RULE_CHARGE, C.CONF_RULE_HOLD, C.CONF_RULE_DISCHARGE, C.CONF_RULE_FEED_IN, C.CONF_RULE_PEAK, C.CONF_RULE_EV,
+    C.CONF_PHASES, C.CONF_FUSE, C.CONF_FUSE_OWN, C.CONF_FUSE_OK,  # who chose the main fuse and confirmed, and when
+    C.CONF_RULE_CHARGE, C.CONF_RULE_HOLD, C.CONF_RULE_DISCHARGE, C.CONF_RULE_FEED_IN, C.CONF_RULE_PEAK, C.CONF_RULE_EV, C.CONF_EV_HOUSE,
 )
 DOOR_KEY = f"{C.DOMAIN}_door"  # hass.data: the writes that are on their way, per entry (who and why), and the contexts other apps put their name on
 
@@ -221,6 +243,8 @@ async def async_set_settings(hass: Any, entry: Any, values: dict[str, Any], door
     if not values:
         return
     old = {**dict(entry.data), **dict(entry.options)}
+    if old.get(C.CONF_FIRST_DONE) is False and values.get(C.CONF_SETUP_DONE):  # (punt 15) the first start of a new installation is finished: marked once; it is a reload key, so all entities come
+        values = {**values, C.CONF_FIRST_DONE: True}
     rules = rules_for_switch(old, values) if couple else {}
     note_writer(hass, entry.entry_id, values, door)
     if rules:

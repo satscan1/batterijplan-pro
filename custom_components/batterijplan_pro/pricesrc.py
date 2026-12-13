@@ -16,9 +16,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from .prices import LIST_ATTRS
+    from .prices import LIST_ATTRS, be_layout
 except ImportError:  # pragma: no cover
-    from prices import LIST_ATTRS  # type: ignore[no-redef]
+    from prices import LIST_ATTRS, be_layout  # type: ignore[no-redef]
 
 try:  # package import (Home Assistant) or flat import (offline tests)
     from . import tijd
@@ -45,6 +45,8 @@ SOURCES: tuple[Source, ...] = (
     Source("energidataservice", "Energi Data Service", ("energidataservice", "energi_data_service"), True, ("raw_today",)),
     Source("epex_spot", "EPEX Spot", ("epex_spot",), True, ("data",)),
     Source("entsoe", "ENTSO-e", ("entsoe", "entso_e"), True, ("prices_today", "prices")),
+    Source("be_electricity", "be_electricity_prices", ("be_electricity_prices",), True, ("today",)),
+    Source("zonneplan", "Zonneplan", ("zonneplan_one",), True, ("forecast",)),
     Source("nordpool_officieel", "Nord Pool (officieel)", ("nordpool",), False, action="nordpool.get_prices_for_date"),
     Source("energyzero", "EnergyZero", ("energyzero", "anwb_energie"), False, action="energyzero.get_energy_prices"),
     Source("easyenergy", "EasyEnergy", ("easyenergy",), False, action="easyenergy.get_energy_usage_prices"),
@@ -56,7 +58,7 @@ _NOW = re.compile(r"current_hour_price|current_price|price_now|current_electrici
 
 def has_list(attrs: dict[str, Any]) -> bool:
     """Does a sensor carry a price list in one of the known layouts?"""
-    return any(isinstance(attrs.get(a), (list, tuple)) and len(attrs.get(a)) > 0 for pair in LIST_ATTRS for a in pair)
+    return any(isinstance(attrs.get(a), (list, tuple)) and len(attrs.get(a)) > 0 for pair in LIST_ATTRS for a in pair) or be_layout(attrs)
 
 
 def detect(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -67,6 +69,10 @@ def detect(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for s in SOURCES:
             if e.get("platform") not in s.platforms or s.key in found:
                 continue
+            if s.key == "zonneplan" and "kwh" not in str(attrs.get("unit_of_measurement") or "").lower():
+                continue  # not the gas prices
+            if s.key == "be_electricity" and not be_layout(attrs, ("all_in",)):
+                continue  # not the injection prices
             # does this sensor carry the price list of a readable source of the same integration? Then it is that source (Nord Pool from HACS), never the action-only one
             listed = any(a in attrs for r in SOURCES if r.readable and e.get("platform") in r.platforms for a in r.attrs)
             if s.readable and not any(a in attrs for a in s.attrs) or (not s.readable and listed):
@@ -79,7 +85,8 @@ def best(found: list[dict[str, Any]], chosen: str = "") -> str:
     """The sensor Pro reads: the one you chose (any sensor with a price list, also your own), else the first readable source found, else the first source that is read through an action, else nothing."""
     if chosen:
         return chosen
-    return next((f["sensor"] for f in found if f["leesbaar"]), next((f["sensor"] for f in found), ""))
+    found = sorted(found, key=lambda f: f["key"] == "zonneplan")  # Zonneplan never takes over from a source an installation already used (also not from one read through an action)
+    return next((f["sensor"] for f in found if f["leesbaar"] and f["key"] != "zonneplan"), next((f["sensor"] for f in found), ""))
 
 
 def action_source(found: list[dict[str, Any]], platform: str, attrs: dict[str, Any]) -> str:
@@ -103,6 +110,40 @@ BASIS_HINT = {"energyzero": "incl", "easyenergy": "incl", "tibber": "all-in", "n
 def source_of(found: list[dict[str, Any]], sensor: str) -> str:
     """The key of the source behind a sensor: a found source, or ``eigen`` for a sensor of your own."""
     return next((f["key"] for f in found if f["sensor"] == sensor), OWN if sensor else "")
+
+
+_NIET_INKOOP = ("injection", "injectie", "feed", "teruglever", "terug_", "export", "sell", "injectie", "einspeis", "return", "compensation", "vergoeding", "gas")
+
+
+def generic(items: list[tuple[str, dict[str, Any]]]) -> list[str]:
+    """Other sensors with a price list per kWh in an attribute (a template sensor, another integration), by their unit: the last place to look when the source in use fails. A name that says feed-in or gas
+    never counts. ``items``: (entity id, attributes)."""
+    out = []
+    for eid, a in items:
+        unit = str(a.get("unit_of_measurement") or "").lower().replace(" ", "")
+        money = unit.startswith(("\u20ac", "eur", "ct", "cent", "c/")) and unit.endswith(("/kwh", "/mwh"))
+        if money and has_list(a) and not eid.startswith("sensor.batterijplan") and not any(w in eid for w in _NIET_INKOOP):
+            out.append(eid)
+    return sorted(out)
+
+
+# ---- why there is no price (punt 27): for the briefing and the report
+_WAAROM = {
+    "geen_bron": ("Pro vindt geen prijsbron.", "Pro finds no price source.", "Pro findet keine Preisquelle."),
+    "weg": ("De prijssensor {naam} bestaat niet of is niet beschikbaar.", "The price sensor {naam} does not exist or is not available.", "Der Preissensor {naam} existiert nicht oder ist nicht verf\u00fcgbar."),
+    "geen_lijst": ("De sensor {naam} heeft geen prijslijst die Pro kan lezen.", "The sensor {naam} has no price list Pro can read.", "Der Sensor {naam} hat keine Preisliste, die Pro lesen kann."),
+    "oud": ("De sensor {naam} geeft alleen oude prijzen.", "The sensor {naam} only gives old prices.", "Der Sensor {naam} liefert nur alte Preise."),
+    "actie": ("De prijzen ophalen bij {naam} lukt niet.", "Fetching the prices from {naam} fails.", "Die Preise von {naam} lassen sich nicht abrufen."),
+}
+_DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Controleer de prijsintegratie in Home Assistant, of kies bij Instellingen, onder Sensoren, een andere sensor met een prijslijst.",
+         "That is why there is no plan. Pro tries again every few minutes. Check the price integration in Home Assistant, or choose another sensor with a price list in Settings, under Sensors.",
+         "Deshalb gibt es keinen Plan. Pro versucht es alle paar Minuten erneut. Pr\u00fcfe die Preisintegration in Home Assistant, oder w\u00e4hle unter Einstellungen, Sensoren, einen anderen Sensor mit Preisliste.")
+
+
+def no_price_text(code: str, naam: str = "") -> dict[str, str]:
+    """{nl, en, de}: why there is no plan and what the user can do."""
+    w = _WAAROM.get(code, _WAAROM["geen_bron"])
+    return {lg: f"{w[i].format(naam=naam)} {_DOEN[i]}" for i, lg in enumerate(("nl", "en", "de"))}
 
 
 # ---- the action of the sources that are not readable (described only, see the top of this file)

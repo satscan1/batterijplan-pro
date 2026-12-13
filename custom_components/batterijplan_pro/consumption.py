@@ -1,4 +1,4 @@
-"""Consumption learning (7 days, per hour of day) and forecast quality (no Home Assistant imports). Own module of Batterijplan Pro.
+"""Consumption learning (rough from 3 days, good from 7, per hour of day) and forecast quality (no Home Assistant imports). Own module of Batterijplan Pro.
 
 What is learned:
 - ``uur``: expected house consumption in W per hour of the day. Up to 28 measurements per hour
@@ -58,7 +58,7 @@ class Profile:
     @property
     def state(self) -> str:
         d = min(self.n) // 4 if len(self.n) == 24 else 0
-        return "prima" if d >= 7 else ("grof" if d >= 4 else "aan het leren")
+        return "prima" if d >= 7 else ("grof" if d >= 3 else "aan het leren")  # (03-12-2026) rough from 3 whole days (was 4), good from 7
 
 
 def update(prev: Profile, when: datetime, v: float) -> Profile:
@@ -123,9 +123,10 @@ class StepAverage:
 
     def __init__(self, window: float = 900.0) -> None:
         self.window = window
-        self._s: list[tuple[float, float]] = []  # (time, value) from which the value holds
+        self._s: list[tuple[float, float | None]] = []  # (time, value) from which the value holds
 
-    def add(self, t: float, value: float) -> None:
+    def add(self, t: float, value: float | None) -> None:
+        """``None`` = from here the time does not count (punt 19: the house use is not known right)."""
         self._s.append((t, value))
         cutoff = t - 2 * self.window
         while len(self._s) > 2 and self._s[1][0] < cutoff:
@@ -140,9 +141,11 @@ class StepAverage:
         for i, (t, v) in enumerate(self._s):
             end = self._s[i + 1][0] if i + 1 < len(self._s) else now
             a, b = max(t, start), min(end, now)
-            if b > a:
+            if b > a and v is not None:
                 total += v * (b - a)
                 covered += b - a
         if covered <= 0:
             return self._s[-1][1]
+        if covered < self.window / 2 and any(v is None and t > start - self.window for t, v in self._s):
+            return None  # too little of the window left to learn from
         return total / covered

@@ -400,7 +400,7 @@ def _spec_other(key: str, f: "Found", prof: Any, ov: "dict[str, str]") -> UnitSp
     e = f.entities
     sign = ov.get("teken_batterijvermogen") or prof.teken_batterijvermogen
     ctl = {r: v for r, v in e.items() if v and r.startswith("ctl_")}
-    ext = UnitExt(profiel=prof.key, soort=prof.soort, schrijfwijze=prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
+    ext = UnitExt(profiel=prof.key, soort=prof.soort_nu, schrijfwijze=prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
                   power_sign={"+laden": 1.0, "-laden": -1.0}.get(sign, 0.0), ctl=ctl, opties=dict(prof.opties), diensten=dict(prof.diensten),
                   teken_instelpunt=ov.get("teken_instelpunt") or prof.teken_instelpunt, eenheid_besturing_w=prof.eenheid_besturing_w, leverancier=prof.leverancier,
                   extra={**{r: v for r, v in e.items() if v and r in ("status", "huis_uit_w")}, "device_id": f.device_id})

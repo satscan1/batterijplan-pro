@@ -137,6 +137,8 @@ class ShadowBook:
         else:
             row.update({"cz": round(grid_cost(need, q["buy"], q["sell"], sol), 5), "cg": None, "ga": None, "gl": None})
         fz = self.frozen
+        if fz is not None and int(fz["t"]) == t and fz.get("level") is not None:  # (13-12-2026) what the followed plan expected the real battery to hold at the END of this quarter: the dashed line of the past in the chart
+            row["vw"] = round(float(fz["level"]), 3)
         if fz is not None and int(fz["t"]) == t and self.sim_level is not None:
             lvl, ac_in, ac_out = apply_decision(self.sim_level, float(fz["dk"]), spec)
             pn = need + ac_in - ac_out

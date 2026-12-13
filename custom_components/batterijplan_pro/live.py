@@ -189,7 +189,7 @@ def modus(intent: Any) -> str | None:
         return None
     m = getattr(intent, "mode", None)
     why = set(getattr(intent, "reasons", None) or ())
-    if "auto_laadt" in why:
+    if "auto_laadt" in why or "auto_huis" in why:
         return "auto_laadt"
     if m == "laden_net" and "soc_onder" not in why:
         return "laden_net"

@@ -68,6 +68,12 @@ MARSTEK = Brand(  # built from the Marstek profiles (profielen.py, klus G): the 
     MARSTEK_ALT, re.compile(r"marstek|venus|hm2mqtt|hame_?relay"), ("esphome", "mqtt"),
 )
 BRANDS: tuple[Brand, ...] = (MARSTEK,)
+# The Marstek integrations that are recognised by the entity registry (platform and key per device), whatever the language or the name of the device. No control role: what is found this way is only read.
+MARSTEK_REGISTER = profielen.Reg(("marstek_modbus", "marstek", "marstek_local_api"), "", False, ("soc", "power"), {
+    "soc": ("sensor", ("battery_soc",)), "power": ("sensor", ("battery_power",)), "total": ("sensor", ("battery_total_energy",)),
+    "cutoff": ("number", ("discharging_cutoff_capacity",)), "max_charge": ("number", ("max_charge_power",)), "max_discharge": ("number", ("max_discharge_power",)),
+    "energy_in": ("sensor", ("total_charging_energy",)), "energy_out": ("sensor", ("total_discharging_energy",))})
+PLUS_IS_LADEN = ("marstek_local_api",)  # its source says plus = charging; of the other two the sign is not proven, so the user can turn it round
 TYPE_MAX_W: dict[str, float] = profielen.marstek_type_max_w()  # (Venus E v3: 2500 W) highest charge and discharge power per type (W): only what is certain; used when the power-limit entity has no ``max`` attribute
 _KWH_IN_NAME = re.compile(r"(?:^|_)(\d{1,2})_(\d{1,3})_?kwh(?:$|_)")
 
@@ -85,6 +91,7 @@ class Found:
     entities: dict[str, str | None] = field(default_factory=dict)
     profiel: str | None = None  # key of the profile (profielen.py) of a battery found in the entity registry; None for Marstek (found by the end of the entity id)
     profiel_obj: Any = field(default=None, repr=False, compare=False)  # the profile itself, for a device the user described (it has no key in profielen.PROFILES); never shown
+    nieuw: bool = False  # found only by a way that is newer than the others: it takes its unit key after the batteries that were found before, so no key moves to another battery
     vermogen_bron: str | None = None  # "alt": the power entity was found by the registry words (for example ``combined_power``): its sign is then not certain and the user can turn it round
 
     @property
@@ -130,20 +137,39 @@ def find(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usa
     for dev_id, ents in per_dev.items():
         dev = devices.get(dev_id) or {}
         for b in brands:
+            via = [e for e in ents if e.get("platform") in MARSTEK_REGISTER.platforms] if b.key == "marstek" else []
             got: dict[str, str | None] = {}
             for role, (domain, tail) in b.roles.items():
                 cands = sorted(e["entity_id"] for e in ents if str(e["entity_id"]).startswith(domain + ".") and tail.search(str(e["entity_id"]).split(".", 1)[1]))
                 got[role] = next((c for c in cands if usable(c)), cands[0] if cands else None)
-            vb = None
-            if not (got.get("soc") and got.get("power")):
+            vb, nieuw = None, False
+            reg = _find_register(via, usable) if via and not (got.get("soc") and got.get("power")) else None  # what the end of the entity id found stays exactly as it was
+            if reg is not None:
+                nieuw = True
+                vb = None if all(e.get("platform") in PLUS_IS_LADEN for e in via) else "alt"
+                got = {**{r: None for r in b.roles}, **reg}
+            elif not (got.get("soc") and got.get("power")):
                 alt = _find_alt(b, ents, dev, usable)
                 if alt is None:
                     continue
                 got, vb = alt
+                if not _says(b, ents, dev):  # recognised by the register names only: read only, and behind the batteries that were found before
+                    got, nieuw = {r: (None if r.startswith("ctl_") else v) for r, v in got.items()}, True
             name = str(dev.get("name_by_user") or dev.get("name") or got["soc"])
             typ, kwh = recognise(b, _text(dev.get("model"), dev.get("name_by_user"), dev.get("name"), got["soc"]))
-            out.append(Found(dev_id, name, b.key, b.label, typ, kwh, got, vermogen_bron=vb))
-    return sorted(out, key=lambda f: f.entities["soc"] or "")
+            out.append(Found(dev_id, name, b.key, b.label, typ, kwh, got, nieuw=nieuw, vermogen_bron=vb))
+    return sorted(out, key=lambda f: (f.nieuw, f.entities["soc"] or ""))
+
+
+def _find_register(ents: list[dict[str, Any]], usable: Callable[[str], bool]) -> "dict[str, str | None] | None":
+    """The entities of a device of one of the Marstek integrations, by the keys of the entity registry; None without a state of charge and a power."""
+    per: dict[str, list[str]] = {}
+    for e in ents:
+        role = role_of(MARSTEK_REGISTER, e)
+        if role:
+            per.setdefault(role, []).append(str(e["entity_id"]))
+    got = {r: next((c for c in sorted(per.get(r, [])) if usable(c)), min(per[r]) if r in per else None) for r in MARSTEK_REGISTER.roles}
+    return got if got["soc"] and got["power"] else None
 
 
 def _words(e: dict[str, Any]) -> list[str]:
@@ -151,15 +177,24 @@ def _words(e: dict[str, Any]) -> list[str]:
     return [w for w in (norm(str(e.get("entity_id") or "").split(".", 1)[-1]), norm(e.get("unique_id")), norm(e.get("original_name")), norm(e.get("translation_key"))) if w]
 
 
+# the two control entities that together only the Marstek registers have (ESPHome and MQTT), whatever the device is called
+MARSTEK_SIGNATURE = (re.compile(r"(^|_)forcible_charge_discharge$"), re.compile(r"(^|_)rs485_control_mode$"))
+
+
+def _says(b: Brand, ents: list[dict[str, Any]], dev: dict[str, Any]) -> bool:
+    """Does the device say the brand: its name, model, maker or an entity id?"""
+    text = _text(dev.get("name_by_user"), dev.get("name"), dev.get("model"), dev.get("manufacturer"), *[str(e.get("entity_id")).split(".", 1)[-1] for e in ents])
+    return bool(b.hint is not None and b.hint.search(text))
+
+
 def _find_alt(b: Brand, ents: list[dict[str, Any]], dev: dict[str, Any], usable: Callable[[str], bool]) -> "tuple[dict[str, str | None], str | None] | None":
     """The entities of a device by the registry words of the brand (``Brand.alt_roles``), for a device the strict end-of-id roles do not recognise. The device must say the brand (name, model, maker or
     an entity id), only entities of the allowed platforms count, and every role takes the first pattern that has a hit (a hit with a number now first). None when it has no state of charge and no power."""
     if not b.alt_roles or b.hint is None:
         return None
-    text = _text(dev.get("name_by_user"), dev.get("name"), dev.get("model"), dev.get("manufacturer"), *[str(e.get("entity_id")).split(".", 1)[-1] for e in ents])
-    if not b.hint.search(text):
-        return None
     pool = [e for e in ents if not b.alt_platforms or e.get("platform") in b.alt_platforms]
+    if not _says(b, ents, dev) and not (b.key == "marstek" and all(any(p.search(w) for e in pool for w in _words(e)) for p in MARSTEK_SIGNATURE)):
+        return None
     got: dict[str, str | None] = {r: None for r in b.roles}
     which: dict[str, int] = {}
     for role, (domain, pats) in b.alt_roles.items():
@@ -188,10 +223,13 @@ def unit_for(f: Found, all_units: Any, by_device: dict[str, Any]) -> Any:
     return hits[0] if len(hits) == 1 else None
 
 
-def display_profile(f: Found) -> tuple[Any, str]:
-    """(profile, how it was found) for the screens, nothing else: "automatisch" (recognised by itself), "eigen" (described by the user), "ingesteld" (an own Modbus link) or ("", None).
+VERSIES = ("v1", "v2", "v3")  # the versions a user can name for a Venus E of 5.12 kWh: its registers do not tell them apart
+
+
+def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
+    """(profile, how it was found) for the screens, nothing else: "automatisch" (recognised by itself), "eigen" (described by the user), "ingesteld" (an own Modbus link), "onbekend" (the version cannot be told) or ("", None).
     A Marstek battery is recognised by its entities whatever the device is called; its model comes from the type words of the name, else from the capacity the name states (``<model>_5_12kwh_<place>`` =
-    5.12 kWh = the first Marstek profile with that capacity), else it stays a Marstek of unknown model. Upper or lower case and extra words in the name do not matter (``_text``). This never changes
+    5.12 kWh), but only when ONE Marstek profile has that capacity: else the version is unknown until the user names it (``versie``, only used then), else it stays a Marstek of unknown model. Upper or lower case and extra words in the name do not matter (``_text``). This never changes
     how a battery is steered (``spec_from_found`` has its own rules, checked by test_marstek_ongewijzigd.py)."""
     if getattr(f, "profiel_obj", None) is not None:
         return f.profiel_obj, "eigen"
@@ -200,13 +238,26 @@ def display_profile(f: Found) -> tuple[Any, str]:
     if f.merk == "marstek":
         inv = {v: k for k, v in profielen.MARSTEK_TYPE_NAMES.items()}
         p = profielen.by_key(inv.get(f.type or "", ""))
+        from dataclasses import replace
         if p is None and f.type_kwh:
-            p = next((m for m in profielen.MARSTEK_MODELS if m.capacity_kwh and abs(m.capacity_kwh - float(f.type_kwh)) < 0.02), None)
+            fit = [m for m in profielen.MARSTEK_MODELS if m.capacity_kwh and abs(m.capacity_kwh - float(f.type_kwh)) < 0.02]
+            if len(fit) == 1:
+                p = fit[0]
+            elif fit:
+                if versie in VERSIES and versie_kiesbaar(f):
+                    base = profielen.by_key("marstek_venus_e_v3" if versie == "v3" else "marstek_venus_e")
+                    return replace(base, variant=versie), "eigen"
+                models = list(dict.fromkeys(m.model for m in fit))
+                return replace(fit[-1], key="marstek_versie_onbekend", model=" / ".join(models), variant="(versie onbekend)", max_charge_w=None, max_discharge_w=None, match=""), "onbekend"
         if p is None:
-            from dataclasses import replace
             p = replace(profielen.MARSTEK_MODELS[-1], key="marstek_onbekend", model="Venus", variant="", capacity_kwh=f.type_kwh, match="")
         return p, "automatisch"
     return None, ""
+
+
+def versie_kiesbaar(f: Found) -> bool:
+    """A Marstek Venus E of 5.12 kWh whose name says no version: the user may name it."""
+    return f.merk == "marstek" and not f.type and not f.profiel and getattr(f, "profiel_obj", None) is None and bool(f.type_kwh) and abs(float(f.type_kwh) - 5.12) < 0.02
 
 
 def nominal_of(found: Found, nominal_entity_kwh: float | None) -> float | None:
@@ -291,4 +342,82 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
 
 def find_all(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usable: Callable[[str], bool]) -> list[Found]:
     """Every battery found: Marstek (by the end of the entity id, as always) and the other brands (by the entity registry)."""
-    return sorted([*find(entities, devices, usable), *find_registry(entities, devices, usable)], key=lambda f: f.entities.get("soc") or "")
+    return sorted([*find(entities, devices, usable), *find_registry(entities, devices, usable)], key=lambda f: (f.nieuw, f.entities.get("soc") or ""))
+
+
+# ---- the broad search: any battery, only to read --------------------------------------------------------------------------------------------------------------------------------
+# The words of Marstek Capacity Monitor (its discovery.py, letter for letter): a state of charge in % and a battery power, on one device. Used only when nothing else is found; never steered.
+SOC_RE = re.compile(
+    r"state_of_charge|(^|_)soc($|_)|battery_level|battery_percent|"
+    r"ladezustand|laadtoestand"
+)
+POWER_RE = re.compile(
+    r"battery_power|batt_power|bat_power|battery_dc_power|dc_power|"
+    r"batterie_?leistung|akku_?leistung|batterij_?vermogen|accu_?vermogen"
+)
+EXCLUDE_RE = re.compile(
+    r"cutoff|cut_off|limit|min_|_min|max_|_max|target|reserve|setpoint|set_|"
+    r"threshold|backup|rated|forcible|force_|minimum|maximum"
+)
+NOT_HOME_BATTERY_RE = re.compile(
+    r"(^|_)(car|auto|vehicle|ev|byd|atto|tesla|model_[3sxy]|zoe|leaf|id_?[3-7]|kona|niro|"
+    r"phone|pixel|iphone|galaxy|tablet|ipad|watch|laptop|"
+    r"total|totaal|house|huis|sum|som|combined|all|alle|mtall)($|_)"
+)
+AC_RE = re.compile(r"(^|_)ac($|_)|grid|(^|_)net($|_)|inverter|p1|meter|socket|plug")
+SKIP_PLATFORMS = ("mobile_app",)
+
+
+def _name_start(entity_id: str, pattern: re.Pattern[str]) -> str:
+    """The object id up to the matched word, without "battery": venus_garage_battery_power -> venus_garage."""
+    obj = entity_id.split(".", 1)[1]
+    m = pattern.search(obj)
+    return re.sub(r"(battery_?|batt_?|bat_?)$", "", obj[: m.start()] if m else obj).rstrip("_")
+
+
+def find_broad(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usable: Callable[[str], bool]) -> tuple[list[Found], list[tuple[str, str]]]:
+    """(batteries, rejected) per device: a state of charge (%) and a battery power (W) with a value now. ``rejected``: (device, why) for a device that has only one of the two; for the debug log.
+    An entity also gives ``unit``, ``device_class``, ``name`` and ``friendly_name``. Kilowatts do not count: Pro reads watts."""
+    per: dict[str, dict[str, list[tuple[bool, str]]]] = {}
+    loose: dict[str, list[tuple[str, str]]] = {"soc": [], "power": []}  # (role) -> (entity id, device id or ""), for the pairing by name
+    for e in entities:
+        eid, dev = str(e.get("entity_id") or ""), e.get("device_id")
+        if not eid.startswith("sensor.") or e.get("platform") in SKIP_PLATFORMS:
+            continue
+        text = re.sub(r"[^a-z0-9]+", "_", " ".join(str(x) for x in (eid.split(".", 1)[1], e.get("original_name"), e.get("name"), e.get("friendly_name")) if x).lower())
+        if EXCLUDE_RE.search(text) or NOT_HOME_BATTERY_RE.search(text):
+            continue
+        if e.get("unit") == "%" and (e.get("device_class") == "battery" or SOC_RE.search(text)):
+            if dev:
+                per.setdefault(str(dev), {}).setdefault("soc", []).append((e.get("device_class") != "battery", eid))
+            loose["soc"].append((eid, str(dev or "")))
+        elif e.get("unit") == "W" and POWER_RE.search(text) and not AC_RE.search(text):
+            if dev:
+                per.setdefault(str(dev), {}).setdefault("power", []).append((False, eid))
+            loose["power"].append((eid, str(dev or "")))
+    out: list[Found] = []
+    rejected: list[tuple[str, str]] = []
+    for dev_id, got in per.items():
+        d = devices.get(dev_id) or {}
+        name = str(d.get("name_by_user") or d.get("name") or dev_id)
+        pick = {r: next((eid for _x, eid in sorted(got.get(r, [])) if usable(eid)), None) for r in ("soc", "power")}
+        if not (pick["soc"] and pick["power"]):
+            rejected.append((name, "geen laadniveau in % met een waarde" if not pick["soc"] else "geen batterijvermogen in W met een waarde"))
+            continue
+        out.append(Found(dev_id, name, "onbekend", "Batterij", None, kwh_in_name(_text(d.get("model"), name)), pick, nieuw=True, vermogen_bron="alt"))
+    # Fallback of Marstek Capacity Monitor (its discovery.py): the same start of the name (template and YAML sensors have no device, some integrations split one battery over two devices)
+    used = {e for f in out for e in f.entities.values()}
+    powers = sorted((e, d) for e, d in loose["power"] if e not in used and usable(e))
+    for soc, dev_id in sorted(loose["soc"]):
+        head = _name_start(soc, SOC_RE)
+        if not head or soc in used or not usable(soc):
+            continue
+        power = next((e for e, _d in powers if e not in used and _name_start(e, POWER_RE) == head), None)
+        if power is None:
+            continue
+        used |= {soc, power}
+        d = devices.get(dev_id) or {}
+        name = str(d.get("name_by_user") or d.get("name") or head.replace("_", " "))
+        out.append(Found(dev_id or f"naam:{head}", name, "onbekend", "Batterij", None, kwh_in_name(_text(d.get("model"), name)), {"soc": soc, "power": power}, nieuw=True, vermogen_bron="alt"))
+        rejected = [r for r in rejected if r[0] != name]
+    return sorted(out, key=lambda f: f.entities.get("soc") or ""), rejected

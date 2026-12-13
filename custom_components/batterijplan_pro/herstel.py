@@ -1,0 +1,146 @@
+"""What the user had on a battery before Pro wrote to it, and putting exactly that back .
+
+Right before the first write to a unit Pro reads every control it may overwrite and keeps the raw state texts (``Book.saved``, stored by the coordinator so it survives a restart).
+When Pro hands the unit back those values are written again and then forgotten. Nothing kept: mode and limits are not touched, only Pro's own running command is stopped
+(``executor.release_commands``). A kept value is never replaced by a later reading.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+try:  # package import (Home Assistant) or flat import (offline tests)
+    from . import aansturing, executor
+except ImportError:  # pragma: no cover
+    import aansturing  # type: ignore[no-redef]
+    import executor  # type: ignore[no-redef]
+
+# the controls Pro may overwrite, per kind of control (an integration action and Pro's own Modbus link have no state to read)
+ROLES: dict[str, tuple[str, ...]] = {
+    "instelpunt": ("ctl_work_mode", "ctl_direction", "ctl_setpoint_w"),
+    "geforceerd": ("ctl_work_mode", "ctl_power_w", "ctl_charge_w", "ctl_discharge_w", "ctl_action"),
+    "werkmodus": ("ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w"),
+}
+MARSTEK_ROLES = ("mode", "action", "charge_w", "discharge_w")
+MODE_ROLES = ("mode", "ctl_work_mode")
+ACTION_ROLES = ("action", "ctl_action")
+BAD = (None, "", "unknown", "unavailable")
+StateGetter = Callable[[str], "str | None"]
+
+
+def controls(ctl: dict[str, Any], ext: Any) -> dict[str, str]:
+    """entity id -> role of every control of this unit Pro may overwrite (``ext``: a battery of another brand than Marstek, else ``ctl`` of the control map)."""
+    src, roles = (ext.ctl, ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
+    return {str(src[r]): r for r in roles if src.get(r) and str(src[r]).split(".", 1)[0] in ("number", "select")}
+
+
+def read(ctl: dict[str, Any], ext: Any, state: StateGetter, attrs: Any, eigen: str | None) -> dict[str, str]:
+    """The values to keep. Left out: what cannot be read, and what already shows Pro's own control (after a crash): the work mode "Pro steers" of the profile with its set point and
+    command, and a charge or discharge Pro's record says it wrote itself."""
+    found = controls(ctl, ext)
+    out = {eid: str(state(eid)) for eid in found if state(eid) not in BAD}
+    by_role = {r: e for e, r in found.items()}
+    if ext is not None and (mode := by_role.get("ctl_work_mode")) and mode in out:
+        sturen = aansturing.pick_option(ext, "sturen", list(((attrs(mode) if attrs else None) or {}).get("options") or []))
+        if sturen is not None and out[mode] == sturen:
+            return {}
+    action = by_role.get("action") or by_role.get("ctl_action")
+    if eigen in ("charge", "discharge") and action and out.get(action, "").lower() == eigen:
+        out = {e: v for e, v in out.items() if found[e] in MODE_ROLES}
+    return out
+
+
+def _num(v: Any) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _differs(eid: str, now: Any, kept: str) -> bool:
+    if eid.startswith("number."):
+        a, b = _num(now), _num(kept)
+        return a is None or b is None or abs(a - b) > 1e-6
+    return now != kept
+
+
+class Book:
+    """``saved``: unit -> {entity id: raw state}. ``skip``: units of an installation that already steered before this existed. For a Marstek of Pro's own kind nothing is read until it
+    was handed back once. Another brand is read at the first command after the update : what the old version left is better than a battery that stays idle."""
+
+    def __init__(self) -> None:
+        self.saved: dict[str, dict[str, str]] = {}
+        self.skip: set[str] = set()
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> "Book":
+        b = cls()
+        d = data or {}
+        b.saved = {str(u): {str(e): str(v) for e, v in vals.items()} for u, vals in (d.get("bewaard") or {}).items() if isinstance(vals, dict) and vals}
+        b.skip = {str(u) for u in d.get("overslaan") or ()}
+        return b
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"bewaard": {u: dict(v) for u, v in self.saved.items()}, "overslaan": sorted(self.skip)}
+
+    def capture(self, units: set[str], control: dict[str, dict[str, Any]], ext: dict[str, Any], state: StateGetter, attrs: Any, eigen: dict[str, Any]) -> bool:
+        """Keep the values of the units Pro is about to write to for the first time. True when something was added."""
+        new = False
+        for u in sorted(units - set(self.saved) - {x for x in self.skip if ext.get(x) is None}):
+            if u not in control:
+                continue
+            vals = read(control[u], ext.get(u), state, attrs, eigen.get(u))
+            if u in self.skip:  # after the update: the old version handed a work-mode battery back with both limits on 0; that is not the user's and is not kept
+                roles = controls(control[u], ext.get(u))
+                vals = {e: v for e, v in vals.items() if not (roles[e].startswith("ctl_limit_") and _num(v) == 0)}
+            if vals:
+                self.saved[u], new = vals, True
+        return new
+
+    def drop(self, units: set[str]) -> None:
+        for u in units:
+            self.saved.pop(u, None)
+
+    def commands(self, stop: list[Any], units: set[str], control: dict[str, dict[str, Any]], ext: dict[str, Any], state: StateGetter, attrs: Any) -> list[Any]:
+        """The writes of a hand-back: the kept values, and for a control without a kept value the stop of Pro's own command (``stop``). Order: a command that was at rest first,
+        then the powers, then the direction or a command that was running, the work mode last."""
+        out: list[tuple[str, int, Any]] = []
+        covered: set[str] = set()  # controls that are back already or get their kept value written: no stop for those
+        for u in sorted(units & set(self.saved)):
+            roles = controls(control.get(u) or {}, ext.get(u))
+            for eid, kept in self.saved[u].items():
+                role = roles.get(eid)
+                if role is None or state(eid) in BAD:
+                    continue
+                if not _differs(eid, state(eid), kept):
+                    covered.add(eid)
+                    continue
+                a = (attrs(eid) if attrs else None) or {}
+                if eid.startswith("number."):
+                    v = _num(kept)
+                    if v is None:
+                        continue
+                    lo, hi = _num(a.get("min")), _num(a.get("max"))
+                    v = v if lo is None else max(v, lo)
+                    v = v if hi is None else min(v, hi)
+                    cmd = executor.Command(eid, "number", "set_value", {"value": int(v) if v == int(v) else v}, f"{u}: restore", u)
+                    rank = 1
+                else:
+                    if a.get("options") and kept not in a["options"]:
+                        continue  # the battery no longer offers this option
+                    cmd = executor.Command(eid, "select", "select_option", {"option": kept}, f"{u}: restore", u)
+                    rank = 3 if role in MODE_ROLES else (0 if role in ACTION_ROLES and kept.lower() not in ("charge", "discharge") else 2)
+                out.append((u, rank, cmd))
+                covered.add(eid)
+        out += [(c.unit, 1, c) for c in stop if c.entity_id not in covered]  # nothing kept, or what was kept can no longer be written
+        return [c for _u, _r, c in sorted(out, key=lambda x: (x[0], x[1]))]
+
+    def done(self, units: set[str], cmds: list[Any], sent: list[Any], state: StateGetter) -> None:
+        """Forget what is back: written, or already so. A value of an entity that cannot be reached, or whose write failed, stays and is written later."""
+        planned, ok = {c.entity_id for c in cmds}, {c.entity_id for c in sent}
+        for u in units:
+            self.skip.discard(u)
+            left = {e: v for e, v in self.saved.get(u, {}).items() if state(e) in BAD or (e in planned and e not in ok)}
+            if left:
+                self.saved[u] = left
+            else:
+                self.saved.pop(u, None)

@@ -29,6 +29,11 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import tijd  # type: ignore[no-redef]
 
+try:  # package import (Home Assistant) or flat import (offline tests)
+    from .const import SALDEREN_TOT
+except ImportError:  # pragma: no cover
+    from const import SALDEREN_TOT  # type: ignore[no-redef]
+
 QUARTER = 900
 CONTRACT_DYNAMIC = "dynamisch"
 CONTRACT_FIXED = "vast"
@@ -84,6 +89,9 @@ class PriceModel:
     net_to: int = 23
     # Saldering : with basis "afname_zonder_eb" the energy tax comes on top of the feed-in price on quarters up to and including ``salder_tot`` (ISO day,
     # NL: 2026-12-31), but only while the own consumption of the period is not yet used up (``salder_ruimte_kwh`` = kWh taken from the grid minus kWh fed in, so far); after that never
+    factor_buy: float = 1.0  # (punt 21) dynamic contract: factor on the market price when taking from the grid (not on an all-in price)
+    factor_sell: float = 1.0  # the same when feeding in
+    fee_in_bonus: bool = False  # supplier Zonneplan: from the day after SALDEREN_TOT the add-on on feed-in only comes with the sun bonus
     salder_tot: str = ""
     salder_ruimte_kwh: float = 0.0
     # the energy tax per year from Pro's own table (const.TAXES), only when the setting is the table value (not an own value and not another profile value):
@@ -171,6 +179,10 @@ def feed_in_price(m: PriceModel, t: int, ex: float, solar: bool, local: datetime
         v = 0.0 if (m.eeg_no_negative and ex < 0) else m.fixed_feed_in  # no bonus on a fixed tariff
         return v, v
     base = _basis(m, ex)
+    # the add-on (the purchase fee) is part of the sun bonus: the basis is the bare market price with VAT, the add-on comes only with the bonus
+    fee_in_bonus = m.fee_in_bonus and m.feed_basis == "afname_zonder_eb" and local.date().isoformat() > SALDEREN_TOT
+    if fee_in_bonus:
+        base = ex * (1 + m.vat)
     bbase = ex + _fee(m) if m.feed_basis == "afname_zonder_eb" else base  # the bonus is over the market price WITHOUT VAT plus the add-on (Zonneplan: 10 % of EPEX + 0,02), never over VAT or tax
     eb = energy_tax(m, local) * (1 + m.vat) if salderen(m, local) else 0.0  # saldering: the energy tax back, incl. VAT (no bonus over it)
     base += eb
@@ -179,7 +191,7 @@ def feed_in_price(m: PriceModel, t: int, ex: float, solar: bool, local: datetime
     window = solar or _daytime(m, t, local)
     if m.bonus_on and m.feed_in_bonus and window and not (m.bonus_cap_kwh > 0 and m.ytd_kwh >= m.bonus_cap_kwh) and (bbase > 0 or not m.bonus_positive_only):
         over = abs(bbase) if m.bonus_cap_price <= 0 else min(abs(bbase), m.bonus_cap_price)
-        full = base + over * m.feed_in_bonus / 100  # the bonus replaces the percentage inside its window
+        full = base + over * m.feed_in_bonus / 100 + (_fee(m) if fee_in_bonus else 0.0)  # the bonus replaces the percentage inside its window
     if m.floor_on:
         plain, full = max(plain, m.floor), max(full, m.floor)
     return plain, full
@@ -217,11 +229,11 @@ def _split_calc(m: PriceModel, t: int, raw: float | None = None, solar: bool = F
     if m.basis == "all-in":
         buy, ex = p + net * (1 + m.vat), p
     elif m.basis == "excl":
-        ex = p
-        buy = (p + m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
+        ex = p * m.factor_sell
+        buy = (p * m.factor_buy + m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
     else:  # "incl": the price already holds VAT; strip it for the feed-in side, add VAT only on the mark-up
-        ex = p / (1 + m.vat)
-        buy = p + (m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
+        ex = p / (1 + m.vat) * m.factor_sell
+        buy = p * m.factor_buy + (m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
     plain, full = feed_in_price(m, t, ex, solar, local)
     return buy, (full if m.bonus_battery else plain), full
 
@@ -248,8 +260,54 @@ def _ts(v: Any) -> float | None:
 # attribute names of the price list in a sensor, per layout (today first, tomorrow second): the Nord Pool layout and the other layouts that are read the same way
 LIST_ATTRS = (("raw_today", "raw_tomorrow"), ("prices_today", "prices_tomorrow"), ("prices", "tomorrow_prices"), ("data",), ("forecast",), ("rates",), ("forecasts",))
 START_KEYS = ("start", "start_time", "from", "startsAt", "datetime", "time", "hour", "timestamp", "start_date")
-END_KEYS = ("end", "end_time", "till", "to")
+END_KEYS = ("end", "end_time", "till", "to", "end_date")
+ZONNEPLAN_DEEL = 1e7  # the Zonneplan integration lists its amounts as whole numbers of EUR x 10 million
 VALUE_KEYS = ("value", "price", "price_per_kwh", "value_inc_vat", "total", "electricity_price", "per_kwh")
+
+
+def _zonneplan_value(e: dict[str, Any]) -> float | None:
+    """EUR/kWh, all-in, of an entry in one of the two Zonneplan layouts (``price_tax_included.amount``; in the hourly list ``electricity_price`` next to ``electricity_price_excl_tax``); None = not such an entry."""
+    x = e.get("price_tax_included")
+    v = x.get("amount") if isinstance(x, dict) else (e.get("electricity_price") if "electricity_price_excl_tax" in e else None)
+    try:
+        return None if v is None else float(v) / ZONNEPLAN_DEEL
+    except (TypeError, ValueError):
+        return None
+
+
+def zonneplan_layout(attrs: dict[str, Any]) -> bool:
+    """Is this a price list of Zonneplan? Then its prices are all-in, whatever the setting of the price basis says."""
+    return any(isinstance(e, dict) and _zonneplan_value(e) is not None for e in (attrs.get("forecast") or [])[:1])
+
+
+BE_WAARDEN = ("all_in", "injection")  # the domain be_electricity_prices: attributes today / tomorrow, rows {start, energy, network, taxes, all_in} (injection sensor: {start, injection}), EUR/kWh
+
+
+def be_layout(attrs: dict[str, Any], waarden: tuple[str, ...] = BE_WAARDEN) -> bool:
+    """Is this a price list of be_electricity_prices? Only its rows carry ``all_in`` (purchase, all-in incl. VAT) or ``injection``."""
+    lst = attrs.get("today")
+    return isinstance(lst, (list, tuple)) and bool(lst) and isinstance(lst[0], dict) and any(w in lst[0] for w in waarden)
+
+
+def all_in_layout(attrs: dict[str, Any]) -> bool:
+    """Purchase prices that are all-in by themselves, whatever the setting of the price basis says."""
+    return zonneplan_layout(attrs) or be_layout(attrs, ("all_in",))
+
+
+def to_basis(rows: dict[int, float], bron: str, m: "PriceModel") -> dict[int, float]:
+    """Prices of a source whose content is known (``bron``: "all-in", "incl" or "excl") as the price model reads them (``m.basis``): first back to the market price without VAT, then forward. The other way
+    round of the purchase price in ``_split_calc``, so what you pay comes out exactly as the source says."""
+    if bron == m.basis:
+        return dict(rows)
+    z = tijd.zone(m.time_zone)
+    out: dict[int, float] = {}
+    for t, p in rows.items():
+        local = datetime.fromtimestamp(t, z)
+        opslag = m.storage_fee + energy_tax(m, local) + _net_tariff(m, local)
+        fb = m.factor_buy or 1.0
+        ex = (p / (1 + m.vat) - opslag) / fb if bron == "all-in" else p / (1 + m.vat) if bron == "incl" else p
+        out[t] = (ex * fb + opslag) * (1 + m.vat) if m.basis == "all-in" else ex * (1 + m.vat) if m.basis == "incl" else ex
+    return out
 
 
 def _entry_value(e: dict[str, Any]) -> float | None:
@@ -278,7 +336,8 @@ def price_divisor(attrs: dict[str, Any]) -> float:
     if "mwh" in unit:
         return 1000.0
     au = str(attrs.get("unit") or "").lower().replace(" ", "")
-    if attrs.get("price_in_cents") or (not unit and au.startswith(("ct/", "cent/", "c/")) and au.endswith("kwh")):
+    cent = unit.replace(" ", "") or au
+    if attrs.get("price_in_cents") or (cent.startswith(("ct/", "cent/", "c/", "\u20acct/")) and cent.endswith("kwh")):
         return 100.0
     return 1.0
 
@@ -293,6 +352,9 @@ def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
         if any(isinstance(attrs.get(a), (list, tuple)) and attrs.get(a) for a in cand):
             pair = cand
             break
+    be = not pair and be_layout(attrs)
+    if be:
+        pair = ("today", "tomorrow")
     lists = [attrs.get(pair[0])] if pair else []
     if len(pair) > 1 and attrs.get("tomorrow_valid") is not False:
         lists.append(attrs.get(pair[1]))
@@ -301,15 +363,17 @@ def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
         for e in lst if isinstance(lst, (list, tuple)) else []:
             if not isinstance(e, dict):
                 continue
-            st, en, v = _entry_ts(e, START_KEYS), _entry_ts(e, END_KEYS), _entry_value(e)
+            zp = _zonneplan_value(e)  # its unit is its own (the unit of the sensor is that of the state)
+            st, en, v = _entry_ts(e, START_KEYS), _entry_ts(e, END_KEYS), zp if zp is not None else next((float(e[w]) for w in BE_WAARDEN if e.get(w) is not None), None) if be else _entry_value(e)
             if st is not None and v is not None:
-                rows.append((st, en, v / div))
+                rows.append((st, en, v if zp is not None else v / div))
     rows.sort(key=lambda r: r[0])
     out: dict[int, float] = {}
     for i, (st, en, v) in enumerate(rows):
         t0 = int(st // QUARTER * QUARTER)
         nxt = rows[i + 1][0] if i + 1 < len(rows) and rows[i + 1][0] > st else None
-        t1 = int(en) if en is not None and en > st else (int(nxt) if nxt is not None else t0 + 3600)
+        stap = st - rows[i - 1][0] if be and i and 0 < st - rows[i - 1][0] < 3600 else 3600  # a Belgian list has no end: the last quarter-hour row covers one quarter
+        t1 = int(en) if en is not None and en > st else (int(nxt) if nxt is not None else t0 + int(stap))
         t = t0
         while t < t1 and (t - t0) < 24 * 3600:
             out[t] = v
