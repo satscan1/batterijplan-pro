@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.0.2 — 13-12-2026
+
+- Change: Home Assistant 2026.11 or newer is needed.
+
+### Phases and main fuse
+- New: a phase per battery (Don't know, 1, 2 or 3). With "Don't know" Pro finds it itself while it steers, the house is quiet and the charge is between 20 and 80 %: the battery charges 600 W more for 30 seconds and then discharges 600 W more for 30 seconds. Without a clear result it tries again after 10 minutes, at most 6 times a day. The test only starts when it fits in the running quarter. Needs a smart meter that measures each phase.
+- New: active relief. Above 95 % of the main fuse the batteries on that phase stop charging and discharge as much as needed; with too much feed-in the other way round. This goes before the plan. An unknown phase only holds back.
+- New: choose the main fuse (6 to 250 A) and the number of phases under Settings, Standard, Grid connection, and at the first start. Without a choice Pro counts with 25 A; a higher value only counts after your confirmation.
+
+### Away, car and prices
+- New: the switch Away (1 to 21 days). Those days are not learned and do not count for the advice; Pro learns separately what the empty house uses. Also as services.
+- New: Car charges, choice "House from the battery": the car charges from the grid, the battery only delivers what the house uses without the car. "Do not discharge" stays the standard.
+- New: a factor on the market price, separately for import and feed-in.
+- New: a Belgian price integration and the price list of Zonneplan are read.
+- New: energy tax 2027 for the Netherlands; a new installation follows the amount of the year.
+- Change: Zonneplan from 1 January 2027: the purchase fee on feed-in is part of the sun bonus.
+- Fix: the price source is read again every minute, also a sensor that appears after the start; without prices Pro reads another source, and says why there is no plan.
+
+### Batteries
+- New: Sigenergy SigenStor and Victron GX are recognised (read only).
+- New: a Marstek is also recognised through more Marstek integrations (read only). When nothing known is found, a battery with a charge level and a battery power is read, never steered.
+- New: remove a found battery and add it again under Battery profiles.
+- New: several brands side by side.
+- Change: Anker SOLIX over Modbus is read only until steering has had a field test. Use the official integration to steer.
+- Change: when Pro hands a battery back it puts back the work mode and limits that applied before its first command, also after a restart.
+- Change: a Venus E of 5.12 kWh is no longer taken for v3 when the version cannot be seen: you choose v1, v2 or v3.
+- Fix: in the window of equal batteries a choice on the second tab was written to the first battery.
+- Fix: the Yes/No buttons "Pro may steer this battery" show again.
+- Fix: a battery line without a battery says "not found"; the add form says what is wrong under the field.
+- Fix: the variant of the Anker profile is translated.
+
+### Screens
+- New: the chart starts 24 hours back: measured charge, what the plan expected, and what Pro did.
+- New: the charge level in % in the chart and under "In the battery now".
+- New: the top of the dashboard says what Pro still misses, also when the cards are not loaded.
+- New: minus and plus buttons beside the sliders on a phone.
+- Change: the price box is called "Price now": what you pay per kWh, with the tax and mark-up of your contract.
+- Change: the closing sentence of the briefing about when Pro charges or feeds in is gone.
+- Change: the Sensors window has two columns on a wide screen. A heat pump is part of the house use: there is nothing to set up.
+- Change: Away is visible in the status card, the briefing and the Rules tile; the Rules tile counts all rules you see.
+- Change: "Priority" is only shown when something coordinates it.
+
+### Solar, learning and more
+- Change: Pro knows your house use roughly after three days (was four) and well after seven days.
+- Fix: a solar sensor that drops out at night counts as 0 W without a message; a missing inverter is reported.
+- Change: a new installation only makes what the first start needs; the rest follows, only for the batteries that are there.
+- Change: the services of Pro are only for administrators.
+- Change: the downloaded report names no user.
+- Change: "Report new device" sends more about the device (never names, addresses or serial numbers).
+
 ## 1.0.1
 
 - New: a Marstek battery that Home Assistant knows through ESPHome or MQTT is found by itself, whatever the device is called. If Pro finds no control entities, it only reads the battery and says so. If the battery has one combined power sensor, you can turn the sign round (charging or discharging) in Settings, Standard, Battery profiles.
