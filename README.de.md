@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.0.2*
+*Version 1.0.3*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -49,9 +49,9 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität (Experiment)"></p>
 
-## Neu in 1.0.2
+## Neu in 1.0.3
 
-Eine Reihe von Verbesserungen und Korrekturen: eine Phase je Batterie und aktives Entlasten einer vollen Phase, Hauptsicherung und Anzahl Phasen einstellen, der Schalter Abwesend, das Diagramm mit 24 Stunden Rückblick, mehr Batterien, die Pro selbst findet, und robusterer Umgang mit fehlenden Preisen und Solarsensoren. Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.2.md) (Englisch).
+Pro steuert jetzt jede Batterie, deren Integration Steuer-Entitäten hat. Ein Marstek läuft über Modbus TCP/IP (ab V3, ohne zusätzliche Hardware), über ein ESP32-Board (ESPHome, RS485) oder über MQTT. Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.3.md) (Englisch).
 
 ## Installation
 
