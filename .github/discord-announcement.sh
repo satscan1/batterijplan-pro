@@ -7,10 +7,13 @@ rel="$1"
 tag=$(jq -r .tag_name "$rel"); name=$(jq -r '.name // ""' "$rel")
 url=$(jq -r .html_url "$rel"); when=$(jq -r '.published_at // empty' "$rel")
 body=$(jq -r '.body // ""' "$rel" | tr -d '\r')
-# Logo: the app's brand icon from the repo at this tag (custom_components/<app>/brand/icon@2x.png), shown top right.
+# Logo: the SatScan logo from the house style (Nextcloud Huisstijl/Logo's), copied to .github/discord/.
+# Breathing version top right in the message, still version as the avatar of the post.
 repo=$(cut -d/ -f4,5 <<<"$url")
-icon=$(ls custom_components/*/brand/icon@2x.png 2>/dev/null | head -1 || true)
-logo=""; [ -n "$icon" ] && logo="https://raw.githubusercontent.com/${repo}/${tag}/${icon}"
+raw="https://raw.githubusercontent.com/${repo}/main/.github/discord"
+logo=""; avatar=""
+[ -f .github/discord/satscan-logo-neon-ademend.webp ] && logo="${raw}/satscan-logo-neon-ademend.webp"
+[ -f .github/discord/satscan-logo-neon.png ] && avatar="${raw}/satscan-logo-neon.png"
 
 # Project and kind from the bold line "**<Project> · v<version> · <kind>**"; fall back to the repo name.
 bold=$(grep -m1 -E '^\*\*.+ · v.+ · .+\*\*$' <<<"$body" | sed -E 's/^\*\*(.*)\*\*$/\1/' || true)
@@ -31,7 +34,7 @@ desc=""
 [ -n "$desc" ] || desc="${body:0:600}"$'\n'
 desc+=$'\n'"⬆ Update in HACS · [Release notes](${url})"
 
-jq -n --arg t "${title:0:256}" --arg d "${desc:0:4000}" --arg u "$url" --arg w "$when" --arg f "${bold:-$project $tag}" --arg l "$logo" '{
+jq -n --arg t "${title:0:256}" --arg d "${desc:0:4000}" --arg u "$url" --arg w "$when" --arg f "${bold:-$project $tag}" --arg l "$logo" --arg a "$avatar" '{
   username: "SatScan",
   allowed_mentions: {parse: []},
   embeds: [{
@@ -40,4 +43,4 @@ jq -n --arg t "${title:0:256}" --arg d "${desc:0:4000}" --arg u "$url" --arg w "
     footer: {text: ($f + "  ·  Facts, only facts matter. 🔋")}
   } + (if $w == "" then {} else {timestamp: $w} end)
     + (if $l == "" then {} else {thumbnail: {url: $l}} end)]
-} + (if $l == "" then {} else {avatar_url: $l} end)'
+} + (if $a == "" then {} else {avatar_url: $a} end)'
