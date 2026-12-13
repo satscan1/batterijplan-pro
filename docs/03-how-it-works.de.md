@@ -55,11 +55,17 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 ## Welche Batterien
 
-- **Geprüft und steuerbar:** Marstek.
-- **Steuerbar, noch nicht geprüft:** Zendure SolarFlow, Anker SOLIX (über die offizielle Integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS und Solis.
-- **Nur auslesen:** Anker SOLIX über Modbus, Sigenergy SigenStor, Victron GX und eine Batterie, die dein Anbieter steuert.
+Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor und Victron GX. Pro steuert jede Batterie erst nach deiner Bestätigung.
 
-Bei einer Anker SOLIX nimm die offizielle Integration: damit kann Pro steuern. Pro steuert jede Batterie erst nach deiner Bestätigung.
+**Einen Marstek steuert Pro auf drei Wegen:**
+
+- über **Modbus TCP/IP** (ab V3, ohne zusätzliche Hardware);
+- über ein **ESP32-Board** (ESPHome, RS485);
+- über **MQTT**.
+
+**Nur auslesen:** eine Batterie, die dein Anbieter steuert, und eine Batterie, deren Integration keine Leistung setzen kann.
+
+Sind Steuer-Entitäten in der Integration ausgeschaltet, nennt Pro die, die du einschalten musst. Bei Sigenergy darf die Integration nicht auf Nur-Lesen stehen.
 
 ## Warum steht Pro auf Schatten?
 
@@ -101,7 +107,3 @@ Pro überwacht deine Hauptsicherung je Phase, wenn dein Smart Meter jede Phase m
 Weiter: [04 · Wartung und Aktualisieren](04-maintenance.de.md)
 
 **Die Solarprognose.** Pro sucht sie selbst, in dieser Reihenfolge: der Sensor, den du gewählt hast, dann Solcast, dann die Standard-Solarprognose von Home Assistant (das Energie-Dashboard). So werden auch Forecast.Solar und ähnliche Integrationen gefunden.
-
-## Anker SOLIX über Modbus
-
-Über eine eigene Modbus-Verbindung liest Pro eine Anker SOLIX nur aus: er schreibt nichts dorthin. Steuern über Modbus folgt nach einem Praxistest; melde dich über Neues Gerät melden an, wenn du beim Testen helfen möchtest.

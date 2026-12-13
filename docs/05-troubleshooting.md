@@ -63,7 +63,7 @@ Your browser or app has not loaded Pro’s cards yet. That happens when the page
 Pro looks for the batteries when it starts. Restart Home Assistant first.
 
 - **Grid meter and solar:** Settings, Standard, Sensors. Pro shows a list there with the most likely sensors on top. Is yours not in it? Type part of the name and Pro searches all your sensors.
-- **Battery:** Pro recognises a Marstek automatically when it is connected via ESPHome (for example an ESP32 board) or MQTT, also if you renamed the sensors (from 1.0.1). Pro also recognises a Marstek through more Marstek integrations, in any language; those are read only for now. When nothing else is found, Pro takes any battery that reports a charge level and a battery power, also read only. With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
+- **Battery:** Pro recognises a Marstek automatically along three routes: over Modbus TCP/IP (from V3, without extra hardware), through an ESP32 board (ESPHome, RS485) or through MQTT, also if you renamed the sensors. With Modbus TCP/IP the control entities in the integration must be on; Pro names the ones that are still off. When nothing else is found, Pro takes any battery that reports a charge level and a battery power, read only. With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
 - **Report:** then report it via Report, Report something, **New device**. Your report ends up on GitHub, with your connection and the names of your sensors. That way it works by itself in a next version.
 
 ## My daily result is negative on a day Pro charged a lot

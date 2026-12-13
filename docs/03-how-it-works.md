@@ -55,11 +55,17 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 ## Which batteries
 
-- **Checked and steered:** Marstek.
-- **Steered, not checked yet:** Zendure SolarFlow, Anker SOLIX (through the official integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS and Solis.
-- **Read only:** Anker SOLIX over Modbus, Sigenergy SigenStor, Victron GX and a battery your supplier steers.
+Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor and Victron GX. Pro steers each battery only after your confirmation.
 
-With an Anker SOLIX, use the official integration: that way Pro can steer. Pro steers each battery only after your confirmation.
+**Pro steers a Marstek along three routes:**
+
+- over **Modbus TCP/IP** (from V3, without extra hardware);
+- through an **ESP32 board** (ESPHome, RS485);
+- through **MQTT**.
+
+**Read only:** a battery your supplier steers and a battery whose integration cannot set a power.
+
+When control entities are switched off in the integration, Pro names the ones to switch on. With Sigenergy the integration must not be set to read only.
 
 ## Why is Pro in Shadow?
 
@@ -101,7 +107,3 @@ Pro guards your main fuse per phase, when your smart meter measures each phase (
 Next: [04 · Maintenance and updating](04-maintenance.md)
 
 **The solar forecast.** Pro looks for it by itself, in this order: the sensor you chose, then Solcast, then the standard solar forecast of Home Assistant (the energy dashboard). So Forecast.Solar and similar integrations are found too.
-
-## Anker SOLIX over Modbus
-
-Over its own Modbus connection Pro only reads an Anker SOLIX: it writes nothing to it. Steering over Modbus follows after a field test; sign up via Report new device if you want to help test.

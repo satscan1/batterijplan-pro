@@ -55,11 +55,17 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 ## Welke batterijen
 
-- **Gecontroleerd en te sturen:** Marstek.
-- **Te sturen, nog niet gecontroleerd:** Zendure SolarFlow, Anker SOLIX (via de officiële integratie), Sessy, Huawei LUNA2000, Sungrow, Fox ESS en Solis.
-- **Alleen uitlezen:** Anker SOLIX via Modbus, Sigenergy SigenStor, Victron GX en een batterij die je leverancier stuurt.
+Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor en Victron GX. Pro stuurt elke batterij pas na jouw bevestiging.
 
-Heb je een Anker SOLIX, gebruik dan de officiële integratie: daarmee kan Pro sturen. Pro stuurt elke batterij pas na jouw bevestiging.
+**Een Marstek stuurt Pro langs drie routes:**
+
+- via **Modbus TCP/IP** (vanaf V3, zonder extra hardware);
+- via een **ESP32-bordje** (ESPHome, RS485);
+- via **MQTT**.
+
+**Alleen uitlezen:** een batterij die je leverancier stuurt en een batterij waarvan de integratie geen vermogen kan instellen.
+
+Staan stuur-entiteiten in de integratie uit, dan noemt Pro welke je aan moet zetten. Bij Sigenergy mag de integratie niet op alleen-lezen staan.
 
 ## Waarom staat Pro op Schaduw?
 
@@ -101,7 +107,3 @@ Pro bewaakt je hoofdzekering per fase, als je slimme meter elke fase meet (of al
 Verder: [04 · Onderhoud en bijwerken](04-maintenance.nl.md)
 
 **De zonvoorspelling.** Pro zoekt hem zelf, in deze volgorde: de sensor die je koos, dan Solcast, dan de standaard zonvoorspelling van Home Assistant (het energiedashboard). Zo worden ook Forecast.Solar en vergelijkbare integraties gevonden.
-
-## Anker SOLIX via Modbus
-
-Over een eigen Modbus-verbinding leest Pro een Anker SOLIX alleen uit: hij schrijft er niets naartoe. Sturen via Modbus volgt na een praktijktest; meld je aan via Nieuw apparaat melden als je wilt helpen testen.
