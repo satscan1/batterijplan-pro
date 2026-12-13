@@ -27,3 +27,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" batterijplan_pro.zip --clobber
+
+  # After the zip is attached: announce the release on the SatScan Discord (#aankondigingen) through a webhook.
+  # The webhook URL is the repository secret DISCORD_WEBHOOK_AANKONDIGINGEN. Without it this job skips quietly.
+  # Pre-releases (betas) are not announced.
+  discord:
+    needs: zip
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_AANKONDIGINGEN }}
+          TAG: ${{ github.event.release.tag_name }}
+          NAME: ${{ github.event.release.name }}
+          BODY: ${{ github.event.release.body }}
+          URL: ${{ github.event.release.html_url }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "No DISCORD_WEBHOOK_AANKONDIGINGEN secret, skipping."; exit 0; fi
+          title="Batterijplan Pro ${TAG}"
+          [ -n "$NAME" ] && [ "$NAME" != "$TAG" ] && title="Batterijplan Pro ${TAG}: ${NAME}"
+          # Discord allows 4096 characters in an embed; keep room for the link line.
+          notes="${BODY:0:3500}"
+          [ ${#BODY} -gt 3500 ] && notes="${notes}…"
+          desc=$(printf '%s\n\n**Nieuwe versie · New version**\nUpdate via HACS · Lees alles · Read more: %s' "$notes" "$URL")
+          jq -n --arg t "${title:0:256}" --arg d "$desc" --arg u "$URL" '{
+            username: "SatScan",
+            allowed_mentions: {parse: []},
+            embeds: [{title: $t, url: $u, description: $d, color: 1752220}]
+          }' | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK"
