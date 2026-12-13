@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4 — 13-12-2026
+- Fix: Pro starts again after the update to 1.0.3 when a battery was found automatically.
+
 ## 1.0.3 — 13-12-2026
 
 ### Steering
