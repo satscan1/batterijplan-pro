@@ -136,7 +136,7 @@ def _drop_absent_units(hass: HomeAssistant, entry: ProConfigEntry, coordinator: 
     units = getattr(getattr(coordinator.engine, "adapter", None), "units", ())
     if not any(u.gevonden for u in units):
         return
-    there = coordinator.units_present()
+    there = coordinator.unit_keys()
     reg = er.async_get(hass)
     for e in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
         unit = unit_of_key(str(e.unique_id)[len(entry.entry_id) + 1:])
