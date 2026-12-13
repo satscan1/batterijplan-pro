@@ -4,9 +4,20 @@
 
 ## The plan
 
-Pro makes a plan 24 to 48 hours ahead and adjusts it every quarter of an hour when needed. The base is **Zero Grid**: keep the meter as close to zero as possible. Only when something else earns more does Pro deviate: charge from the grid, hold for later, discharge or feed in.
+Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
-Trading on price only pays when the price difference is larger than what is lost in charging and discharging (the measured efficiency of your own batteries) plus 2 cents per kWh.
+<p align="center"><img src="screenshots/en/01-overzicht.webp" width="95%" alt="The main screen with the plan"></p>
+
+## How Pro decides
+
+Pro looks as far ahead as the prices are known, with your expected house use and the solar forecast per quarter, and adjusts per quarter. For every kWh it asks four questions:
+
+1. **How much sun is coming?** What the sun has left goes into the battery and covers your house later. That is Zero Grid, the starting point. In a quarter with a solar surplus Pro never discharges.
+2. **Does cheap extra charging for your own use pay?** Only when the price difference is larger than what is lost in charging and discharging (the measured efficiency of your own batteries) plus 2 cents per kWh. What the sun will still add later, Pro does not charge from the grid.
+3. **Does feeding in pay?** Your house comes first. Pro only sells the kWh that bring more than keeping them, after the loss and the 2 cents.
+4. **Does the plan bring more than Zero Grid alone?** If not, Pro does Zero Grid. The difference in euros is in the briefing.
+
+In the chart every action has a colour: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge. If you do not want something, switch it off under Rules.
 
 ## Why does Pro sometimes sell almost the whole battery?
 
@@ -17,7 +28,7 @@ Pro makes that choice for every kWh in your battery. It compares two options:
 - **Use it yourself:** you save the price you would otherwise pay your energy supplier, including energy tax, mark-up and VAT.
 - **Feed it in:** you receive what your energy supplier pays for the power you feed in.
 
-Pro calculates 24 to 48 hours ahead and makes this choice per quarter of an hour. It also takes the efficiency of the battery into account: charging and discharging always loses some energy.
+Pro calculates as far ahead as the prices are known and makes this choice per quarter of an hour. It also takes the efficiency of the battery into account: charging and discharging always loses some energy.
 
 **An example.** Is the feed-in price exceptionally high at some moment, while you can buy power much cheaper later? Then it can pay to discharge the battery during that price peak and charge it cheaply again later. Are the price differences smaller? Then it is often wiser to keep the energy in the battery for your own use during the more expensive hours.
 
@@ -34,12 +45,21 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 ## Several batteries
 
+- You can use batteries of different brands side by side. Pro knows the power and limits of each battery.
 - At low demand one battery works. As the demand grows, more batteries join.
 - Which battery goes first changes per day or per week (Settings, Expert, Balance the wear).
 - If Pro knows the cycles of all batteries and they can deliver the same power, the battery with the fewest cycles goes first more often.
 - Every battery stops at its own lowest and highest charge level; the others go on.
 - Per battery you choose whether Pro may steer it.
 - On the screen Meters the drawing lists four batteries and counts the rest.
+
+## Which batteries
+
+- **Checked and steered:** Marstek.
+- **Steered, not checked yet:** Zendure SolarFlow, Anker SOLIX (through the official integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS and Solis.
+- **Read only:** Anker SOLIX over Modbus, Sigenergy SigenStor, Victron GX and a battery your supplier steers.
+
+With an Anker SOLIX, use the official integration: that way Pro can steer. Pro steers each battery only after your confirmation.
 
 ## Why is Pro in Shadow?
 
@@ -51,7 +71,7 @@ Pro can also be in Shadow after something else took over: set the switch to Stee
 
 The status card has two things that learn:
 
-- **Learning use**: Pro learns how much your house uses per hour of the day. After three days it knows your use roughly, after seven days well; after that it simply keeps learning.
+- **Learning use**: Pro learns how much your house uses per hour of the day. After three days it knows your use roughly, after seven days well; after that it simply keeps learning. Under three days it says "learning", from three days "roughly learned" (you can then switch to Steer), from seven days "learning continuously".
 - **Zero Grid**: Pro learns how tightly it keeps the grid at zero. First "measuring", then "Learning" with a verdict (fair, good, very good) and later "Tuned". Learning counts only in hours in which Zero Grid was really possible.
 
 You do not have to do anything. Tap the (i) for details.
@@ -60,9 +80,28 @@ You do not have to do anything. Tap the (i) for details.
 
 - Pro does not steer while something else controls the battery, and steps back when something else takes over. After 30 quiet minutes it starts again by itself, at most once a day.
 - A battery with a missing or impossible value is stopped after 10 seconds; the others keep regulating.
-- When Home Assistant stops, on a reload or back to Shadow, Pro hands the batteries back.
+- When Home Assistant stops, on a reload or back to Shadow, Pro hands the batteries back. The same happens when you stop Pro steering a battery. Pro then puts back the work mode and limits that applied before its first command; if it has not kept them, it only stops its own running command. A battery that something else has taken over is left alone.
 - Pro is software. It does not replace the protection of your installation. You remain responsible for the right settings and a safe installation.
+
+## Phase guard
+
+Pro guards your main fuse per phase, when your smart meter measures each phase (or when you have 1 phase).
+
+- Per phase the room is: main fuse × 230 V, minus what the house uses on that phase. The highest load of the last 10 seconds counts.
+- Batteries on the same phase share that room according to their power. Without a measurement Pro sets no limit.
+- A heat pump or charger counts by itself, because it is in the reading of the smart meter.
+- If you choose nothing, Pro counts with 25 A.
+
+**On which phase is your battery?** Choose 1, 2 or 3 with the battery, or leave **Don't know**. Then Pro does a short test step itself: while it steers, the house is quiet and the charge is between 20 and 80 %, that battery charges 600 W more for 30 seconds and then discharges 600 W more for 30 seconds (2 minutes together with the pauses). Pro sees which phase moves along. Without a clear result it tries again after 10 minutes, at most 6 times a day. A broken-off test step does not count. As long as the phase is unknown, Pro counts with the busiest phase and only holds back.
+
+**Active relief.** When a phase goes above 95 % of the main fuse, the batteries on that phase first stop charging and then discharge as much as needed. With too much feed-in it is the other way round. This goes before the plan and before the rule for a charging car, and only works for batteries whose phase is known.
+
+**Your installation is plan A, Pro is plan B.** Connect batteries to their own circuit, or set the allowed power on a shared circuit. You do that in the app of the manufacturer.
 
 Next: [04 · Maintenance and updating](04-maintenance.md)
 
 **The solar forecast.** Pro looks for it by itself, in this order: the sensor you chose, then Solcast, then the standard solar forecast of Home Assistant (the energy dashboard). So Forecast.Solar and similar integrations are found too.
+
+## Anker SOLIX over Modbus
+
+Over its own Modbus connection Pro only reads an Anker SOLIX: it writes nothing to it. Steering over Modbus follows after a field test; sign up via Report new device if you want to help test.

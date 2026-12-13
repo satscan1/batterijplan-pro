@@ -2,41 +2,58 @@
 
 *[Back to the README](../README.md) · Nederlands: [02-screen.nl.md](02-screen.nl.md) · Deutsch: [02-screen.de.md](02-screen.de.md)*
 
-The amounts in the pictures are sample figures.
+The amounts and values in the pictures are sample figures.
 
 ## Main screen
 
-<p align="center"><img src="screenshots/en/01-main.webp" width="95%" alt="Main screen"></p>
+<p align="center"><img src="screenshots/en/01-overzicht-uitleg.webp" width="95%" alt="Main screen with the numbers 1 to 12"></p>
 
-**You see:** at the top the buttons and the switches **Shadow / Steer** and **Connect to EMS** (with a dot for its state). On the left the status card with, among others, EMS coupling, Learning use, Zero Grid, Next quarter and, when there is a car or charger, Car. Next to it the briefing: what Pro does now, the plan and the rules. Below it the large chart with price, solar forecast, charge and the plan per quarter of an hour.
+1. **Steer**: the switch between Shadow and Steer. In Shadow Pro calculates along and controls nothing. Orange with "waiting for batteries" means Steer is on but a battery gives no values for a moment. Pro waits for that battery and keeps steering any others.
+2. **Connect to EMS**: the coupling with other SatScan apps, on or off. The dot shows its state; tap it for an explanation.
+3. **Buttons**: Meters, Earnings, Report, Advice, Settings and, on the right, Capacity. Each opens a window.
+4. **Status card**: does Pro get more out of the battery than Zero Grid? With what it is learning, what it does the next quarter, whether the car is charging and whether you are away. The (i) behind a line explains it.
+5. **Briefing and plan**: what is in the battery, what Pro does this quarter, what that brings compared with Zero Grid and why.
+6. **Rules**: charge from the grid, hold, discharge, feed in, the car and Away.
+7. **Where Pro steers**: the blocks in which the plan does something else than Zero Grid, with a colour per action and the price.
+8. **Price now**: what you pay per kWh now, the energy price with the tax and mark-up of your contract. Fixed costs, such as grid fees and the fixed monthly amount, are not counted; you pay those anyway. Below it the electricity cost until the end of the plan window.
+9. **Still to save** compared with Zero Grid, until the end of the window.
+10. **In the battery now**: the charge, the charge level and what the plan expected for this moment.
+11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted), right of it the plan. Point or tap for details.
+12. **Bar per quarter**: what Pro does in that quarter.
 
-**You do:** read in the briefing what Pro does and why. You switch a rule (charge, discharge, hold, feed in) on or off in Settings, Rules. Tap an (i) for an explanation.
+The colours of the actions: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge.
+
+## The status card
+
+<p align="center"><img src="screenshots/en/15-kaart.webp" width="48%" alt="The status card"></p>
 
 ## Meters
 
-<p align="center"><img src="screenshots/en/02-meters.webp" width="95%" alt="Meters"></p>
+<p align="center"><img src="screenshots/en/14-meters.webp" width="95%" alt="Meters"></p>
 
-**You see:** the live power of house, solar and grid, the batteries, the energy flow, a chart of the last 30 minutes and the overview of today. In Shadow it also says what Pro would do.
+**You see:** the live power of house, car, solar and grid, how long the battery can go on, the energy flow and the last 5 or 30 minutes. In Shadow it also says what Pro would do.
 
-**You do:** check that the values match your home. When a measurement is wrong, choose the right sensor in Settings, Sensors. For the grid, plus is taking from the grid and minus is feeding in.
+**You do:** check that the values match your house. If a measurement is wrong, choose the right sensor in Settings, Sensors. Plus at the grid is import, minus is feed-in.
 
 ## Earnings
 
-<p align="center"><img src="screenshots/en/03-earnings.webp" width="95%" alt="Earnings"></p>
+<p align="center"><img src="screenshots/en/11-opbrengst.webp" width="95%" alt="Earnings"></p>
 
-**You see:** per day, week, month, quarter or year what Pro earned on top of Zero Grid. ▲ is more than the period before, ▼ less.
+**You see:** per day, week, month, quarter or year what Pro brought on top of Zero Grid. ▲ is more than the period before, ▼ less.
 
-**You do:** compare periods. There is nothing to set.
+**You do:** compare periods, or save the days as a spreadsheet (CSV). There is nothing to set.
 
 ## Report
 
-**You see:** a button that opens the report and a button to report something. The report shows, among others, whether Pro does its core work, the plan, the batteries, what Pro reads and what it did.
+<p align="center"><img src="screenshots/en/10-rapport.webp" width="70%" alt="Report"></p>
 
-**You do:** open the report when something looks wrong. It holds sensor names: read it before you share it.
+**You see:** the button to open the report and the button to report something. The report shows, among other things, whether Pro does its core job, the plan, the batteries, what Pro reads and what it did.
+
+**You do:** open the report when something is wrong. It holds sensor names: read it before you share it.
 
 ## Advice
 
-<p align="center"><img src="screenshots/en/04-advice.webp" width="95%" alt="Advice"></p>
+<p align="center"><img src="screenshots/en/12-advies.webp" width="60%" alt="Advice"></p>
 
 **You see:** what Pro learned about your use, how it chose its plan and how your house uses power over the day.
 
@@ -44,24 +61,73 @@ The amounts in the pictures are sample figures.
 
 ## Settings
 
-<p align="center"><img src="screenshots/en/05-settings.webp" width="95%" alt="Settings"></p>
+The settings are in three tabs with tiles. Tap a tile and change the value; Pro applies it at once.
 
-**You see:** tiles, among others for contract, charger or car, batteries, connect to the EMS, notifications, sources and sensors, rules, minimum reserve, Zero Grid, Flanders and back-up.
+### Basic
 
-**You do:** tap a tile and change the value. Pro applies it straight away. Change the advanced settings only when you know why.
+<p align="center"><img src="screenshots/en/02-basis.webp" width="95%" alt="Settings, Basic"></p>
+
+Contract, charger or car, batteries, connect to EMS and notifications.
+
+- **Contract**: fixed or dynamic, with your prices. With a dynamic contract you can fill in a **factor on the market price**, separately for import and feed-in (standard 1 = no factor). See [06](06-contracts.md).
+- **Charger / car**: under Expert, **Car charges**, you choose what the battery does while the car charges: **Do not discharge** (standard) or **House from the battery**. With the second choice the car charges from the grid and the battery only delivers what the house uses without the car.
+
+### Standard
+
+<p align="center"><img src="screenshots/en/03-standaard.webp" width="95%" alt="Settings, Standard"></p>
+
+Sources, sensors, battery profiles, battery, grid connection, rules and back-up.
+
+#### Sensors
+
+<p align="center"><img src="screenshots/en/05-sensoren.webp" width="80%" alt="Sensors"></p>
+
+On a wide screen the sensors are in two columns, on a phone below each other. A heat pump is not set up separately: it is part of the house use.
+
+#### Battery
+
+<p align="center"><img src="screenshots/en/06-batterij.webp" width="50%" alt="Batteries"></p>
+
+Per battery you see the usable capacity, what Pro has it do now and the wear. Here you also choose whether Pro may steer it and on which **phase** it is: 1, 2, 3 or **Don't know** (see [03](03-how-it-works.md#phase-guard)).
+
+#### Battery profiles
+
+<p align="center"><img src="screenshots/en/07-batterijprofielen.webp" width="50%" alt="Battery profiles"></p>
+
+Per battery the brand and what Pro knows about the model. What is not known shows as "unknown, fill in". When Pro cannot read the version of a battery, you choose it here (for example v1, v2 or v3 for a Venus E).
+
+#### Grid connection
+
+<p align="center"><img src="screenshots/en/08-aansluiting.webp" width="50%" alt="Grid connection"></p>
+
+- **Number of phases**: Don't know (Pro looks at the meter itself), 1 or 3.
+- **Main fuse per phase**: choose a value or fill in 6 to 250 A yourself. As long as you choose nothing, Pro counts with 25 A. A higher value only counts after you confirm that you are responsible for a safe installation; a lower one counts at once.
+- **Phase guard**: the line shows what Pro uses and whether it is holding back now.
+
+#### Rules
+
+<p align="center"><img src="screenshots/en/09-regels.webp" width="50%" alt="Rules"></p>
+
+Charge from the grid, hold charge for later, discharge, feed in and (in Flanders) peak shaving. **Away**: choose 1 to 21 days. In those days Pro does not learn your ordinary use, those days do not count for the advice and the price difference, and afterwards the switch goes off by itself.
+
+### Expert
+
+<p align="center"><img src="screenshots/en/04-expert.webp" width="95%" alt="Settings, Expert"></p>
+
+For advanced users: battery and plan, balance the wear, minimum reserve, car charges, Zero Grid and experiments. Change these only when you know why.
 
 ## Peak (Flanders)
 
-**You see:** the power per quarter of an hour, the monthly peak and the limit Pro tries to stay under. The button is only there when Flanders is on.
+**You see:** the quarter-hour power, the monthly peak and the limit Pro tries to stay under. The button is only there when Flanders is on.
 
 **You do:** set the capacity tariff and your own limit in Settings.
 
 ## Capacity (experiment)
 
-<p align="center"><img src="screenshots/en/06-capacity.webp" width="95%" alt="Capacity (experiment)"></p>
+<p align="center"><img src="screenshots/en/13-capaciteit.webp" width="60%" alt="Capacity (experiment)"></p>
 
 **You see:** how much storage was available and how much was needed, and per period how well your battery fits.
 
-**You do:** use it as help with the question whether more or less storage makes sense. The figures get better as Pro knows more days.
+**You do:** use it to help decide whether more or less storage makes sense. The figures get better the more days Pro knows.
 
 Next: [03 · How it works](03-how-it-works.md)

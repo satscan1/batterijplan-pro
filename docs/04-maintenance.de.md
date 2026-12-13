@@ -13,7 +13,7 @@ Eine Batterie bleibt am besten in Form, wenn sie ab und zu ganz voll wird. Unter
 
 ## Aktualisieren
 
-Aktualisiere Pro über den Marketplace (oder HACS auf 2026.10) und starte danach Home Assistant neu.
+Aktualisiere Pro über den Marketplace und starte danach Home Assistant neu.
 
 ## Wann muss ich neu starten?
 
@@ -33,6 +33,6 @@ Starte Home Assistant neu. Prüfe danach unter Einstellungen, Batterien die Wert
 
 ## Entfernen
 
-Stelle Pro zuerst auf **Schatten**. Lösche dann die Integration unter Einstellungen, Geräte & Dienste, und entferne Pro im Marketplace (oder in HACS). Starte Home Assistant neu.
+Stelle Pro zuerst auf **Schatten**. Lösche dann die Integration unter Einstellungen, Geräte & Dienste, und entferne Pro im Marketplace. Starte Home Assistant neu.
 
 Weiter: [05 · Probleme lösen](05-troubleshooting.de.md)

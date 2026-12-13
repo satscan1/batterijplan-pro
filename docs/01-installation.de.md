@@ -4,7 +4,7 @@
 
 ## Was du brauchst
 
-- Home Assistant 2026.10.1 oder neuer.
+- Home Assistant 2026.11 oder neuer.
 - Heimspeicher, die Pro in Home Assistant finden kann. Pro erkennt die gängigen Marken und zeigt, was er über dein Modell weiß; was fehlt, fragt er dich. Pro steuert einen Speicher erst nach deiner Bestätigung.
 - Einen Sensor mit der Leistung deines Stromzählers (Plus = Bezug, Minus = Einspeisung).
 - Deinen Vertrag: dynamisch (mit Preissensor) oder fest. Eine Solarprognose kann dazu.
@@ -13,11 +13,12 @@
 ## Installieren
 
 1. Ab Home Assistant 2026.11: **Einstellungen → Marketplace → Add from link** → `satscan1/batterijplan-pro` (falls gefragt, GitHub-Konto verbinden). Wähle **Herunterladen**.
-2. Noch auf 2026.10? Dann über HACS: die drei Punkte oben rechts, **Benutzerdefinierte Repositories**, Adresse `https://github.com/satscan1/batterijplan-pro`, Kategorie **Integration**. Dann herunterladen.
-3. Home Assistant neu starten.
-4. Einstellungen, Geräte & Dienste, **Integration hinzufügen**, **Batterijplan Pro**. In der Seitenleiste erscheint der Reiter *Batterijplan Pro* (nur für Administratoren). Der erste Start stellt dort die wenigen Fragen.
+2. Home Assistant neu starten.
+3. Einstellungen, Geräte & Dienste, **Integration hinzufügen**, **Batterijplan Pro**. In der Seitenleiste erscheint der Reiter *Batterijplan Pro* (nur für Administratoren). Der erste Start stellt dort die wenigen Fragen.
 
 ## So beginnt es
+
+Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
 - Pro beginnt im **Schatten**: er rechnet mit und steuert nichts. Auf **Steuern** stellst du ihn selbst.
 - Eine neue Installation beginnt vorsichtig: höchstens 800 W je Speicher und keine Einspeisung. Erhöhe die Leistung unter Einstellungen, Batterien, und schalte die Einspeisung ein, wenn du sie willst.
