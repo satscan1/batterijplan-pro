@@ -33,7 +33,7 @@ class UnitExt:
 
     profiel: str  # key of the profile (profielen.py)
     soort: int  # kind of control 1..4
-    schrijfwijze: str  # instelpunt | geforceerd | werkmodus | dienst | modbus_anker | geen
+    schrijfwijze: str  # instelpunt | geforceerd | werkmodus | dienst | geen
     power_charge: str | None = None  # sensor: power while charging (W or kW)
     power_discharge: str | None = None  # sensor: power while discharging
     power_sign: float = 1.0  # sign of the single power entity: 1 = plus is charging, -1 = minus is charging, 0 = unknown (the power is then not used)
@@ -233,7 +233,7 @@ class MarstekAdapter:
             out += [e for e in (u.soc, u.power, u.cutoff, u.max_charge, u.max_discharge, u.nominal, u.measured, u.temp, u.energy_in, u.energy_out) if e]
             out += [u.monitor + t for t in MONITOR_TAILS if u.monitor]
             if u.ext is not None:  # the other entities a battery of another brand reads and is steered by (state tracking)
-                out += [e for e in (u.ext.power_charge, u.ext.power_discharge, *u.ext.ctl.values(), *u.ext.extra.values()) if e and ":" not in e]  # not "device:<id>" or "pro_modbus:<id>": no entities
+                out += [e for e in (u.ext.power_charge, u.ext.power_discharge, *u.ext.ctl.values(), *u.ext.extra.values()) if e and ":" not in e]  # not "device:<id>": no entities
         return out
 
     def read_unit(self, u: UnitSpec, state: StateGetter, opts: "dict[str, object] | None" = None, attrs: "AttrGetter | None" = None,
@@ -248,46 +248,77 @@ class MarstekAdapter:
             except (TypeError, ValueError):
                 return 0.0
 
-        def own_limit(entity: str | None) -> float | None:
-            """What the battery itself allows at most: the highest value its power-limit entity can take (the ``max`` attribute), else the highest power of its type.
-            NEVER the present state of that entity: that is the value it is set to now (a set point), not what the battery can do."""
-            if attrs is not None and entity:
-                try:
-                    top = float((attrs(entity) or {}).get("max"))
-                except (TypeError, ValueError):
-                    top = None
-                if top is not None and top > 0:
-                    return top
-            return u.type_w if u.type_w and u.type_w > 0 else None
+        written = {e for e in (u.ctl_mode, u.ctl_action, u.ctl_charge_w, u.ctl_discharge_w, *(u.ext.ctl.values() if u.ext is not None else ())) if e}
+
+        def scaled(entity: str | None, v: float | None, kind: str) -> float | None:
+            """``v`` of this entity in W (kind "w") or kWh (kind "kwh"), by its unit; None for no value, 0 or less (also "no limit" as -1) and for a unit Pro cannot use (A, Ah)."""
+            if v is None or v <= 0:
+                return None
+            try:
+                unit = str((attrs(entity) or {}).get("unit_of_measurement") or "").strip().lower() if attrs is not None else ""
+            except (TypeError, AttributeError):
+                unit = ""
+            if unit in ("a", "ah", "%"):
+                return None
+            if kind == "w":
+                return v * 1000.0 if unit == "kw" else v
+            return v / 1000.0 if unit == "wh" else v
+
+        def top_of(entity: str | None) -> float | None:
+            """The ``max`` attribute of a number, in W."""
+            if attrs is None or not entity:
+                return None
+            try:
+                v = scaled(entity, float((attrs(entity) or {}).get("max")), "w")
+            except (TypeError, ValueError):
+                return None
+            return v if v is not None and 100 < v < 100000 else None  # 100 (Home Assistant's default) or 1000000 says nothing about the battery
+
+        def released(entity: str | None) -> float | None:
+            """The power the integration says is released (for example 800 or 2500 W), at most the ``max`` of the number. Never an entity Pro writes itself:
+            that is a set point, and reading it back would shrink Pro's own limit."""
+            if attrs is None or not entity or entity in written:  # without attributes nothing is known about its unit
+                return None
+            v, top = scaled(entity, number(state, entity), "w"), top_of(entity)
+            if v is not None and v >= 100000:  # a "no limit" figure
+                v = None
+            return min(v, top) if v is not None and top is not None else v
+
+        def ceiling(what: str) -> float | None:
+            """Anker SOLIX and Fox ESS give no entity for the highest power; there the number Pro sets is bounded by the battery itself."""
+            if u.ext is None or not u.ext.profiel.startswith(("anker", "foxess")):
+                return None
+            c = u.ext.ctl
+            return top_of(c.get("ctl_setpoint_w") or c.get("ctl_charge_w" if what == "max_laden_w" else "ctl_discharge_w"))
+
+        def own_limit(what: str, entity: str | None) -> "tuple[float | None, str]":
+            """(the highest power, where it comes from): the integration first, else the factory value of the model."""
+            v = released(entity)
+            if v is None and entity not in written:
+                v = top_of(entity)
+            if v is None:
+                v = ceiling(what)
+            if v is not None:
+                return v, "batterij"
+            return (u.type_w, "model") if u.type_w and u.type_w > 0 else (None, "onbekend")
 
         bron: dict[str, str] = {}
 
         def pick(what: str, entity: str | None, default: float) -> float:
             v = own(what)
-            lim = own_limit(entity) if what in ("max_laden_w", "max_ontladen_w") else None
+            lim, van = own_limit(what, entity) if what in ("max_laden_w", "max_ontladen_w") else (None, "")
             if v > 0:
                 bron[what] = "eigen"
                 return min(v, lim) if lim is not None else v
-            if lim is not None:
-                bron[what] = "batterij" if _has_max(entity) else "model"
-                return lim  # no own value: the highest the battery allows (not its present set point)
             if what in ("max_laden_w", "max_ontladen_w"):
-                bron[what] = "onbekend"
-                return default
-            e = number(state, entity)
-            if e is not None and e > 0:
+                bron[what] = van
+                return lim if lim is not None else default
+            e = scaled(entity, number(state, entity), "kwh")
+            if e is not None:
                 bron[what] = "batterij"
                 return e
             bron[what] = "model" if u.type_kwh else "onbekend"
             return default
-
-        def _has_max(entity: str | None) -> bool:
-            if attrs is None or not entity:
-                return False
-            try:
-                return float((attrs(entity) or {}).get("max")) > 0
-            except (TypeError, ValueError):
-                return False
 
         held = number(state, u.cutoff)  # the lowest level the battery itself keeps (read from the battery): the user's own value may be higher, never lower
         cut = own("soc_min")
@@ -319,7 +350,7 @@ class MarstekAdapter:
         return UnitReading(
             key=u.key, soc=number(state, u.soc), power_w=filtered, power_raw_w=raw, standby_w=sb, cutoff=cut, cutoff_batt=held,
             max_charge_w=pick("max_laden_w", u.max_charge, self.default_power_w), max_discharge_w=pick("max_ontladen_w", u.max_discharge, self.default_power_w),
-            limit_charge_w=own_limit(u.max_charge), limit_discharge_w=own_limit(u.max_discharge), temp_c=number(state, u.temp), energy_in_kwh=number(state, u.energy_in), energy_out_kwh=number(state, u.energy_out), bron=bron,
+            limit_charge_w=own_limit("max_laden_w", u.max_charge)[0], limit_discharge_w=own_limit("max_ontladen_w", u.max_discharge)[0], temp_c=number(state, u.temp), energy_in_kwh=number(state, u.energy_in), energy_out_kwh=number(state, u.energy_out), bron=bron,
             capacity_kwh=nominal * fac, nominal_kwh=nominal, gemeten_kwh=float(m["gemeten"]) if m and m.get("gemeten") else None, factor=fac, soc_max=min(hi, 100.0) if hi > 0 else 100.0)
 
     def read(self, state: StateGetter, opts: "dict[str, object] | None" = None, attrs: "AttrGetter | None" = None, ems: "dict[str, dict[str, float]] | None" = None) -> BatteryReading:
@@ -389,6 +420,8 @@ def spec_from_found(key: str, f: "Found", profile: "Any | None" = None, override
     set point (``teken_instelpunt``) and of the battery power (``teken_batterijvermogen``)."""
     e = f.entities
     prof = profile if profile is not None else getattr(f, "profiel_obj", None) or (profielen.by_key(getattr(f, "profiel", None)) if getattr(f, "profiel", None) else None)
+    if prof is None and getattr(f, "sturing", None):
+        prof = profielen.by_key(f.sturing)
     if prof is not None:
         return _spec_other(key, f, prof, overrides or {})
     sign = {"+laden": 1.0, "-laden": -1.0}.get((overrides or {}).get("teken_batterijvermogen") or "", 1.0) if getattr(f, "vermogen_bron", None) == "alt" else 1.0  # only a power found by the registry words has a sign to choose; the default is plus = charging
@@ -400,13 +433,15 @@ def _spec_other(key: str, f: "Found", prof: Any, ov: "dict[str, str]") -> UnitSp
     e = f.entities
     sign = ov.get("teken_batterijvermogen") or prof.teken_batterijvermogen
     ctl = {r: v for r, v in e.items() if v and r.startswith("ctl_")}
-    ext = UnitExt(profiel=prof.key, soort=prof.soort_nu, schrijfwijze=prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
+    ext = UnitExt(profiel=prof.key, soort=prof.soort, schrijfwijze=prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
                   power_sign={"+laden": 1.0, "-laden": -1.0}.get(sign, 0.0), ctl=ctl, opties=dict(prof.opties), diensten=dict(prof.diensten),
                   teken_instelpunt=ov.get("teken_instelpunt") or prof.teken_instelpunt, eenheid_besturing_w=prof.eenheid_besturing_w, leverancier=prof.leverancier,
                   extra={**{r: v for r, v in e.items() if v and r in ("status", "huis_uit_w")}, "device_id": f.device_id})
+    if prof.merk == "sessy" and not e.get("max_discharge"):
+        e = {**e, "max_discharge": e.get("max_charge")}  # one maximum for both directions
     both = prof.max_charge_w if prof.max_charge_w and prof.max_charge_w == prof.max_discharge_w else None
-    return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", None, e.get("max_charge"), e.get("max_discharge"), type_kwh=f.type_kwh or prof.capacity_kwh, type_w=both,
-                    gevonden=True, device_id=f.device_id, energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), ext=ext)
+    return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", e.get("total"), e.get("max_charge"), e.get("max_discharge"), type_kwh=f.type_kwh or prof.capacity_kwh, type_w=both or f.type_w,
+                    gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), ext=ext)
 
 
 def zonder_monitor(units: tuple[UnitSpec, ...]) -> tuple[UnitSpec, ...]:

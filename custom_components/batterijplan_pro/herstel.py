@@ -14,7 +14,7 @@ except ImportError:  # pragma: no cover
     import aansturing  # type: ignore[no-redef]
     import executor  # type: ignore[no-redef]
 
-# the controls Pro may overwrite, per kind of control (an integration action and Pro's own Modbus link have no state to read)
+# the controls Pro may overwrite, per kind of control (an integration action has no state to read)
 ROLES: dict[str, tuple[str, ...]] = {
     "instelpunt": ("ctl_work_mode", "ctl_direction", "ctl_setpoint_w"),
     "geforceerd": ("ctl_work_mode", "ctl_power_w", "ctl_charge_w", "ctl_discharge_w", "ctl_action"),
@@ -30,7 +30,7 @@ StateGetter = Callable[[str], "str | None"]
 def controls(ctl: dict[str, Any], ext: Any) -> dict[str, str]:
     """entity id -> role of every control of this unit Pro may overwrite (``ext``: a battery of another brand than Marstek, else ``ctl`` of the control map)."""
     src, roles = (ext.ctl, ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
-    return {str(src[r]): r for r in roles if src.get(r) and str(src[r]).split(".", 1)[0] in ("number", "select")}
+    return {str(src[r]): r for r in roles if src.get(r) and str(src[r]).split(".", 1)[0] in ("number", "select", "switch")}
 
 
 def read(ctl: dict[str, Any], ext: Any, state: StateGetter, attrs: Any, eigen: str | None) -> dict[str, str]:
@@ -124,6 +124,9 @@ class Book:
                     v = v if hi is None else min(v, hi)
                     cmd = executor.Command(eid, "number", "set_value", {"value": int(v) if v == int(v) else v}, f"{u}: restore", u)
                     rank = 1
+                elif eid.startswith("switch."):
+                    cmd = executor.Command(eid, "switch", "turn_on" if kept == "on" else "turn_off", {}, f"{u}: restore", u)
+                    rank = 3
                 else:
                     if a.get("options") and kept not in a["options"]:
                         continue  # the battery no longer offers this option

@@ -71,6 +71,50 @@ def forced_action(ctl: dict[str, Any], state: Any) -> str | None:
     return a
 
 
+# (13-12-2026, issue 18) a change that nobody asked for through Home Assistant (no user, no automation: the integration reports a value) is often not a command at all: a poll that was still under way
+# shows the value from before, a number is rounded, the battery ends a command by itself. So such a change counts only when it is not one of Pro's own recent values, and only the second time.
+OWN_RECENT_S = 60.0  # about two polls of an integration
+STRIKE_S = 600.0
+PERSIST_S = 90.0  # a foreign value that simply stays this long is a command too (a poll that was under way has corrected itself by then)
+
+
+def near(want: Any, got: Any, step: float = 0.0) -> bool:
+    """Is it the same value? A number within 1, or within the step of the control (a battery rounds to its own steps)."""
+    try:
+        return abs(float(want) - float(got)) < max(1.0, float(step or 0.0) + 0.5)
+    except (TypeError, ValueError):
+        return str(want).strip().lower() == str(got).strip().lower()
+
+
+class Echo:
+    """What Pro itself wrote (and what stood there just before), per control entity, and the first strikes per unit. In memory only."""
+
+    def __init__(self) -> None:
+        self.recent: dict[str, list[tuple[float, Any]]] = {}
+        self.strikes: dict[str, float] = {}
+
+    def wrote(self, now: float, entity: str, value: Any, before: Any = None) -> None:
+        """``before`` only at Pro's first write to this entity: later it may be the value of the other system, and that may never count as Pro's own."""
+        rows = [(t, v) for t, v in self.recent.get(entity, []) if now - t < OWN_RECENT_S]
+        rows += [(now, x) for x in (before, value) if x is not None]
+        self.recent[entity] = rows[-40:]
+
+    def foreign(self, now: float, unit: str, entity: str, got: Any, step: float = 0.0) -> bool:
+        """A value reported without a user or an automation: is it really someone else?"""
+        if any(now - t < OWN_RECENT_S and near(v, got, step) for t, v in self.recent.get(entity, [])):
+            return False
+        first = self.strikes.get(unit)
+        if first is None or now - first >= STRIKE_S:
+            self.strikes[unit] = now
+            return False
+        del self.strikes[unit]
+        return True
+
+    def clear(self) -> None:
+        self.recent.clear()
+        self.strikes.clear()
+
+
 class Ander:
     """What Pro knows about a controller beside itself. Persisted: ``eigen`` (Pro's last forced action per unit), ``conflict`` and ``hervat_dag``; the last command seen is only kept in memory."""
 

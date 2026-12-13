@@ -1,4 +1,4 @@
-"""Batterijplan Pro (1.0.2, shadow mode): an optimal battery plan next to the previous version.
+"""Batterijplan Pro (1.0.3, shadow mode): an optimal battery plan next to the previous version.
 
 Pro calculates the best plan over the whole price window and compares, per quarter, what it would have done with what
 really happened. It controls NOTHING: no service call, no write to a battery, ESPHome or another controller entity. It runs next to
@@ -18,7 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from . import buildid, ems_koppeling, migrate
 from . import settings as pro_settings
-from .const import CARD_FILE, CARD_VERSIONS_KEY, CONF_EMS_AANSLUITEN, DEFAULTS as C_DEFAULTS, DOMAIN, REPORT_URL, VERSION, FRONTEND_URL, NORDPOOL_DOMAIN, TWOX_DOMAIN
+from .const import CARD_FILE, CARD_VERSIONS_KEY, CONF_EMS_AANSLUITEN, DEFAULTS as C_DEFAULTS, DOMAIN, REPORT_URL, VERSION, FRONTEND_URL, NORDPOOL_DOMAIN, TWOX_DOMAIN, unit_of_key
 from .coordinator import ProConfigEntry, ProCoordinator
 from .panel import async_remove_dashboard, async_setup_dashboard
 
@@ -129,6 +129,21 @@ def _drop_retired_entities(hass: HomeAssistant, entry: ProConfigEntry) -> None:
             reg.async_remove(e.entity_id)
 
 
+def _drop_absent_units(hass: HomeAssistant, entry: ProConfigEntry, coordinator: ProCoordinator) -> None:
+    """(13-12-2026, issue 12) The entities of a battery number that is not there (the empty second battery of earlier versions) leave the registry. Only when at least one battery was really found."""
+    from homeassistant.helpers import entity_registry as er
+
+    units = getattr(getattr(coordinator.engine, "adapter", None), "units", ())
+    if not any(u.gevonden for u in units):
+        return
+    there = coordinator.units_present()
+    reg = er.async_get(hass)
+    for e in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
+        unit = unit_of_key(str(e.unique_id)[len(entry.entry_id) + 1:])
+        if unit and unit not in there:
+            reg.async_remove(e.entity_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry) -> bool:
     _migrate(hass, entry)
     coordinator = ProCoordinator(hass, entry)
@@ -137,6 +152,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry) -> bool:
     coordinator.source_2x = (hass.config.path(".storage"), str(two[0].entry_id)) if two else None
     await coordinator.async_start()
     entry.runtime_data = coordinator
+    _drop_absent_units(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_settings_changed))
     await async_setup_dashboard(hass)  # the tab in the sidebar
@@ -175,7 +191,7 @@ def _register_services(hass: HomeAssistant) -> None:
         async_register_admin_service(hass, DOMAIN, "afwezig", _handle_afwezig, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig_stop", _handle_afwezig_stop, schema=vol.Schema({}))
     if not hass.services.has_service(DOMAIN, "apparaten"):
-        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "modbus_instellen", "modbus_verwijderen", "simulatie"]
+        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie"]
 
         async def _handle(call: Any) -> None:
             coord = _runtime()

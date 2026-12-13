@@ -85,7 +85,6 @@ class Engine:
         self.country = str(country or "nl").lower()
         self.state = state
         self.attrs = attrs
-        self.gezien: dict[str, float] = {}  # device id -> when Pro first recognised the battery (the record of the coordinator, shared); an Anker is first only read for an hour
         self.clock: Callable[[], float] = time.time
         self.memos: dict[str, Any] = {}  # per unit of another brand than Marstek: what Pro wrote last (the pace of the writes, aansturing.Memo); only while Pro steers
         self.consumption, self.daluren, self.peak = consumption, daluren, peak  # Pro's own modules: learning the house use, off-peak hours, the capacity tariff
@@ -548,7 +547,7 @@ class Engine:
             tekst = (("Weet niet, Pro zoekt de fase", "Not known, Pro is looking for the phase", "Unbekannt, Pro sucht die Phase") if zoekt else ("Weet niet", "Not known", "Unbekannt"))[i]
             if n:
                 return f"{tekst} ({n} {('poging' if n == 1 else 'pogingen', 'try' if n == 1 else 'tries', 'Versuch' if n == 1 else 'Versuche')[i]}, {('nog geen uitslag', 'no result yet', 'noch kein Ergebnis')[i]})"
-            return f"{tekst} ({('nog niet getest', 'not tested yet', 'noch nicht getestet')[i]})"
+            return f"{tekst} ({('nog niet bepaald', 'not determined yet', 'noch nicht bestimmt')[i]})"
         waar = {"gekozen": ("zelf gekozen", "your choice", "selbst gewählt"), "test": ("gevonden door test", "found by test", "durch Test gefunden"), "ingesteld": ("al ingesteld", "already set", "bereits eingestellt")}[bron][i]
         return f"{('Fase', 'Phase', 'Phase')[i]} {p} ({waar})"
 
@@ -600,7 +599,8 @@ class Engine:
             return
         for k in sorted(units):
             u = units[k]
-            if (bool(self.pro.get(STEER_UNIT_KEYS.get(k, ""), False)) and self.can_steer(k) and k not in self._uit and k not in self._stil and self.fase.herkomst(k)[1] == ""
+            if (bool(self.pro.get(STEER_UNIT_KEYS.get(k, ""), False)) and self.can_steer(k) and k not in self._uit and k not in self._stil and self.fase.herkomst(k)[1] == "" and not (self.exts().get(k) and self.exts()[k].ctl.get("ctl_setpoint_l2_w"))  # (a battery spread over the phases has no one phase)
+                    
                     and u.power_w is not None and u.soc is not None and max(u.cutoff, fasetest.SOC_LO) <= u.soc <= min(u.soc_max or 100.0, fasetest.SOC_HI)
                     and min(u.max_charge_w, u.max_discharge_w) >= fasetest.STAP_W and ft.mag(k, now, dag)):
                 ft.begin(k, now, dag)
@@ -1186,17 +1186,10 @@ class Engine:
         if u is None:
             return True
         if u.ext is not None:  # a battery of another brand than Marstek (klus G): its own check of what its kind of control needs, and always the confirmation of the user
-            return aansturing.can_steer(u.ext) and self.confirmed(key) and self.read_only_left_s(key) <= 0  # an Anker is also first only read for an hour 
+            return aansturing.can_steer(u.ext) and self.confirmed(key)
         if not (u.ctl_mode and u.ctl_action and u.ctl_charge_w and u.ctl_discharge_w):
             return False
         return not u.gevonden or self.confirmed(key)
-
-    def read_only_left_s(self, key: str) -> float:
-        """Seconds a newly recognised Anker unit must still only be read (0 = may be steered, or not an Anker)."""
-        u = next((x for x in getattr(self.adapter, "units", ()) if x.key == key), None)
-        if u is None or u.ext is None:
-            return 0.0
-        return aansturing.read_only_left_s(u.ext, self.gezien.get(u.device_id), self.clock())
 
     def exts(self) -> dict[str, Any]:
         """Per unit key the control description of the units of another brand than Marstek that Pro may write to (steerable and confirmed): empty for the two units set up by hand."""
