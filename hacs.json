@@ -1,6 +1,6 @@
 {
   "name": "Batterijplan Pro",
-  "homeassistant": "2026.10.1",
+  "homeassistant": "2026.11.0",
   "render_readme": true,
   "zip_release": true,
   "filename": "batterijplan_pro.zip"
