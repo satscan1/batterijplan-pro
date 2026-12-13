@@ -147,6 +147,8 @@
           "prijs_sensor": "Price sensor (empty = automatic)",
           "prijs_basis": "What the price contains",
           "btw": "VAT",
+          "marktprijs_factor": "Factor on the market price (purchase)",
+          "marktprijs_factor_terug": "Factor on the market price (feed-in)",
           "opslag": "Purchase mark-up of the supplier per kWh excl. VAT",
           "energiebelasting": "Energy tax per kWh excl. VAT (0 = already in the price)",
           "teruglever_toeslag": "Feed-in add-on (EUR/kWh)",
@@ -335,6 +337,8 @@
           "prijs_sensor": "Price sensor (empty = automatic)",
           "prijs_basis": "What the price contains",
           "btw": "VAT",
+          "marktprijs_factor": "Factor on the market price (purchase)",
+          "marktprijs_factor_terug": "Factor on the market price (feed-in)",
           "opslag": "Purchase mark-up of the supplier per kWh excl. VAT",
           "energiebelasting": "Energy tax per kWh excl. VAT (0 = already in the price)",
           "teruglever_toeslag": "Feed-in add-on (EUR/kWh)",
@@ -410,6 +414,104 @@
         "afname_zonder_eb": "Purchase price without energy tax"
       }
     },
+    "bij_auto_laden": {
+      "options": {
+        "niet_ontladen": "Do not discharge",
+        "huis": "House from the battery"
+      }
+    },
+    "fase_mt1": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt2": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt3": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt4": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt5": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt6": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt7": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt8": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "fase_mt9": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "aansluiting_fasen": {
+      "options": {
+        "weet_niet": "Don't know",
+        "1": "1 phase",
+        "3": "3 phases"
+      }
+    },
+    "hoofdzekering": {
+      "options": {
+        "niet_gekozen": "Not chosen",
+        "16": "16 A",
+        "20": "20 A",
+        "25": "25 A",
+        "35": "35 A",
+        "40": "40 A",
+        "50": "50 A",
+        "63": "63 A",
+        "eigen": "Own value"
+      }
+    },
     "onderhoudslading": {
       "options": {
         "uit": "Off",
@@ -469,6 +571,9 @@
       },
       "nom_leren": {
         "name": "Zero Grid: learned regulation"
+      },
+      "fasebewaking": {
+        "name": "Phase guard"
       },
       "auto_bron": {
         "name": "Car charges: source in use"
@@ -542,6 +647,9 @@
       "slijtage_mt1": {
         "name": "Battery 1 – Wear (30 days)"
       },
+      "fase_mt1": {
+        "name": "Battery 1 – Phase"
+      },
       "eenheid_mt2": {
         "name": "Battery 2 – Pro would now let it do"
       },
@@ -553,6 +661,9 @@
       },
       "slijtage_mt2": {
         "name": "Battery 2 – Wear (30 days)"
+      },
+      "fase_mt2": {
+        "name": "Battery 2 – Phase"
       },
       "eenheid_mt3": {
         "name": "Battery 3 – Pro would now let it do"
@@ -566,6 +677,9 @@
       "slijtage_mt3": {
         "name": "Battery 3 – Wear (30 days)"
       },
+      "fase_mt3": {
+        "name": "Battery 3 – Phase"
+      },
       "eenheid_mt4": {
         "name": "Battery 4 – Pro would now let it do"
       },
@@ -577,6 +691,9 @@
       },
       "slijtage_mt4": {
         "name": "Battery 4 – Wear (30 days)"
+      },
+      "fase_mt4": {
+        "name": "Battery 4 – Phase"
       },
       "eenheid_mt5": {
         "name": "Battery 5 – Pro would now let it do"
@@ -590,6 +707,9 @@
       "slijtage_mt5": {
         "name": "Battery 5 – Wear (30 days)"
       },
+      "fase_mt5": {
+        "name": "Battery 5 – Phase"
+      },
       "eenheid_mt6": {
         "name": "Battery 6 – Pro would now let it do"
       },
@@ -601,6 +721,9 @@
       },
       "slijtage_mt6": {
         "name": "Battery 6 – Wear (30 days)"
+      },
+      "fase_mt6": {
+        "name": "Battery 6 – Phase"
       },
       "eenheid_mt7": {
         "name": "Battery 7 – Pro would now let it do"
@@ -614,6 +737,9 @@
       "slijtage_mt7": {
         "name": "Battery 7 – Wear (30 days)"
       },
+      "fase_mt7": {
+        "name": "Battery 7 – Phase"
+      },
       "eenheid_mt8": {
         "name": "Battery 8 – Pro would now let it do"
       },
@@ -626,6 +752,9 @@
       "slijtage_mt8": {
         "name": "Battery 8 – Wear (30 days)"
       },
+      "fase_mt8": {
+        "name": "Battery 8 – Phase"
+      },
       "eenheid_mt9": {
         "name": "Battery 9 – Pro would now let it do"
       },
@@ -637,6 +766,9 @@
       },
       "slijtage_mt9": {
         "name": "Battery 9 – Wear (30 days)"
+      },
+      "fase_mt9": {
+        "name": "Battery 9 – Phase"
       }
     },
     "button": {
@@ -666,6 +798,87 @@
         "state": {
           "dag": "Per day",
           "week": "Per week"
+        }
+      },
+      "fase_mt1": {
+        "name": "Battery 1: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt2": {
+        "name": "Battery 2: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt3": {
+        "name": "Battery 3: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt4": {
+        "name": "Battery 4: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt5": {
+        "name": "Battery 5: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt6": {
+        "name": "Battery 6: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt7": {
+        "name": "Battery 7: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt8": {
+        "name": "Battery 8: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
+        }
+      },
+      "fase_mt9": {
+        "name": "Battery 9: phase",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "Phase 1",
+          "2": "Phase 2",
+          "3": "Phase 3"
         }
       },
       "contract_soort": {
@@ -703,6 +916,28 @@
           "fi": "Finland"
         }
       },
+      "aansluiting_fasen": {
+        "name": "Number of phases",
+        "state": {
+          "weet_niet": "Don't know",
+          "1": "1 phase",
+          "3": "3 phases"
+        }
+      },
+      "hoofdzekering": {
+        "name": "Main fuse per phase",
+        "state": {
+          "niet_gekozen": "Not chosen",
+          "16": "16 A",
+          "20": "20 A",
+          "25": "25 A",
+          "35": "35 A",
+          "40": "40 A",
+          "50": "50 A",
+          "63": "63 A",
+          "eigen": "Own value"
+        }
+      },
       "vast_soort": {
         "name": "Fixed contract: kind",
         "state": {
@@ -736,6 +971,13 @@
           "2": "2 weeks",
           "3": "3 weeks",
           "4": "4 weeks"
+        }
+      },
+      "bij_auto_laden": {
+        "name": "While the car charges",
+        "state": {
+          "niet_ontladen": "Do not discharge",
+          "huis": "House from the battery"
         }
       }
     },
@@ -790,6 +1032,9 @@
       },
       "vlaanderen": {
         "name": "Flemish capacity tariff"
+      },
+      "zekering_bevestigd": {
+        "name": "I am responsible myself for a safe installation"
       },
       "teruglever_volgt_beurs": {
         "name": "Feed-in follows the market (fixed contract)"
@@ -880,6 +1125,9 @@
       "sensor_zon": {
         "name": "Solar power sensor (optional)"
       },
+      "sensor_warmtepomp": {
+        "name": "Sensor heat pump (optional)"
+      },
       "sensor_ev": {
         "name": "EV charger power sensor (optional)"
       },
@@ -895,11 +1143,17 @@
       "prijs_sensor": {
         "name": "Price sensor (empty = automatic)"
       },
+      "afwezig_van": {
+        "name": "Away: first day"
+      },
+      "afwezig_tot": {
+        "name": "Away: last day"
+      },
       "contract_start": {
         "name": "Start date of the energy contract (DD/MM/YYYY, empty = unknown)"
       },
       "leverancier": {
-        "name": "Energy supplier (only shown)"
+        "name": "Energy supplier"
       },
       "sensor_maandpiek": {
         "name": "Monthly peak sensor (optional; empty = Pro keeps the peak itself)"
@@ -1182,6 +1436,9 @@
       "mt9_rendement": {
         "name": "Battery 9 – round-trip efficiency (%, 0 = automatic from its own counters)"
       },
+      "hoofdzekering_eigen": {
+        "name": "Main fuse: own value (A)"
+      },
       "prijs_vast": {
         "name": "Price per kWh"
       },
@@ -1196,6 +1453,12 @@
       },
       "btw": {
         "name": "VAT"
+      },
+      "marktprijs_factor": {
+        "name": "Factor on the market price (purchase)"
+      },
+      "marktprijs_factor_terug": {
+        "name": "Factor on the market price (feed-in)"
       },
       "opslag": {
         "name": "Purchase mark-up of the supplier per kWh excl. VAT"
