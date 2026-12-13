@@ -69,10 +69,29 @@ MARSTEK = Brand(  # built from the Marstek profiles (profielen.py, klus G): the 
 )
 BRANDS: tuple[Brand, ...] = (MARSTEK,)
 # The Marstek integrations that are recognised by the entity registry (platform and key per device), whatever the language or the name of the device. No control role: what is found this way is only read.
-MARSTEK_REGISTER = profielen.Reg(("marstek_modbus", "marstek", "marstek_local_api"), "", False, ("soc", "power"), {
-    "soc": ("sensor", ("battery_soc",)), "power": ("sensor", ("battery_power",)), "total": ("sensor", ("battery_total_energy",)),
+MARSTEK_REGISTER = profielen.Reg(("marstek_modbus", "marstek", "marstek_local_api", "omnibattery"), "", False, ("soc", "power"), {
+    "soc": ("sensor", ("battery_soc",)), "power": ("sensor", ("battery_power",)), "total": ("sensor", ("battery_total_energy", "battery_rated_capacity")),
     "cutoff": ("number", ("discharging_cutoff_capacity",)), "max_charge": ("number", ("max_charge_power",)), "max_discharge": ("number", ("max_discharge_power",)),
     "energy_in": ("sensor", ("total_charging_energy",)), "energy_out": ("sensor", ("total_discharging_energy",))})
+# the control entities of the Marstek integrations that steer over Modbus TCP, by the keys of the entity registry (never by name): platform -> role -> (domain, key)
+_TCP_POWER = {"ctl_action": ("select", "force_mode"), "ctl_charge_w": ("number", "set_charge_power"), "ctl_discharge_w": ("number", "set_discharge_power")}
+TCP_CONTROL: dict[str, dict[str, tuple[str, str]]] = {
+    "marstek_modbus": {"ctl_work_mode": ("switch", "rs485_control_mode"), **_TCP_POWER},
+    "omnibattery": {"ctl_work_mode": ("switch", "battery_manual_mode"), **_TCP_POWER},  # it has its own control loop: the manual switch of this one battery first
+}
+
+
+def tcp_control(ents: list[dict[str, Any]]) -> "dict[str, str]":
+    """The control entities a device of one of these integrations has: matched on the translation key or the end of the unique id."""
+    out: dict[str, str] = {}
+    for e in ents:
+        eid = str(e.get("entity_id") or "")
+        for role, (domain, key) in TCP_CONTROL.get(str(e.get("platform")), {}).items():
+            if eid.startswith(domain + ".") and (norm(e.get("translation_key")) == key or norm(e.get("unique_id")).endswith("_" + key)):
+                out[role] = eid
+    return out
+
+
 PLUS_IS_LADEN = ("marstek_local_api",)  # its source says plus = charging; of the other two the sign is not proven, so the user can turn it round
 TYPE_MAX_W: dict[str, float] = profielen.marstek_type_max_w()  # (Venus E v3: 2500 W) highest charge and discharge power per type (W): only what is certain; used when the power-limit entity has no ``max`` attribute
 _KWH_IN_NAME = re.compile(r"(?:^|_)(\d{1,2})_(\d{1,3})_?kwh(?:$|_)")
@@ -92,6 +111,8 @@ class Found:
     profiel: str | None = None  # key of the profile (profielen.py) of a battery found in the entity registry; None for Marstek (found by the end of the entity id)
     profiel_obj: Any = field(default=None, repr=False, compare=False)  # the profile itself, for a device the user described (it has no key in profielen.PROFILES); never shown
     nieuw: bool = False  # found only by a way that is newer than the others: it takes its unit key after the batteries that were found before, so no key moves to another battery
+    sturing: str | None = None  # key of the profile that steers this battery when the way it was found has no control of its own (Marstek over Modbus TCP)
+    passief: "str | None" = None  # the operating-mode select of a Marstek that can be steered with the action of its integration
     vermogen_bron: str | None = None  # "alt": the power entity was found by the registry words (for example ``combined_power``): its sign is then not certain and the user can turn it round
 
     @property
@@ -137,7 +158,7 @@ def find(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usa
     for dev_id, ents in per_dev.items():
         dev = devices.get(dev_id) or {}
         for b in brands:
-            via = [e for e in ents if e.get("platform") in MARSTEK_REGISTER.platforms] if b.key == "marstek" else []
+            via = [e for e in ents if e.get("platform") in MARSTEK_REGISTER.platforms and (e.get("platform") != "omnibattery" or _says(b, ents, dev))] if b.key == "marstek" else []  # that one serves many brands
             got: dict[str, str | None] = {}
             for role, (domain, tail) in b.roles.items():
                 cands = sorted(e["entity_id"] for e in ents if str(e["entity_id"]).startswith(domain + ".") and tail.search(str(e["entity_id"]).split(".", 1)[1]))
@@ -157,7 +178,18 @@ def find(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usa
                     got, nieuw = {r: (None if r.startswith("ctl_") else v) for r, v in got.items()}, True
             name = str(dev.get("name_by_user") or dev.get("name") or got["soc"])
             typ, kwh = recognise(b, _text(dev.get("model"), dev.get("name_by_user"), dev.get("name"), got["soc"]))
-            out.append(Found(dev_id, name, b.key, b.label, typ, kwh, got, nieuw=nieuw, vermogen_bron=vb))
+            sturing, passief = None, None
+            if b.key == "marstek":  # the Marstek integration that names the released power as a choice of 800 or 2500 W, and the one whose own action can force a power
+                version = next((e["entity_id"] for e in ents if str(e["entity_id"]).startswith("select.") and str(e.get("unique_id") or "").endswith("_power_version")), None)
+                if version:
+                    got = {**got, "max_charge": got.get("max_charge") or version, "max_discharge": got.get("max_discharge") or version}
+                local = [e for e in ents if e.get("platform") == "marstek_local_api"]
+                passief = next((e["entity_id"] for e in local if str(e["entity_id"]).startswith("select.") and str(e.get("unique_id") or "").endswith("_operating_mode_select")), None)
+            tcp = tcp_control(ents) if b.key == "marstek" else {}
+            if len(tcp) == 4 and not all(got.get(r) for r in ("ctl_mode", "ctl_action", "ctl_charge_w", "ctl_discharge_w")):
+                got = {**{r: v for r, v in got.items() if not r.startswith("ctl_")}, **tcp}
+                sturing, vb = profielen.MARSTEK_TCP, "alt"  # plus = charging is the default; the user can turn it round
+            out.append(Found(dev_id, name, b.key, b.label, typ, kwh, got, nieuw=nieuw, vermogen_bron=vb, sturing=sturing, passief=passief))
     return sorted(out, key=lambda f: (f.nieuw, f.entities["soc"] or ""))
 
 
@@ -227,14 +259,14 @@ VERSIES = ("v1", "v2", "v3")  # the versions a user can name for a Venus E of 5.
 
 
 def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
-    """(profile, how it was found) for the screens, nothing else: "automatisch" (recognised by itself), "eigen" (described by the user), "ingesteld" (an own Modbus link), "onbekend" (the version cannot be told) or ("", None).
+    """(profile, how it was found) for the screens, nothing else: "automatisch" (recognised by itself), "eigen" (described by the user), "onbekend" (the version cannot be told) or ("", None).
     A Marstek battery is recognised by its entities whatever the device is called; its model comes from the type words of the name, else from the capacity the name states (``<model>_5_12kwh_<place>`` =
     5.12 kWh), but only when ONE Marstek profile has that capacity: else the version is unknown until the user names it (``versie``, only used then), else it stays a Marstek of unknown model. Upper or lower case and extra words in the name do not matter (``_text``). This never changes
     how a battery is steered (``spec_from_found`` has its own rules, checked by test_marstek_ongewijzigd.py)."""
     if getattr(f, "profiel_obj", None) is not None:
         return f.profiel_obj, "eigen"
     if f.profiel:
-        return profielen.by_key(f.profiel), ("ingesteld" if str(f.device_id).startswith("modbus:") else "automatisch")
+        return profielen.by_key(f.profiel), "automatisch"
     if f.merk == "marstek":
         inv = {v: k for k, v in profielen.MARSTEK_TYPE_NAMES.items()}
         p = profielen.by_key(inv.get(f.type or "", ""))
@@ -340,9 +372,70 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
     return sorted(out, key=lambda f: f.entities.get("soc") or "")
 
 
-def find_all(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usable: Callable[[str], bool]) -> list[Found]:
-    """Every battery found: Marstek (by the end of the entity id, as always) and the other brands (by the entity registry)."""
-    return sorted([*find(entities, devices, usable), *find_registry(entities, devices, usable)], key=lambda f: (f.nieuw, f.entities.get("soc") or ""))
+def disabled_controls(ents: list[dict[str, Any]]) -> list[str]:
+    """Of entities that are switched off: the keys of those that would steer."""
+    out: set[str] = set()
+    for e in ents:
+        for role, (_domain, key) in TCP_CONTROL.get(str(e.get("platform")), {}).items():
+            if tcp_control([e]).get(role):
+                out.add(key)
+        for reg, _plist in _registry_groups():
+            if e.get("platform") in reg.platforms and str(role_of(reg, e) or "").startswith("ctl_"):
+                out.add(norm(e.get("translation_key")) or norm(e.get("original_name")) or str(e.get("entity_id")))
+    return sorted(out)
+
+
+def _victron_control(entities: list[dict[str, Any]], found: list[Found]) -> list[Found]:
+    """The set point(s) and the ESS mode of the inverter: one set point, or one per phase of one inverter (the power is then split over them)."""
+    for f in found:
+        if f.merk != "victron":
+            continue
+        ours = [(str(e.get("entity_id") or ""), {norm(e.get("translation_key")), norm(e.get("unique_id"))}, str(e.get("unique_id") or ""), e.get("device_id"))
+                for e in entities if e.get("platform") in profielen.VICTRON_REG.platforms]
+        points = sorted((u, i, d) for i, w, u, d in ours if i.startswith("number.") and any(re.search(r"(vebus_ac_power_setpoint_phase|vebus_ac_power_setpoint_l[123]|vebus_ess_l[123]_acpowersetpoint)$", k) for k in w))
+        mode = [i for i, w, _u, _d in ours if i.startswith("select.") and any(re.search(r"(system_ess_mode|settings_ess_mode)$", k) for k in w)]
+        phases = [u for u, _i, _d in points if re.search(r"(?i)_l[123](_|$)", u)]
+        one_inverter = len({d for _u, _i, d in points}) == 1
+        if len(mode) == 1 and (len(points) == 1 or (2 <= len(points) <= 3 and len(phases) == len(points) and one_inverter)):
+            f.entities.update({r: i for r, (_u, i, _d) in zip(("ctl_setpoint_w", "ctl_setpoint_l2_w", "ctl_setpoint_l3_w"), points)}, ctl_work_mode=mode[0])
+    return found
+
+
+def find_all(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]], usable: Callable[[str], bool], passief: "Callable[[], bool] | None" = None, weg: "Any" = ()) -> list[Found]:
+    """Every battery found: Marstek (by the end of the entity id, as always) and the other brands (by the entity registry). ``passief``: asks whether Home Assistant knows the action of the Marstek integration
+    that forces a power. ``weg``: the devices the user took away."""
+    found = sorted([*find(entities, devices, usable), *_victron_control(entities, find_registry(entities, devices, usable))], key=lambda f: (f.nieuw, f.entities.get("soc") or ""))
+    found = one_per_battery(found, devices)
+    # a Venus that is also steered over Modbus TCP and cannot be matched (that integration gives no address or serial number) may be this very battery: then it is only read, never two routes
+    if passief and any(f.passief for f in found) and not any(f.sturing == profielen.MARSTEK_TCP and f.device_id not in weg for f in found) and passief():
+        for f in found:
+            if f.passief and not f.sturing and not all(f.entities.get(r) for r in ("ctl_mode", "ctl_action", "ctl_charge_w", "ctl_discharge_w")):
+                f.entities["ctl_work_mode"], f.sturing, f.vermogen_bron = f.passief, profielen.MARSTEK_PASSIVE, "alt"
+    return found
+
+
+def _identity(dev: dict[str, Any]) -> set[str]:
+    """What says which physical thing a device is: its hardware addresses and serial number. Never a name."""
+    out = {f"{k}:{str(v).lower()}" for k, v in (dev.get("connections") or ()) if k in ("mac", "bluetooth")}
+    serial = str(dev.get("serial") or "").strip().lower()
+    return out | ({f"serial:{serial}"} if len(serial) >= 6 else set())
+
+
+def one_per_battery(found: list[Found], devices: dict[str, dict[str, Any]]) -> list[Found]:
+    """(13-12-2026, issue 12) The same battery through two integrations is one battery: the same hardware address or serial number. The route with control entities stays."""
+    def controls(f: Found) -> int:
+        return sum(1 for r, v in f.entities.items() if r.startswith("ctl_") and v)
+
+    kept: list[tuple[set[str], Found]] = []
+    for f in found:
+        ids = _identity(devices.get(f.device_id) or {})
+        i = next((i for i, (other, o) in enumerate(kept) if ids & other and o.device_id != f.device_id and o.merk in (f.merk, "onbekend")), None)
+        if i is None:
+            kept.append((ids, f))
+        else:
+            other, o = kept[i]
+            kept[i] = (other | ids, f if controls(f) > controls(o) else o)
+    return [f for _ids, f in kept]
 
 
 # ---- the broad search: any battery, only to read --------------------------------------------------------------------------------------------------------------------------------

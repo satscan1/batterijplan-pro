@@ -77,21 +77,21 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("In gebruik", "In use", "In Benutzung"),
     # ---- Batterijprofielen, Meldingen, Slijtage verdelen, Experimenten, Nul op de Meter
     ("Per batterij die Pro vindt: welk profiel erbij hoort, hoe Pro hem aanstuurt (instelpunt, geforceerd laden of ontladen, werkmodus met grenzen, of alleen uitlezen), hoe snel hij reageert en of Nul op de Meter per seconde kan of alleen per kwartier. "
-     "Wat Pro niet weet, staat er als onbekend, vul in; Pro rekent nooit met een verzonnen getal. Een apparaat van een onbekend model beschrijf je hier zelf, een Anker op een eigen Modbus-verbinding krijgt hier zijn adres",
+     "Wat Pro niet weet, staat er als onbekend, vul in; Pro rekent nooit met een verzonnen getal. Een apparaat van een onbekend model beschrijf je hier zelf",
      "For each battery Pro finds: which profile belongs to it, how Pro steers it (set point, forced charging or discharging, work mode with limits, or read only), how fast it reacts and whether Zero Grid works per second or only per quarter. "
-     "What Pro does not know shows as unknown, fill in; Pro never calculates with a made-up number. A device of an unknown model you describe here yourself, an Anker on its own Modbus connection gets its address here",
+     "What Pro does not know shows as unknown, fill in; Pro never calculates with a made-up number. A device of an unknown model you describe here yourself",
      "Pro zeigt für jede gefundene Batterie: welches Profil dazugehört, wie Pro sie ansteuert (Sollwert, erzwungenes Laden oder Entladen, Arbeitsmodus mit Grenzen oder nur lesen), wie schnell sie reagiert und ob Null am Zähler pro Sekunde oder nur pro Viertelstunde möglich ist. "
-     "Was Pro nicht weiß, steht als unbekannt da, bitte ausfüllen; Pro rechnet nie mit einer erfundenen Zahl. Ein Gerät eines unbekannten Modells beschreibst du hier selbst, ein Anker an einer eigenen Modbus-Verbindung bekommt hier seine Adresse"),
+     "Was Pro nicht weiß, steht als unbekannt da, bitte ausfüllen; Pro rechnet nie mit einer erfundenen Zahl. Ein Gerät eines unbekannten Modells beschreibst du hier selbst"),
     (", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)",
      ", and under Simulation Pro imitates batteries to show what it would write. In the simulation nothing is ever sent to a battery. (job G, demo board only)",
      ", und unter Simulation ahmt Pro Batterien nach, um zu zeigen, was es schreiben würde. In der Simulation wird nie etwas an eine Batterie gesendet. (Auftrag G, nur Demoboard)"),
-    ("Pro stuurt meldingen naar de mobiele app: bij problemen (sensor of bron weg, netmeter weg, batterij niet bereikbaar, opdracht niet uitgevoerd, Modbus bezet, besparing onder Nul op de Meter) en elke dag een korte update. "
+    ("Pro stuurt meldingen naar de mobiele app: bij problemen (sensor of bron weg, netmeter weg, batterij niet bereikbaar, opdracht niet uitgevoerd, besparing onder Nul op de Meter) en elke dag een korte update. "
      "Je kiest de toestellen, zet elke soort melding apart aan of uit en stelt het tijdstip van de update in. Elke melding komt één keer, daarna volgt een melding als het weer goed is. "
      "Zonder gekozen toestel wordt er niets verstuurd. Tik op een melding en het juiste venster van Pro opent.",
-     "Pro sends notifications to the mobile app: for problems (sensor or source gone, grid meter gone, battery not reachable, command not carried out, Modbus busy, saving below Zero Grid) and a short update every day. "
+     "Pro sends notifications to the mobile app: for problems (sensor or source gone, grid meter gone, battery not reachable, command not carried out, saving below Zero Grid) and a short update every day. "
      "You choose the devices, switch each kind of notification on or off separately and set the time of the update. Each notification comes once, then one follows when it is fine again. "
      "Without a chosen device nothing is sent. Tap a notification and the right window of Pro opens.",
-     "Pro sendet Benachrichtigungen an die mobile App: bei Problemen (Sensor oder Quelle weg, Netzzähler weg, Batterie nicht erreichbar, Befehl nicht ausgeführt, Modbus belegt, Ersparnis unter Null am Zähler) und täglich ein kurzes Update. "
+     "Pro sendet Benachrichtigungen an die mobile App: bei Problemen (Sensor oder Quelle weg, Netzzähler weg, Batterie nicht erreichbar, Befehl nicht ausgeführt, Ersparnis unter Null am Zähler) und täglich ein kurzes Update. "
      "Du wählst die Geräte, schaltest jede Art von Benachrichtigung einzeln an oder aus und stellst die Uhrzeit des Updates ein. Jede Benachrichtigung kommt einmal, danach folgt eine, wenn alles wieder in Ordnung ist. "
      "Ohne gewähltes Gerät wird nichts gesendet. Tippe auf eine Benachrichtigung, und das passende Fenster von Pro öffnet sich."),
     ("Bij weinig vraag werkt één batterij; bij meer vraag komen er batterijen bij. Welke batterij voorgaat, wisselt per dag of per week (jouw keuze). Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop.",

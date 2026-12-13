@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -71,13 +71,11 @@ BASE_UNIT_KEYS = UNIT_KEYS[:2]  # these two always have their settings and senso
 
 
 def units_present(keys: Iterable[str], as_needed: bool = False) -> tuple[str, ...]:
-    """The unit keys that get settings, sensors and screen lines: the two base units and every further battery that is there. ``as_needed`` (a new installation): only the batteries that are
-    there, and the first one when none is known yet."""
+    """The unit keys that get settings, sensors and screen lines: only the batteries that are there (13-12-2026, issue 12: no empty second battery, whenever Pro was installed). When none is known
+    (nothing found yet): ``as_needed`` (a new installation) the first one, else the two base units as before."""
     keys = set(keys)
-    if as_needed:
-        return tuple(u for u in UNIT_KEYS if u in keys) or UNIT_KEYS[:1]
-    have = {*BASE_UNIT_KEYS, *keys}
-    return tuple(u for u in UNIT_KEYS if u in have)
+    there = tuple(u for u in UNIT_KEYS if u in keys)
+    return there or (UNIT_KEYS[:1] if as_needed else BASE_UNIT_KEYS)
 
 
 def unit_of_key(key: str) -> str:

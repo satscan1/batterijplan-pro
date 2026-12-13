@@ -26,7 +26,9 @@ except ImportError:  # pragma: no cover
 WRITE_DIFF_W = 20.0  # a power is only rewritten when it differs by more than this (as for Marstek; 25-11-2026, voorstel 23: was 25)
 DURATION_MIN = 10  # minutes of a forced charge or discharge by an action: it ends by itself, so a lost connection hands the battery back
 REFRESH_FRACTION = 0.7  # an action with a duration is repeated after this part of the duration
-ACTION_SERVICES = frozenset({"huawei_solar.forcible_charge", "huawei_solar.forcible_discharge", "huawei_solar.forcible_charge_soc", "huawei_solar.forcible_discharge_soc", "huawei_solar.stop_forcible_charge"})  # the actions Pro may call 
+ACTION_SERVICES = frozenset({"huawei_solar.forcible_charge", "huawei_solar.forcible_discharge", "huawei_solar.forcible_charge_soc", "huawei_solar.forcible_discharge_soc", "huawei_solar.stop_forcible_charge", profielen.PASSIVE_SERVICE})  # the actions Pro may call 
+PASSIVE_S = 300  # seconds of a forced power by the action of the Marstek integration: it ends by itself; sent again after half of it
+PHASE_ROLES = ("ctl_setpoint_l2_w", "ctl_setpoint_l3_w")
 StateGetter = Callable[[str], "str | None"]
 AttrGetter = Callable[[str], "dict[str, Any]"]
 
@@ -72,8 +74,6 @@ def can_steer(ext: Any) -> bool:
     c = ext.ctl
     if ext.schrijfwijze == "dienst":
         return bool(ext.diensten.get("stop") and (ext.diensten.get("charge") or ext.diensten.get("discharge")))
-    if ext.schrijfwijze == "modbus_anker":
-        return profielen.MODBUS_SCHRIJVEN_AAN and bool(c.get("ctl_modbus"))
     if ext.schrijfwijze == "instelpunt":
         return bool(c.get("ctl_setpoint_w")) and (bool(c.get("ctl_direction")) or ext.teken_instelpunt in (profielen.SIGN_CHARGE_PLUS, profielen.SIGN_CHARGE_MINUS))
     if ext.schrijfwijze == "geforceerd":
@@ -81,21 +81,6 @@ def can_steer(ext: Any) -> bool:
     if ext.schrijfwijze == "werkmodus":
         return bool(c.get("ctl_work_mode"))
     return False
-
-
-ANKER_MEELEZEN_S = 3600.0  # a newly recognised Anker SOLIX is first only read for one hour, nothing is written 
-
-
-def is_anker(ext: Any) -> bool:
-    return ext is not None and str(getattr(ext, "profiel", "") or "").startswith("anker_")
-
-
-def read_only_left_s(ext: Any, first_seen: float | None, now: float) -> float:
-    """Seconds an Anker unit must still only be read: one hour from the moment Pro first recognised it. Other brands, and a unit never noted, have none left (a unit that is not noted is noted at once by the
-    coordinator, so it starts its hour there)."""
-    if not is_anker(ext) or first_seen is None:
-        return 0.0
-    return max(0.0, float(first_seen) + ANKER_MEELEZEN_S - float(now))
 
 
 def why_not(ext: Any) -> str:
@@ -146,6 +131,10 @@ class _Ctx:
         eid = self.ext.ctl.get(role)
         if not eid:
             return
+        if eid.startswith("switch."):  # a control mode that is a switch: on hands control to Pro
+            if what == "sturen" and self.state(eid) != "on":
+                self.out.append(Write(eid, "switch", "turn_on", {}, self.why))
+            return
         opt = pick_option(self.ext, what, self.options(eid))
         if opt is not None and self.state(eid) != opt:
             self.out.append(Write(eid, "select", "select_option", {"option": opt}, self.why))
@@ -188,8 +177,6 @@ def writes(key: str, ext: Any, action: str, power_w: float, state: StateGetter, 
     ctx = _Ctx(ext, state, attrs, now, memo, key, why)
     if ext.schrijfwijze == "dienst":
         out = _action_writes(key, ext, action, p, now, memo, why)
-    elif ext.schrijfwijze == "modbus_anker":
-        out = _modbus_writes(ext, action, p, now, memo, why)
     elif _too_soon(ext, memo, now, action) and not _mode_changes(ext, ctx, action):
         out = []
     elif ext.schrijfwijze == "instelpunt":
@@ -227,7 +214,9 @@ def _setpoint(ctx: _Ctx, action: str, p: float) -> list[Write]:
         return ctx.out
     plus_charge = ext.teken_instelpunt == profielen.SIGN_CHARGE_PLUS
     signed = 0.0 if action == "stop" else (p if (action == "charge") == plus_charge else -p)
-    ctx.number("ctl_setpoint_w", signed)
+    phases = [r for r in ("ctl_setpoint_w", *PHASE_ROLES) if ext.ctl.get(r)]
+    for r in phases:  # one set point per phase: each its share
+        ctx.number(r, signed / len(phases))
     return ctx.out
 
 
@@ -271,6 +260,10 @@ def _action_writes(key: str, ext: Any, action: str, p: float, now: float, memo: 
     if not svc or svc not in ACTION_SERVICES:
         return []
     dom, name = svc.split(".", 1)
+    if svc == profielen.PASSIVE_SERVICE:  # one action for charge, discharge and rest (0 W); negative = charge; repeated before it runs out, also at rest
+        if memo is not None and memo.ts and memo.action == action and (now - memo.ts < kind_of(ext)["min_interval_s"] or (abs(memo.power_w - p) <= WRITE_DIFF_W and now - memo.ts < PASSIVE_S / 2)):
+            return []
+        return [Write(dev, dom, name, {"power": int(round(-p if action == "charge" else p)), "duration": PASSIVE_S}, why)]
     if memo is not None:
         if action == "stop":
             if memo.action == "stop" and memo.ts:
@@ -283,43 +276,33 @@ def _action_writes(key: str, ext: Any, action: str, p: float, now: float, memo: 
     return [Write(dev, dom, name, data, why)]
 
 
-def _modbus_writes(ext: Any, action: str, p: float, now: float, memo: Memo | None, why: str) -> list[Write]:
-    """Over the own Modbus connection: one write ("pro_modbus.set_power") with the action and the power; the link does the registers. Not repeated for the same action and nearly the same power within a minute;
-    a stop is written once. The pace of kind 1 holds."""
-    ent = ext.ctl["ctl_modbus"]
-    if memo is not None and memo.ts:
-        if action == "stop":
-            if memo.action == "stop":
-                return []
-        elif memo.action == action and abs(memo.power_w - p) <= WRITE_DIFF_W and now - memo.ts < 60.0:
-            return []
-        elif now - memo.ts < kind_of(ext)["min_interval_s"] and memo.action == action:
-            return []
-    return [Write(ent, "pro_modbus", "set_power", {"action": action, "power_w": int(round(p))}, why)]
-
-
 def ext_device(ext: Any) -> str:
     return str(getattr(ext, "device_id", "") or ext.extra.get("device_id", ""))
 
 
 def release_writes(key: str, ext: Any, state: StateGetter, attrs: AttrGetter | None = None) -> list[Write]:
     """Stop Pro's own running command when it hands the unit back: power to 0, a forced action to stop. The mode and the limits are NOT touched : what the user
-    had is put back from what was kept before the first write (``herstel.py``); without that they stay as they are. An integration action and the own Modbus link hand back by their own stop."""
+    had is put back from what was kept before the first write (``herstel.py``); without that they stay as they are. An integration action hands back by its own stop."""
     if not can_steer(ext):
         return []
     why = f"{key}: release"
     ctx = _Ctx(ext, state, attrs, 0.0, None, key, why)
-    if ext.schrijfwijze == "modbus_anker":
-        return [Write(ext.ctl["ctl_modbus"], "pro_modbus", "release", {}, why)]
     if ext.schrijfwijze == "dienst":
         svc = ext.diensten.get("stop")
+        if svc == profielen.PASSIVE_SERVICE:  # back to the battery's own mode
+            ctx.select("ctl_work_mode", "los")
+            return ctx.out
         return [Write(f"device:{ext_device(ext)}", *svc.split(".", 1), {}, why)] if svc in ACTION_SERVICES else []
     if ext.schrijfwijze == "instelpunt":
-        ctx.number("ctl_setpoint_w", 0.0)
+        for r in ("ctl_setpoint_w", *PHASE_ROLES):
+            ctx.number(r, 0.0)
     elif ext.schrijfwijze == "geforceerd":
         for r in ("ctl_power_w", "ctl_charge_w", "ctl_discharge_w"):
             ctx.number(r, 0.0)
         ctx.select("ctl_action", "stop")
+        mode = ext.ctl.get("ctl_work_mode") or ""
+        if mode.startswith("switch.") and state(mode) == "on":  # nothing kept: the switch goes off, the battery runs by itself again (what was kept wins, see herstel.py)
+            ctx.out.append(Write(mode, "switch", "turn_off", {}, why))
     elif ext.schrijfwijze == "werkmodus":  # here the mode IS the command: only a mode that charges or discharges is put on stop
         eid = ext.ctl["ctl_work_mode"]
         if state(eid) in [o for what in ("charge", "discharge") if (o := pick_option(ext, what, ctx.options(eid))) is not None]:

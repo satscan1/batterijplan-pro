@@ -24,8 +24,6 @@ apparaten:
             - terugzetten
             - teken
             - versie
-            - modbus_instellen
-            - modbus_verwijderen
             - simulatie
     gegevens:
       required: false

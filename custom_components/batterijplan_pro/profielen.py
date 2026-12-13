@@ -26,7 +26,7 @@ KINDS: dict[int, dict[str, Any]] = {
     KIND_WORKMODE: {"naam": "werkmodus", "reactie_s": 120.0, "min_interval_s": 900.0, "per_seconde": False, "bron": "ontwerp"},
     KIND_READONLY: {"naam": "alleen_uitlezen", "reactie_s": None, "min_interval_s": None, "per_seconde": None, "bron": "ontwerp"},
 }
-WRITE_WAYS = ("marstek", "instelpunt", "geforceerd", "werkmodus", "modbus_anker", "dienst", "geen")
+WRITE_WAYS = ("marstek", "instelpunt", "geforceerd", "werkmodus", "dienst", "geen")
 SIGN_CHARGE_PLUS, SIGN_CHARGE_MINUS = "+laden", "-laden"  # the sign of the battery power a brand reports: Pro itself always counts plus = charging
 SUPPLIER_KEY = "leverancier"  # a battery the supplier steers (Tibber Smart Battery on Solis, Zonneplan Nexus): read only, calculated along
 
@@ -58,7 +58,6 @@ class Profile:
     variant: str = ""
     soort: int = KIND_READONLY
     schrijfwijze: str = "geen"
-    transport: str = "ha"  # ha (entities of an integration of the user) | modbus (an own Modbus TCP connection)
     roles: dict[str, tuple[str, str]] = field(default_factory=dict)  # role -> (entity domain, end of the object id); empty = the user chooses the entities
     match: str = ""  # pattern in the text of the device (name, model) that recognises this model
     naam_hint: str = ""  # pattern in the text of a device that hints at the brand (only used to preselect a profile, never to steer)
@@ -78,8 +77,7 @@ class Profile:
     ronde: int = 1
     leverancier: bool = False  # steered by the supplier: read only, label "gestuurd door je leverancier"
     gecontroleerd: bool = False  # entities and limits checked against a real installation
-    modbus: dict[str, Any] | None = None  # register map of an own Modbus connection
-    registry: Reg | None = None  # recognition in the entity registry (platform + keys per device); None = Marstek (by the end of the entity id) or an own Modbus connection
+    registry: Reg | None = None  # recognition in the entity registry (platform + keys per device); None = Marstek (by the end of the entity id)
     opties: dict[str, str] = field(default_factory=dict)  # known option texts of the select entities: charge, discharge, stop, self, sturen (the option that hands control to Pro), los (the option that gives it back)
     diensten: dict[str, str] = field(default_factory=dict)  # control by actions of the integration: charge, discharge, charge_soc, discharge_soc, stop -> "domain.service"
     teken_instelpunt: str | None = None  # the sign of the set point: "+laden" (plus = charging) or "-laden"; None = unknown, then the unit is only read until the user chooses it
@@ -103,21 +101,16 @@ class Profile:
         return self.bron.get(name, "onbekend")
 
     @property
-    def soort_nu(self) -> int:
-        """The kind of control as it counts now: a profile steered over Modbus is read only while writing over Modbus is off (``MODBUS_SCHRIJVEN_AAN``)."""
-        return KIND_READONLY if self.schrijfwijze == "modbus_anker" and not MODBUS_SCHRIJVEN_AAN else self.soort
-
-    @property
     def can_write(self) -> bool:
-        return self.soort_nu != KIND_READONLY and self.schrijfwijze != "geen" and not self.leverancier
+        return self.soort != KIND_READONLY and self.schrijfwijze != "geen" and not self.leverancier
 
     def label(self) -> str:
         return " ".join(x for x in (self.merk_label, self.model, self.variant) if x)
 
     def as_dict(self) -> dict[str, Any]:
         """What the screens show: every field with its source; unknown stays None (the card says "unknown, fill in")."""
-        out: dict[str, Any] = {"key": self.key, "merk": self.merk, "merk_label": self.merk_label, "model": self.model, "variant": self.variant, "label": self.label(), "soort": self.soort_nu,
-                               "schrijfwijze": self.schrijfwijze, "transport": self.transport, "ronde": self.ronde, "leverancier": self.leverancier, "gecontroleerd": self.gecontroleerd,
+        out: dict[str, Any] = {"key": self.key, "merk": self.merk, "merk_label": self.merk_label, "model": self.model, "variant": self.variant, "label": self.label(), "soort": self.soort,
+                               "schrijfwijze": self.schrijfwijze, "ronde": self.ronde, "leverancier": self.leverancier, "gecontroleerd": self.gecontroleerd,
                                "kan_sturen": self.can_write, "teken_batterijvermogen": self.teken_batterijvermogen, "bijzonderheden": self.bijzonderheden, "entiteiten_vast": bool(self.roles)}
         for f in INFO_FIELDS:
             out[f] = self.value(f)
@@ -160,56 +153,45 @@ MARSTEK_MODELS: tuple[Profile, ...] = (
 MARSTEK_TYPE_NAMES = {"marstek_b2500_v2": "B2500 v2", "marstek_venus_e_v4": "Venus E v4", "marstek_venus_e_max": "Venus E Max", "marstek_venus_e_pro": "Venus E Pro", "marstek_venus_e_v3": "Venus E v3",
                       "marstek_venus_d": "Venus D", "marstek_venus_c": "Venus C", "marstek_venus_e": "Venus E"}  # the type names batteries.MARSTEK has always used (warranty.py looks them up)
 
-# ---- Anker SOLIX over an own Modbus TCP connection ---------------------------------------------------------------------
-MODBUS_SCHRIJVEN_AAN = False  # writing over Modbus stays OFF until it is tried on real hardware: the battery is only read. Steering code and register map stay, out of reach.
-ANKER_MODBUS: dict[str, Any] = {
-    "poort": 502, "een_verbinding": True,  # only ONE Modbus connection at a time: a second one is refused
-    "besturing": 10064, "besturing_aan": 3, "besturing_uit": 0,  # 3 = Pro steers, 0 = the battery regulates itself (self-consumption)
-    "vermogen_schrijven": 10071, "vermogen_breedte": "int32", "teken_schrijven": "laden=-P ontladen=+P stop=0",
-    "grens_laden": 10036, "grens_ontladen": 10038,
-    "soc": 10014, "batterijvermogen": 10008, "batterijvermogen_teken": "omgekeerd", "huis": 10010, "net": 10012, "zon": 10002,
-    "teller_laden": 10262, "teller_ontladen": 10264, "teller_factor_kwh": 0.1,
-    "time_out_schrijf_nul": True, "terug_naar_zelfverbruik_s": 30.0, "poll_s": 10.0, "poll_min_s": 5.0,
-}
-_AB = {"soort": "opdracht", "schrijfwijze": "opdracht", "modbus": "opdracht"}
-_A = dict(merk="anker", merk_label="Anker SOLIX", soort=KIND_SETPOINT, schrijfwijze="modbus_anker", transport="modbus", naam_hint=r"anker|solix|solarbank", modbus=ANKER_MODBUS,
-          teken_batterijvermogen=SIGN_CHARGE_MINUS, gecontroleerd=False, bron=_AB,
-          bijzonderheden="Own Modbus TCP connection (port 502), register map from the specification, no field test yet: read only. Only one Modbus connection at a time.")
-
 # ---- the other round-1 profiles: kind and way of writing from the order of the user (20-11-2026); the registry keys, option texts and actions are those of the public source of the common
 # integrations (delivered by the user as knowledge, 20-11-2026: "bron": "opdracht"); capacity and limits per model stay UNKNOWN (None) --------------------------------------------------------------
 _O = {"soort": "opdracht", "schrijfwijze": "opdracht", "registry": "opdracht", "opties": "opdracht"}
 HUAWEI_REG = Reg(("huawei_solar",), r"^batteries$", False, ("soc", "power"), {
-    "soc": _k("sensor", "storage_state_of_capacity"), "power": _k("sensor", "storage_charge_discharge_power"), "status": _k("sensor", "storage_running_status"),
+    "soc": _k("sensor", "storage_state_of_capacity"), "total": _k("sensor", "storage_rated_capacity"), "power": _k("sensor", "storage_charge_discharge_power"), "status": _k("sensor", "storage_running_status"),
     "ctl_work_mode": _k("select", "storage_working_mode_settings"), "max_charge": _k("number", "storage_maximum_charging_power"), "max_discharge": _k("number", "storage_maximum_discharging_power"),
     "soc_max_batt": _k("number", "storage_charging_cutoff_capacity"), "cutoff": _k("number", "storage_discharging_cutoff_capacity"), "grid_charge_w": _k("number", "storage_power_of_charge_from_grid"),
     "grid_charge_switch": _k("switch", "storage_charge_from_grid_function")})
 SESSY_REG = Reg(("sessy",), "", False, ("soc", "power_charge", "power_discharge"), {
     "soc": _k("sensor", "state_of_charge"), "power_charge": _k("sensor", "charge_power"), "power_discharge": _k("sensor", "discharge_power"), "status": _k("sensor", "battery_system_state"),
-    "ctl_work_mode": _k("select", "battery_strategy", "power_strategy"), "ctl_setpoint_w": _k("number", "power_setpoint"), "cutoff": _k("number", "minimum_state_of_charge"),
+    "ctl_work_mode": _k("select", "battery_strategy", "power_strategy"), "ctl_setpoint_w": _k("number", "power_setpoint"), "max_charge": _k("number", "maximum_power", "maximumpower"), "cutoff": _k("number", "minimum_state_of_charge"),
     "grid_target_w": _k("number", "grid_target")})
 ZENDURE_REG = Reg((), "", False, ("soc", "power_charge", "power_discharge", "ctl_setpoint_w"), {  # the platform name of the official integration is not given: any platform, recognised by its own keys
-    "soc": _k("sensor", "electric_level"), "power_charge": _k("sensor", "output_pack_power"), "power_discharge": _k("sensor", "pack_input_power"), "huis_uit_w": _k("sensor", "output_home_power"),
+    "soc": _k("sensor", "electric_level"), "total": _k("sensor", "total_kwh", "kwh"), "power_charge": _k("sensor", "output_pack_power"), "power_discharge": _k("sensor", "pack_input_power"), "huis_uit_w": _k("sensor", "output_home_power"),
     "ctl_work_mode": _k("select", "operation"), "ctl_setpoint_w": _k("number", "manual_power"), "max_charge": _k("number", "input_limit"), "max_discharge": _k("number", "output_limit"),
     "cutoff": _k("number", "min_soc"), "soc_max_batt": _k("number", "soc_set"), "ac_mode": _k("select", "ac_mode")})
 ANKER_REG = Reg(("anker_solix_official",), "", False, ("soc", "power_charge", "power_discharge"), {
-    "soc": _k("sensor", "battery_soc"), "power_charge": _k("sensor", "battery_charging_power"), "power_discharge": _k("sensor", "battery_discharging_power"),
+    "soc": _k("sensor", "battery_soc"), "total": _k("sensor", "rated_energy"), "power_charge": _k("sensor", "battery_charging_power"), "power_discharge": _k("sensor", "battery_discharging_power"),
     "energy_in": _k("sensor", "cumulative_charge_energy"), "energy_out": _k("sensor", "cumulative_discharge_energy"),
     "max_charge": _k("number|sensor", "max_charge_power"), "max_discharge": _k("number|sensor", "max_discharge_power"),
     "ctl_work_mode": _k("select", "operating_mode"), "ctl_direction": _k("select", "battery_power_direction"), "ctl_setpoint_w": _k("number", "battery_power_setpoint"),
     "soc_max_batt": _k("number", "charging_limit_soc"), "cutoff": _k("number", "discharge_limit_soc")})
 SUNGROW_REG = Reg((), "", True, ("soc", "ctl_work_mode", "ctl_action"), {  # normally a package of Modbus and template entities: no platform, no device
-    "soc": _k("sensor", "battery_level"), "power": _k("sensor", "battery_power"),
+    "soc": _k("sensor", "battery_level"), "power": _k("sensor", "battery_power"), "total": _k("sensor", "battery_capacity_high_precision", "uid_battery_capacity_high_precision"),
     "ctl_work_mode": _k("select", "ems_mode", "uid_ems_mode"), "ctl_action": _k("select", "battery_forced_charge_discharge"), "ctl_power_w": _k("number", "battery_forced_charge_discharge_power"),
     "max_charge": _k("number", "battery_max_charge_power"), "max_discharge": _k("number", "battery_max_discharge_power")})
 FOXESS_REG = Reg(("foxess_modbus",), "", False, ("soc", "ctl_action"), {
     "soc": _k("sensor", "battery_soc"), "ctl_work_mode": _k("select", "work_mode"), "ctl_action": _k("select", "force_charge_mode"),
     "ctl_charge_w": _k("number", "force_charge_power"), "ctl_discharge_w": _k("number", "force_discharge_power"),  # these two numbers are in kW
     "soc_max_batt": _k("number", "force_charge_max_soc"), "cutoff": _k("number", "min_soc"), "soc_max": _k("number", "max_soc"), "cutoff_grid": _k("number", "min_soc_on_grid")})
-# (12-12-2026, punt 5 and 9) read only: Pro reads the level and the power and writes nothing until a test on real hardware. Recognised by the platform of the integration and fixed keys.
-SIGENERGY_REG = Reg(("sigen",), "", False, ("soc", "power"), {"soc": _k("sensor", "plant_ess_soc"), "power": _k("sensor", "plant_ess_power")})  # the whole plant; power in kW, + = charging
+# Recognised by the platform of the integration and fixed keys .
+SIGENERGY_REG = Reg(("sigen",), "", False, ("soc", "power"), {  # the whole plant; power in kW, + = charging; the limits are in kW and count as the power in a command mode
+    "soc": _k("sensor", "plant_ess_soc"), "power": _k("sensor", "plant_ess_power"), "total": _k("sensor", "plant_ess_rated_energy_capacity"),
+    "max_charge": _k("sensor", "plant_ess_rated_charging_power"), "max_discharge": _k("sensor", "plant_ess_rated_discharging_power"), "ctl_work_mode": _k("switch", "plant_remote_ems_enable"), "ctl_action": _k("select", "plant_remote_ems_control_mode"),
+    "ctl_charge_w": _k("number", "plant_ess_max_charging_limit"), "ctl_discharge_w": _k("number", "plant_ess_max_discharging_limit")})
 VICTRON_REG = Reg(("victron_gx", "victron"), "", False, ("soc", "power"), {  # the two usual ways a GX device is read: the system values, + = charging
+    "max_charge": _k("number", "system_ess_max_charge_power"), "max_discharge": _k("number", "system_ess_max_inverter_power_limit"),
     "soc": _k("sensor", "system_dc_battery_soc", "system_battery_soc"), "power": _k("sensor", "system_dc_battery_power", "system_battery_power")})
+# the set point of the inverter and the ESS mode sit on other devices than the battery values; they are added when there is exactly one of each (batteries._victron_control)
 _Z = dict(merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=None,
           opties={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
           bijzonderheden="HEMS in the Zendure app must be OFF, otherwise two systems steer at once. Charge power = output_pack_power, discharge power = pack_input_power. The sign of the set point manual_power is not given: unknown until the user chooses it.")
@@ -219,12 +201,11 @@ _ANK_REG = dict(merk="anker", merk_label="Anker SOLIX", soort=KIND_SETPOINT, sch
 PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key="zendure_solarflow_800", model="SolarFlow", variant="800", **_Z),
     Profile(key="zendure_solarflow_1600_ac_plus", model="SolarFlow", variant="1600 AC+", **_Z),
-    Profile(key="zendure_solarflow_2400_ac", model="SolarFlow", variant="2400 AC", **_Z),
+    Profile(key="zendure_solarflow_2400_ac", model="SolarFlow", variant="2400 AC", capacity_kwh=2.88, max_charge_w=2400.0, max_discharge_w=2400.0, **_Z),  # factory values with one AB3000X 
     Profile(key="zendure_solarflow_ac_plus", model="SolarFlow", variant="AC+", **_Z),
     Profile(key="zendure_solarflow_pro", model="SolarFlow", variant="Pro", **_Z),
-    Profile(key="anker_solarbank_max_ac", model="Solarbank", variant="Max AC", **_A),
-    Profile(key="anker_solarbank_4_e5000_pro", model="Solarbank 4", variant="E5000 Pro", **_A),
     Profile(key="anker_solix_official", model="Solarbank", variant="via de officiële integratie", **_ANK_REG),
+    Profile(key="anker_solarbank_max_ac", model="Solarbank", variant="Max AC", match=r"max_?ac", capacity_kwh=7.0, max_charge_w=3500.0, max_discharge_w=3500.0, **_ANK_REG),  # factory values 
     Profile(key="sessy", merk="sessy", merk_label="Sessy", model="Sessy", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"sessy", registry=SESSY_REG, bron=_O, teken_instelpunt=None,
             bijzonderheden="Power from Charge Power and Discharge Power (the plain Power sensor is not used: its sign is not given). Power Strategy is a select, Power Setpoint a number; the sign of the set point is not given: unknown until the user chooses it."),
     Profile(key="huawei_luna2000", merk="huawei", merk_label="Huawei", model="SUN2000 + LUNA2000", soort=KIND_FORCED, schrijfwijze="dienst", naam_hint=r"huawei|sun2000|luna2000", registry=HUAWEI_REG, bron=_O,
@@ -236,16 +217,28 @@ PROFILES_OTHER: tuple[Profile, ...] = (
             bijzonderheden="Normally a package of Modbus and template entities (no platform, no device). EMS mode Forced mode, then the forced charge or discharge select and the forced power. The sign of Battery power is not given: unknown, the power is not used until the user chooses it."),
     Profile(key="foxess", merk="foxess", merk_label="Fox ESS", model="Fox ESS", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"fox_?ess|foxess", registry=FOXESS_REG, bron=_O, eenheid_besturing_w=1000.0,
             teken_batterijvermogen="onbekend", bijzonderheden="The forced powers force_charge_power and force_discharge_power are in kW (Pro converts to W by the unit of the number, else x1000). The option texts of force_charge_mode are taken from the entity itself. No battery power entity is given: the power is not read."),
-    Profile(key="sigenergy_sigenstor", merk="sigenergy", merk_label="Sigenergy", model="SigenStor", soort=KIND_READONLY, schrijfwijze="geen", naam_hint=r"sigen", registry=SIGENERGY_REG, bron=_O,
-            teken_batterijvermogen=SIGN_CHARGE_PLUS, bijzonderheden="Read only until a test on real hardware. The level and power of the whole plant (plant_ess_soc, plant_ess_power in kW, plus = charging)."),
-    Profile(key="victron_gx", merk="victron", merk_label="Victron", model="GX", soort=KIND_READONLY, schrijfwijze="geen", naam_hint=r"victron|venus_os|cerbo", registry=VICTRON_REG, bron=_O,
-            teken_batterijvermogen=SIGN_CHARGE_PLUS, bijzonderheden="Read only until a test on real hardware. The system battery level and DC battery power of the GX device (plus = charging)."),
+    Profile(key="sigenergy_sigenstor", merk="sigenergy", merk_label="Sigenergy", model="SigenStor", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"sigen", registry=SIGENERGY_REG, bron=_O,
+            opties={"sturen": "on", "charge": "Command Charging (PV First)", "discharge": "Command Discharging (ESS First)", "stop": "Standby"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
+            bijzonderheden="The level and power of the whole plant (power in kW, plus = charging). Remote EMS switch, then the control mode and the charge or discharge limit in kW."),
+    Profile(key="victron_gx", merk="victron", merk_label="Victron", model="GX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"victron|venus_os|cerbo", registry=VICTRON_REG, bron=_O,
+            opties={"sturen": "external_control"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
+            bijzonderheden="The system battery level and DC battery power of the GX device (plus = charging). Steering: ESS mode external control and the AC power set point of the inverter, split over its phases."),
     Profile(key="solis", merk="solis", merk_label="Solis", model="Solis", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"solis", ronde=2, bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
-            bijzonderheden="Round 2: prepared, not checked. No entity keys are known yet: the user chooses the entities."),
+            bijzonderheden="No entity keys are known: the user chooses the entities."),
 )
+# a Marstek that Home Assistant reads over Modbus TCP and that has the control entities: steered by forced charge and discharge. Only used to steer (``Found.sturing``);
+# what the screens show of the model still comes from the Marstek profiles.
+MARSTEK_TCP = "marstek_modbus_tcp"
+MARSTEK_TCP_PROFILE = Profile(key=MARSTEK_TCP, merk="marstek", merk_label="Marstek", model="Venus", variant="Modbus TCP", soort=KIND_FORCED, schrijfwijze="geforceerd", bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
+                              opties={"stop": "standby", "charge": "charge", "discharge": "discharge", "sturen": "on"}, standby_w=25.0)
+# a Marstek read by an integration that has an action to force a power for a number of seconds: steered with that action (only when Home Assistant knows it)
+MARSTEK_PASSIVE = "marstek_local_api"
+PASSIVE_SERVICE = "marstek_local_api.set_passive_mode"
+MARSTEK_PASSIVE_PROFILE = Profile(key=MARSTEK_PASSIVE, merk="marstek", merk_label="Marstek", model="Venus", variant="Local API", soort=KIND_FORCED, schrijfwijze="dienst", bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
+                                  diensten={"charge": PASSIVE_SERVICE, "discharge": PASSIVE_SERVICE, "stop": PASSIVE_SERVICE}, opties={"los": "Auto"}, teken_instelpunt=SIGN_CHARGE_MINUS, standby_w=25.0)
 SUPPLIER_PROFILE = Profile(key=SUPPLIER_KEY, merk="leverancier", merk_label="Leverancier", model="Gestuurd door je leverancier", soort=KIND_READONLY, schrijfwijze="geen", leverancier=True, bron={"soort": "opdracht"},
                            bijzonderheden="The supplier decides when to charge and discharge (for example Tibber Smart Battery on Solis, Zonneplan Nexus). Pro writes nothing and calculates the behaviour along.")
-PROFILES: tuple[Profile, ...] = (*MARSTEK_MODELS, *PROFILES_OTHER, SUPPLIER_PROFILE)
+PROFILES: tuple[Profile, ...] = (*MARSTEK_MODELS, *PROFILES_OTHER, MARSTEK_TCP_PROFILE, MARSTEK_PASSIVE_PROFILE, SUPPLIER_PROFILE)
 
 
 def by_key(key: str) -> Profile | None:
@@ -383,8 +376,8 @@ def share_payload(profile: Profile, version: str, entities: dict[str, str] | Non
     No device names, entity ids, addresses, keys or user names. The user sees this before anything is sent."""
     ents = entities if entities is not None else {r: f"{d}.x" for r, (d, _t) in profile.roles.items()}
     return {"soort_melding": "nieuw_apparaat", "merk": _clean(profile.merk_label), "model": _clean(profile.model), "variant": _clean(profile.variant),
-            "soort": profile.soort_nu, "schrijfwijze": profile.schrijfwijze, "teken_batterijvermogen": profile.teken_batterijvermogen,
-            "rollen": {r: re.split(r"[.:]", str(e), maxsplit=1)[0] for r, e in sorted(ents.items())},  # only the kind: "pro_modbus:<name>" and "device:<id>" lose what follows too
+            "soort": profile.soort, "schrijfwijze": profile.schrijfwijze, "teken_batterijvermogen": profile.teken_batterijvermogen,
+            "rollen": {r: re.split(r"[.:]", str(e), maxsplit=1)[0] for r, e in sorted(ents.items())},  # only the kind: "device:<id>" loses what follows too
             "opties": {k: bool(v) for k, v in sorted((options or {}).items())},  # which options were matched, not the option texts (those could carry a name)
             "gegevens": {f: getattr(profile, f) for f in NUMERIC_FIELDS if getattr(profile, f) is not None}, "versie_pro": _clean(version, 30)}
 
