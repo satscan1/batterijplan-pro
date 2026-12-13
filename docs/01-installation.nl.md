@@ -4,7 +4,7 @@
 
 ## Wat je nodig hebt
 
-- Home Assistant 2026.10.1 of nieuwer.
+- Home Assistant 2026.11 of nieuwer.
 - Thuisbatterijen die Pro in Home Assistant kan vinden. Pro herkent de gangbare merken en toont wat hij van jouw model weet; wat ontbreekt, vraagt hij aan jou. Pro stuurt een batterij pas na jouw bevestiging.
 - Een sensor met het vermogen van je netmeter (plus = afname, min = teruglevering).
 - Je contract: dynamisch (met een prijssensor) of vast. Een zonvoorspelling mag erbij.
@@ -13,11 +13,12 @@
 ## Installeren
 
 1. Vanaf Home Assistant 2026.11: **Instellingen → Marketplace → Add from link** → `satscan1/batterijplan-pro` (koppel zo nodig je GitHub-account). Kies **Downloaden**.
-2. Nog op 2026.10? Gebruik HACS: de drie puntjes rechtsboven, **Aangepaste repositories**, adres `https://github.com/satscan1/batterijplan-pro`, categorie **Integratie**. Download daarna.
-3. Herstart Home Assistant.
-4. Instellingen, Apparaten & diensten, **Integratie toevoegen**, **Batterijplan Pro**. In de zijbalk komt het tabblad *Batterijplan Pro* (alleen voor beheerders). De eerste start stelt daar de paar vragen.
+2. Herstart Home Assistant.
+3. Instellingen, Apparaten & diensten, **Integratie toevoegen**, **Batterijplan Pro**. In de zijbalk komt het tabblad *Batterijplan Pro* (alleen voor beheerders). De eerste start stelt daar de paar vragen.
 
 ## Hoe het begint
+
+Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
 - Pro begint in **Schaduw**: hij rekent mee en stuurt niets. Op **Sturen** zet je hem zelf.
 - Een nieuwe installatie begint voorzichtig: hooguit 800 W per batterij en niet terugleveren. Verhoog het vermogen bij Instellingen, Batterijen, en zet terugleveren aan wanneer je dat wilt.

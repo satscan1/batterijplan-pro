@@ -10,6 +10,7 @@ When you change the kind of contract, Pro switches the rules that belong to it.
 
 ## Dynamic contract
 
+- **Factor on the market price:** if your contract uses the market price times a factor, fill it in, separately for import and feed-in (1 = no factor). Only works when the price source gives the bare market price.
 - **Price:** leave the price sensor empty and Pro finds the price source itself (Nord Pool and other sources with a price list in a sensor), or choose a sensor.
 - **What the price contains:** without VAT, with VAT or all-in.
 - **VAT, markup and energy tax:** fill in what your contract says. If something is already in your price, leave that field at 0.
@@ -29,7 +30,7 @@ For a contract Pro does not know yet. In **Contract** you can choose **Own senso
 
 The country sets the VAT, the off-peak hours and the holidays. Automatic follows the country of Home Assistant.
 
-- **Netherlands:** a new installation starts with the energy tax of 2026. It changes every year.
+- **Netherlands:** Pro fills in the energy tax of the year from its own table and follows it on 1 January. An amount you enter yourself stays.
 - **Germany:** a fixed feed-in compensation is possible, also the rule of no compensation at a negative market price.
 - **Belgium (Flanders):** switch **Flanders** on for the capacity tariff. Pro tries to stay below the limit: the highest of your own limit and the peak of this month, at least 2.5 kW. The button **Peak** shows the state.
 

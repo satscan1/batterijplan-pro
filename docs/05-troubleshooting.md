@@ -2,6 +2,28 @@
 
 *[Back to the README](../README.md) · Nederlands: [05-troubleshooting.nl.md](05-troubleshooting.nl.md) · Deutsch: [05-troubleshooting.de.md](05-troubleshooting.de.md)*
 
+## Steer is on but the battery does nothing
+
+- You have not confirmed with the battery yet: **Pro may steer this battery**.
+- Something else is steering the battery. Pro only starts after 10 minutes without a command from something else (after a take-over while steering: 30 minutes).
+- The plan has nothing to do at this moment. The briefing says why.
+
+## Do I have to remove my other control?
+
+No. Switch it off so it writes nothing to the battery any more, wait 10 minutes and start in **Shadow**.
+
+## There is no plan
+
+Without prices Pro makes no plan for a dynamic contract. The briefing and the report say why and what you can do. Check the price sensor under Settings, Sensors.
+
+## The solar sensor gives no value at night
+
+No problem: between sunset and sunrise that counts as 0 W, without a message.
+
+## Message that the solar measurement is not right
+
+If you feed in more than the sun and the batteries together can explain, an inverter is probably missing from the measurement. After 10 minutes Pro stops learning the house use, after 30 minutes you get a message. Check the solar sensor.
+
 ## Why does the battery not discharge?
 
 That is often on purpose. The most common reasons:
@@ -32,12 +54,16 @@ Charging from the grid only pays when storing and using later is cheaper than bu
 
 Orange **Steering blocked** means something else is steering the battery or Pro is still starting. Switch the other control off. When Pro stepped out while steering, it starts again by itself after 30 quiet minutes, at most once a day; after that you set the switch to Steer yourself.
 
+## I see ‘Configuration error’ instead of the cards
+
+Your browser or app has not loaded Pro’s cards yet. That happens when the page was already open while you added or updated Pro. Restart Home Assistant if you have not done so, reload the page (F5), or close the app completely and open it again. From 1.0.2 the dashboard always opens: the top says what Pro still misses, also without the cards.
+
 ## Pro does not find my battery, grid meter or solar panels
 
 Pro looks for the batteries when it starts. Restart Home Assistant first.
 
 - **Grid meter and solar:** Settings, Standard, Sensors. Pro shows a list there with the most likely sensors on top. Is yours not in it? Type part of the name and Pro searches all your sensors.
-- **Battery:** Pro recognises a Marstek automatically when it is connected via ESPHome (for example a LilyGo) or MQTT, also if you renamed the sensors (from 1.0.1). With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
+- **Battery:** Pro recognises a Marstek automatically when it is connected via ESPHome (for example an ESP32 board) or MQTT, also if you renamed the sensors (from 1.0.1). Pro also recognises a Marstek through more Marstek integrations, in any language; those are read only for now. When nothing else is found, Pro takes any battery that reports a charge level and a battery power, also read only. With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
 - **Report:** then report it via Report, Report something, **New device**. Your report ends up on GitHub, with your connection and the names of your sensors. That way it works by itself in a next version.
 
 ## My daily result is negative on a day Pro charged a lot

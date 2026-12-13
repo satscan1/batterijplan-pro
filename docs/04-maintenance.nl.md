@@ -13,7 +13,7 @@ Een batterij blijft het best in conditie als hij af en toe helemaal vol gaat. On
 
 ## Bijwerken
 
-Werk Pro bij via de Marketplace (of HACS op 2026.10) en herstart daarna Home Assistant.
+Werk Pro bij via de Marketplace en herstart daarna Home Assistant.
 
 ## Wanneer moet ik herstarten?
 
@@ -33,6 +33,6 @@ Herstart Home Assistant. Controleer daarna bij Instellingen, Batterijen de waard
 
 ## Verwijderen
 
-Zet Pro eerst op **Schaduw**. Verwijder daarna de integratie bij Instellingen, Apparaten & diensten, en verwijder Pro in de Marketplace (of HACS). Herstart Home Assistant.
+Zet Pro eerst op **Schaduw**. Verwijder daarna de integratie bij Instellingen, Apparaten & diensten, en verwijder Pro in de Marketplace. Herstart Home Assistant.
 
 Verder: [05 · Problemen oplossen](05-troubleshooting.nl.md)

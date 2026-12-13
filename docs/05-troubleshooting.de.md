@@ -2,6 +2,28 @@
 
 *[Zurück zur README](../README.de.md) · English: [05-troubleshooting.md](05-troubleshooting.md) · Nederlands: [05-troubleshooting.nl.md](05-troubleshooting.nl.md)*
 
+## Steuern ist an, aber die Batterie tut nichts
+
+- Du hast bei der Batterie noch nicht bestätigt: **Pro darf diese Batterie steuern**.
+- Etwas anderes steuert die Batterie. Pro beginnt erst nach 10 Minuten ohne Befehl von etwas anderem (nach einer Übernahme beim Steuern: 30 Minuten).
+- Der Plan hat gerade nichts zu tun. Das Briefing sagt, warum.
+
+## Muss ich meine andere Regelung entfernen?
+
+Nein. Schalte sie aus, sodass sie nichts mehr an die Batterie schreibt, warte 10 Minuten und beginne im **Schatten**.
+
+## Es gibt keinen Plan
+
+Ohne Preise macht Pro bei einem dynamischen Vertrag keinen Plan. Briefing und Bericht sagen, warum und was du tun kannst. Prüfe den Preissensor unter Einstellungen, Sensoren.
+
+## Der Solarsensor liefert nachts keinen Wert
+
+Kein Problem: zwischen Sonnenuntergang und Sonnenaufgang zählt das als 0 W, ohne Meldung.
+
+## Meldung, dass die Solarmessung nicht stimmt
+
+Speist du mehr ein, als Sonne und Batterien zusammen erklären können, fehlt wahrscheinlich ein Wechselrichter in der Messung. Nach 10 Minuten lernt Pro den Hausverbrauch nicht mehr dazu, nach 30 Minuten bekommst du eine Meldung. Prüfe den Solarsensor.
+
 ## Warum entlädt die Batterie nicht?
 
 Das ist oft Absicht. Die häufigsten Gründe:
@@ -32,12 +54,16 @@ Laden aus dem Netz lohnt nur, wenn Speichern und späteres Nutzen günstiger ist
 
 Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert oder Pro noch startet. Schalte die andere Steuerung aus. Ist Pro während des Steuerns ausgestiegen, beginnt er nach 30 ruhigen Minuten von selbst wieder, höchstens einmal am Tag; danach stellst du den Schalter selbst erneut auf Steuern.
 
+## Ich sehe Fehlerkacheln statt der Karten
+
+Dein Browser oder die App hat die Karten von Pro noch nicht geladen. Das passiert, wenn die Seite schon offen war, als du Pro hinzugefügt oder aktualisiert hast. Starte Home Assistant neu, falls noch nicht geschehen, lade die Seite neu (F5) oder schließe die App ganz und öffne sie wieder. Ab 1.0.2 öffnet sich das Dashboard immer: oben steht, was Pro noch fehlt, auch ohne die Karten.
+
 ## Pro findet meinen Speicher, Zähler oder meine Solaranlage nicht
 
 Pro sucht die Speicher beim Start. Starte Home Assistant zuerst neu.
 
 - **Zähler und Solar:** Einstellungen, Standard, Sensoren. Pro zeigt dort eine Liste mit den passendsten Sensoren oben. Ist deiner nicht dabei? Tippe einen Teil des Namens, dann sucht Pro in all deinen Sensoren.
-- **Speicher:** Pro erkennt einen Marstek automatisch, wenn er über ESPHome (zum Beispiel ein LilyGo) oder MQTT angebunden ist, auch wenn du die Sensoren umbenannt hast (ab 1.0.1). Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
+- **Speicher:** Pro erkennt einen Marstek automatisch, wenn er über ESPHome (zum Beispiel ein ESP32-Board) oder MQTT angebunden ist, auch wenn du die Sensoren umbenannt hast (ab 1.0.1). Pro erkennt einen Marstek auch über weitere Marstek-Integrationen, in jeder Sprache; diese werden vorerst nur ausgelesen. Wird sonst nichts gefunden, nimmt Pro jeden Speicher, der Ladestand und Batterieleistung meldet, ebenfalls nur zum Auslesen. Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
 - **Melden:** Melde es danach über Bericht, Etwas melden, **Neues Gerät**. Deine Meldung landet auf GitHub, mit deiner Anbindung und den Namen deiner Sensoren. So klappt es in einer nächsten Version von selbst.
 
 ## Mein Tagesergebnis ist negativ an einem Tag, an dem Pro viel geladen hat

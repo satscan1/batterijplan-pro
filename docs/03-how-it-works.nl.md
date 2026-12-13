@@ -4,9 +4,20 @@
 
 ## Het plan
 
-Pro maakt een plan van 24 tot 48 uur vooruit en stelt dat zo nodig elk kwartier bij. De basis is **Nul op de Meter**: de meter zo dicht mogelijk bij nul houden. Alleen als iets anders meer oplevert, wijkt Pro daarvan af: laden van het net, vasthouden voor later, ontladen of terugleveren.
+Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
-Handelen op prijs loont pas als het prijsverschil groter is dan wat bij laden en ontladen verloren gaat (het gemeten rendement van je eigen batterijen) plus 2 cent per kWh.
+<p align="center"><img src="screenshots/nl/01-overzicht.webp" width="95%" alt="Het hoofdscherm met het plan"></p>
+
+## Hoe Pro beslist
+
+Pro kijkt zo ver vooruit als de prijzen bekend zijn, met per kwartier je verwachte huisverbruik en de zonverwachting, en stuurt per kwartier bij. Voor elke kWh stelt hij vier vragen:
+
+1. **Hoeveel zon komt er?** Wat de zon over heeft gaat de batterij in en dekt later je huis. Dat is Nul op de Meter, het vertrekpunt. In een kwartier met zonoverschot ontlaadt Pro nooit.
+2. **Loont goedkoop bijladen voor eigen verbruik?** Alleen als het prijsverschil groter is dan wat bij laden en ontladen verloren gaat (het gemeten rendement van je eigen batterijen) plus 2 cent per kWh. Wat de zon later nog aanvult, laadt Pro niet van het net.
+3. **Loont terugleveren?** Je huis gaat voor. Pro verkoopt alleen de kWh die meer opleveren dan bewaren, na het verlies en de 2 cent.
+4. **Levert het plan meer op dan alleen Nul op de Meter?** Zo niet, dan doet Pro Nul op de Meter. Het verschil in euro staat in de briefing.
+
+In de grafiek heeft elke actie een kleur: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen. Wil je iets niet, dan zet je het uit bij Regels.
 
 ## Waarom verkoopt Pro soms bijna de hele batterij?
 
@@ -17,7 +28,7 @@ Pro maakt die afweging voor iedere kWh in je batterij. Daarbij vergelijkt hij tw
 - **Zelf gebruiken:** je bespaart de stroomprijs die je anders aan je energieleverancier zou betalen, inclusief energiebelasting, opslag en btw.
 - **Terugleveren:** je ontvangt de vergoeding die je energieleverancier geeft voor de stroom die je teruglevert.
 
-Pro rekent 24 tot 48 uur vooruit en maakt deze afweging per kwartier. Daarbij houdt hij ook rekening met het rendement van de batterij: bij laden en ontladen gaat immers energie verloren.
+Pro rekent zo ver vooruit als de prijzen bekend zijn en maakt deze afweging per kwartier. Daarbij houdt hij ook rekening met het rendement van de batterij: bij laden en ontladen gaat immers energie verloren.
 
 **Een voorbeeld.** Is de terugleverprijs op een bepaald moment uitzonderlijk hoog, terwijl je later veel goedkoper stroom kunt inkopen? Dan kan het voordeliger zijn om de batterij tijdens die prijspiek te ontladen en later weer goedkoop te laden. Zijn de prijsverschillen kleiner? Dan is het vaak verstandiger om de energie in de batterij te bewaren voor je eigen verbruik tijdens de duurdere uren.
 
@@ -34,12 +45,21 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 ## Meer batterijen
 
+- Je kunt batterijen van verschillende merken door elkaar gebruiken. Pro kent per batterij zijn eigen vermogen en grenzen.
 - Bij weinig vraag werkt één batterij. Bij meer vraag komen er batterijen bij.
 - Welke batterij voorgaat, wisselt per dag of per week (Instellingen, Expert, Slijtage verdelen).
 - Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop.
 - Elke batterij stopt bij zijn eigen laagste en hoogste lading; de andere gaan door.
 - Per batterij kies je of Pro hem mag sturen.
 - Op het scherm Meters toont de tekening vier batterijen en telt de rest erbij.
+
+## Welke batterijen
+
+- **Gecontroleerd en te sturen:** Marstek.
+- **Te sturen, nog niet gecontroleerd:** Zendure SolarFlow, Anker SOLIX (via de officiële integratie), Sessy, Huawei LUNA2000, Sungrow, Fox ESS en Solis.
+- **Alleen uitlezen:** Anker SOLIX via Modbus, Sigenergy SigenStor, Victron GX en een batterij die je leverancier stuurt.
+
+Heb je een Anker SOLIX, gebruik dan de officiële integratie: daarmee kan Pro sturen. Pro stuurt elke batterij pas na jouw bevestiging.
 
 ## Waarom staat Pro op Schaduw?
 
@@ -51,7 +71,7 @@ Ook na een overname door iets anders kan Pro in Schaduw staan: zet de schakelaar
 
 Op de statuskaart staan twee dingen die leren:
 
-- **Verbruik leren**: Pro leert per uur van de dag hoeveel je huis gebruikt. Na drie dagen kent hij je verbruik grof, na zeven dagen goed; daarna leert hij gewoon door.
+- **Verbruik leren**: Pro leert per uur van de dag hoeveel je huis gebruikt. Na drie dagen kent hij je verbruik grof, na zeven dagen goed; daarna leert hij gewoon door. Minder dan drie dagen staat er "aan het leren", vanaf drie dagen "grof geleerd" (dan kun je op Sturen zetten), vanaf zeven dagen "continu leren".
 - **Nul op de Meter**: Pro leert hoe strak hij het net op nul houdt. Eerst "aan het meten", dan "Lerend" met een oordeel (redelijk, goed, zeer goed) en later "Afgesteld". Leren telt alleen in uren waarin Nul op de Meter echt kon.
 
 Je hoeft niets te doen. Tik op de (i) voor de details.
@@ -60,9 +80,28 @@ Je hoeft niets te doen. Tik op de (i) voor de details.
 
 - Pro stuurt niet zolang iets anders de batterij stuurt, en stapt terug als iets anders het overneemt. Na 30 rustige minuten begint hij vanzelf weer, hooguit één keer per dag.
 - Een batterij met een ontbrekende of onmogelijke waarde gaat na 10 seconden op stop; de andere regelt door.
-- Bij een stop van Home Assistant, herladen of terug naar Schaduw geeft Pro de batterijen terug.
+- Bij een stop van Home Assistant, herladen of terug naar Schaduw geeft Pro de batterijen terug. Ook als je een batterij niet meer laat sturen. Pro zet dan de werkmodus en de grenzen terug die vóór zijn eerste opdracht golden; heeft Pro die niet bewaard, dan stopt hij alleen zijn eigen lopende opdracht. Een batterij die door iets anders is overgenomen, laat Pro met rust.
 - Pro is software. Hij vervangt geen beveiliging van je installatie. Jij blijft verantwoordelijk voor de juiste instellingen en een veilige installatie.
+
+## Fasebewaking
+
+Pro bewaakt je hoofdzekering per fase, als je slimme meter elke fase meet (of als je 1 fase hebt).
+
+- Per fase is de ruimte: hoofdzekering × 230 V, min wat het huis op die fase gebruikt. Daarbij telt de hoogste belasting van de laatste 10 seconden.
+- Batterijen op dezelfde fase delen die ruimte naar hun vermogen. Zonder meting stelt Pro geen grens.
+- Een warmtepomp of laadpaal telt vanzelf mee, want die zit in de meting van de slimme meter.
+- Kies je niets, dan rekent Pro met 25 A.
+
+**Op welke fase zit je batterij?** Kies bij de batterij 1, 2 of 3, of laat **Weet niet** staan. Dan doet Pro zelf een korte proefstap: als hij stuurt, het huis rustig is en de lading tussen 20 en 80 % zit, laadt die batterij 30 seconden 600 W meer en ontlaadt daarna 30 seconden 600 W meer (samen 2 minuten met de pauzes). Pro kijkt welke fase meebeweegt. Is er geen duidelijke uitslag, dan probeert hij het na 10 minuten opnieuw, hooguit 6 keer per dag. Een afgebroken proefstap telt niet. Zolang de fase onbekend is, rekent Pro met de drukste fase en remt hij alleen af.
+
+**Actief ontlasten.** Komt een fase boven 95 % van de hoofdzekering, dan stoppen de batterijen op die fase eerst met laden en ontladen ze zo veel als nodig. Bij te veel teruglevering gaat het andersom. Dit gaat voor het plan en voor de regel bij een ladende auto, en werkt alleen bij batterijen waarvan de fase bekend is.
+
+**Je installatie is plan A, Pro is plan B.** Sluit je batterijen aan op een eigen groep, of stel op een gedeelde groep het toegestane vermogen in. Dat doe je in de app van de fabrikant.
 
 Verder: [04 · Onderhoud en bijwerken](04-maintenance.nl.md)
 
 **De zonvoorspelling.** Pro zoekt hem zelf, in deze volgorde: de sensor die je koos, dan Solcast, dan de standaard zonvoorspelling van Home Assistant (het energiedashboard). Zo worden ook Forecast.Solar en vergelijkbare integraties gevonden.
+
+## Anker SOLIX via Modbus
+
+Over een eigen Modbus-verbinding leest Pro een Anker SOLIX alleen uit: hij schrijft er niets naartoe. Sturen via Modbus volgt na een praktijktest; meld je aan via Nieuw apparaat melden als je wilt helpen testen.

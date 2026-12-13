@@ -10,6 +10,7 @@ Wissel je van soort contract, dan zet Pro de regels die daarbij horen om.
 
 ## Dynamisch contract
 
+- **Factor op de marktprijs:** rekent je contract met de marktprijs keer een factor, vul die dan in, apart voor afname en teruglevering (1 = geen factor). Werkt alleen als de prijsbron de kale marktprijs geeft.
 - **Prijs:** laat de prijssensor leeg en Pro zoekt zelf de prijsbron (Nord Pool en andere bronnen met een prijslijst in een sensor), of kies een sensor.
 - **Wat in de prijs zit:** zonder btw, met btw of all-in.
 - **Btw, opslag en energiebelasting:** vul in wat er op je contract staat. Zit iets al in je prijs, laat dat vak dan op 0.
@@ -29,7 +30,7 @@ Voor een contract dat Pro nog niet kent. Bij **Contract** kies je **Eigen sensor
 
 Het land bepaalt de btw, de daluren en de feestdagen. Automatisch volgt het land van Home Assistant.
 
-- **Nederland:** een nieuwe installatie begint met de energiebelasting van 2026. Die verandert elk jaar.
+- **Nederland:** Pro vult de energiebelasting van het jaar zelf in uit zijn tabel en volgt die op 1 januari. Een eigen bedrag blijft staan.
 - **Duitsland:** een vaste terugleververgoeding is mogelijk, ook de regel zonder vergoeding bij een negatieve marktprijs.
 - **België (Vlaanderen):** zet **Vlaanderen** aan voor het capaciteitstarief. Pro probeert onder de grens te blijven: de hoogste van je eigen grens en de piek van deze maand, minstens 2,5 kW. De knop **Piek** toont de stand.
 

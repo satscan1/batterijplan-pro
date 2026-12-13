@@ -2,6 +2,28 @@
 
 *[Terug naar de README](../README.nl.md) · English: [05-troubleshooting.md](05-troubleshooting.md) · Deutsch: [05-troubleshooting.de.md](05-troubleshooting.de.md)*
 
+## Sturen staat aan, maar de batterij doet niets
+
+- Je hebt bij de batterij nog niet bevestigd: **Pro mag deze batterij sturen**.
+- Iets anders stuurt de batterij. Pro begint pas na 10 minuten zonder opdracht van iets anders (na een overname tijdens het sturen: 30 minuten).
+- Het plan heeft op dit moment niets te doen. De briefing zegt waarom.
+
+## Moet ik mijn andere regeling verwijderen?
+
+Nee. Zet hem uit, zodat hij niets meer naar de batterij schrijft, wacht 10 minuten en begin in **Schaduw**.
+
+## Er is geen plan
+
+Zonder prijzen maakt Pro bij een dynamisch contract geen plan. De briefing en het rapport zeggen waarom en wat je kunt doen. Controleer de prijssensor bij Instellingen, Sensoren.
+
+## De zonnesensor geeft 's nachts geen waarde
+
+Geen probleem: tussen zonsondergang en zonsopkomst telt dat als 0 W, zonder melding.
+
+## Melding dat de zonnemeting niet klopt
+
+Lever je meer terug dan de zon en de batterijen samen kunnen verklaren, dan mist er waarschijnlijk een omvormer in de meting. Na 10 minuten leert Pro het huisverbruik niet meer bij, na 30 minuten krijg je een melding. Controleer de zonnesensor.
+
 ## Waarom ontlaadt de batterij niet?
 
 Dat is vaak bewust. De meest voorkomende redenen:
@@ -32,12 +54,16 @@ Laden van het net loont alleen als opslaan en later gebruiken goedkoper is dan o
 
 Oranje **Sturen geblokkeerd** betekent dat iets anders de batterij stuurt of dat Pro nog opstart. Zet de andere sturing uit. Is Pro tijdens het sturen uitgestapt, dan begint hij na 30 rustige minuten vanzelf weer, hooguit één keer per dag; daarna zet je de schakelaar zelf opnieuw op Sturen.
 
+## Ik zie ‘Configuratiefout’ in plaats van de kaarten
+
+Je browser of app heeft de kaarten van Pro nog niet geladen. Dat gebeurt als de pagina al openstond toen je Pro toevoegde of bijwerkte. Herstart Home Assistant als je dat nog niet deed, laad de pagina opnieuw (F5), of sluit de app helemaal en open hem weer. Vanaf 1.0.2 opent het dashboard altijd: bovenaan staat wat Pro nog mist, ook zonder de kaarten.
+
 ## Pro vindt mijn batterij, netmeter of zonnepanelen niet
 
 Pro zoekt de batterijen bij het starten. Herstart Home Assistant eerst.
 
 - **Netmeter en zon:** Instellingen, Standaard, Sensoren. Pro toont daar een lijst met de meest logische sensoren bovenaan. Staat de jouwe er niet tussen? Typ dan een deel van de naam, dan zoekt Pro door al je sensoren.
-- **Batterij:** Pro herkent een Marstek automatisch als die via ESPHome (bijvoorbeeld een LilyGo) of MQTT is gekoppeld, ook als je de sensoren een andere naam gaf (vanaf 1.0.1). Bij een andere koppeling voeg je hem zelf toe via Instellingen, Standaard, Batterijprofielen, **Apparaat van een onbekend model toevoegen**.
+- **Batterij:** Pro herkent een Marstek automatisch als die via ESPHome (bijvoorbeeld een ESP32-bord) of MQTT is gekoppeld, ook als je de sensoren een andere naam gaf (vanaf 1.0.1). Pro herkent een Marstek ook via meer Marstek-integraties, in elke taal; die worden voorlopig alleen uitgelezen. Wordt er verder niets gevonden, dan neemt Pro elke batterij die een laadniveau en een batterijvermogen meldt, ook alleen uitlezen. Bij een andere koppeling voeg je hem zelf toe via Instellingen, Standaard, Batterijprofielen, **Apparaat van een onbekend model toevoegen**.
 - **Melden:** meld het daarna via Rapport, Iets melden, **Nieuw apparaat**. Je melding komt op GitHub terecht, met je koppeling en de namen van je sensoren. Zo werkt het in een volgende versie wel vanzelf.
 
 ## Mijn dagopbrengst is negatief op een dag dat Pro veel heeft geladen

@@ -10,6 +10,7 @@ Wechselst du die Vertragsart, stellt Pro die dazugehörigen Regeln um.
 
 ## Dynamischer Vertrag
 
+- **Faktor auf den Marktpreis:** rechnet dein Vertrag mit dem Marktpreis mal einem Faktor, trage ihn ein, getrennt für Bezug und Einspeisung (1 = kein Faktor). Wirkt nur, wenn die Preisquelle den reinen Marktpreis liefert.
 - **Preis:** lass den Preissensor leer, dann sucht Pro die Preisquelle selbst (Nord Pool und andere Quellen mit einer Preisliste in einem Sensor), oder wähle einen Sensor.
 - **Was im Preis steckt:** ohne MwSt., mit MwSt. oder All-in.
 - **MwSt., Aufschlag und Energiesteuer:** trage ein, was in deinem Vertrag steht. Ist etwas schon im Preis, lass das Feld auf 0.
@@ -29,7 +30,7 @@ Für einen Vertrag, den Pro noch nicht kennt. Unter **Vertrag** wählst du **Eig
 
 Das Land bestimmt MwSt., Niedertarifzeiten und Feiertage. Automatisch folgt dem Land von Home Assistant.
 
-- **Niederlande:** eine neue Installation beginnt mit der Energiesteuer von 2026. Sie ändert sich jedes Jahr.
+- **Niederlande:** Pro trägt die Energiesteuer des Jahres selbst aus seiner Tabelle ein und folgt ihr am 1. Januar. Ein eigener Betrag bleibt stehen.
 - **Deutschland:** eine feste Einspeisevergütung ist möglich, auch die Regel ohne Vergütung bei negativem Marktpreis.
 - **Belgien (Flandern):** schalte **Flandern** ein für den Kapazitätstarif. Pro versucht unter der Grenze zu bleiben: die höhere aus deiner eigenen Grenze und der Spitze dieses Monats, mindestens 2,5 kW. Die Schaltfläche **Spitze** zeigt den Stand.
 
