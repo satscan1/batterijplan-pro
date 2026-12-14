@@ -39,7 +39,7 @@ const BP_PLAN_TX = {
   en: {
     'laden van het net': 'charge from the grid', 'ontladen': 'discharge', 'vasthouden': 'hold', 'terugleveren': 'feed in', 'niet laden / niet ontladen': 'no charge / no discharge', 'alleen zon / niets': 'solar only / nothing',
     'extra laden van het net': 'extra charge from the grid', 'extra ontladen': 'extra discharge', 'vasthouden voor later': 'hold for later',
-    'Onderhoudslading gepland op': 'Maintenance charge planned on', 'Prijzen uit eigen sensor': 'Prices from own sensor', 'inkoop': 'purchase', 'teruglevering': 'feed-in', 'Deze sensor geeft geen prijzen vooruit, kies een andere': 'This sensor gives no prices ahead, choose another one', 'de batterij gaat dan helemaal vol': 'the battery then goes completely full', 'Briefing en plan': 'Briefing and plan', 'klik: alleen deze / beide': 'click: only this / both', 'klik: tonen / verbergen': 'click: show / hide',
+    'Onderhoudslading gepland op': 'Maintenance charge planned on', 'Prijzen uit eigen sensor': 'Prices from own sensor', 'inkoop': 'purchase', 'teruglevering': 'feed-in', 'Deze sensor geeft geen prijzen vooruit, kies een andere': 'This sensor gives no prices ahead, choose another one', 'Prijsbron is All-in, maar opslag en energiebelasting zijn 0: de terugleverprijs valt te hoog uit. Vul ze in bij Instellingen.': 'The price source is all-in, but mark-up and energy tax are 0: the feed-in price comes out too high. Fill them in under Settings.', 'de batterij gaat dan helemaal vol': 'the battery then goes completely full', 'Briefing en plan': 'Briefing and plan', 'klik: alleen deze / beide': 'click: only this / both', 'klik: tonen / verbergen': 'click: show / hide',
     'Nog geen berekening.': 'No calculation yet.', 'in de batterij': 'in the battery', 'Kwartier': 'Quarter', 'Tot': 'Until', 'einde': 'end of', 'verwacht': 'expected', 
     
     'Extra laden van het net': 'Extra charging from the grid', 'Ontladen': 'Discharging', 'Vasthouden voor later': 'Holding for later', 'Terugleveren': 'Feeding in', 'aan': 'on', 'uit': 'off',
@@ -52,7 +52,7 @@ const BP_PLAN_TX = {
   de: {
     'laden van het net': 'aus dem Netz laden', 'ontladen': 'entladen', 'vasthouden': 'halten', 'terugleveren': 'einspeisen', 'niet laden / niet ontladen': 'nicht laden / nicht entladen', 'alleen zon / niets': 'nur Sonne / nichts',
     'extra laden van het net': 'zusätzlich aus dem Netz laden', 'extra ontladen': 'zusätzlich entladen', 'vasthouden voor later': 'für später halten',
-    'Onderhoudslading gepland op': 'Wartungsladung geplant am', 'Prijzen uit eigen sensor': 'Preise aus eigenem Sensor', 'inkoop': 'Bezug', 'teruglevering': 'Einspeisung', 'Deze sensor geeft geen prijzen vooruit, kies een andere': 'Dieser Sensor liefert keine Preise im Voraus, wähle einen anderen', 'de batterij gaat dan helemaal vol': 'die Batterie wird dann ganz voll', 'Briefing en plan': 'Briefing und Plan', 'klik: alleen deze / beide': 'Klick: nur diese / beide', 'klik: tonen / verbergen': 'Klick: anzeigen / ausblenden',
+    'Onderhoudslading gepland op': 'Wartungsladung geplant am', 'Prijzen uit eigen sensor': 'Preise aus eigenem Sensor', 'inkoop': 'Bezug', 'teruglevering': 'Einspeisung', 'Deze sensor geeft geen prijzen vooruit, kies een andere': 'Dieser Sensor liefert keine Preise im Voraus, wähle einen anderen', 'Prijsbron is All-in, maar opslag en energiebelasting zijn 0: de terugleverprijs valt te hoog uit. Vul ze in bij Instellingen.': 'Die Preisquelle ist All-in, aber Aufschlag und Energiesteuer sind 0: der Einspeisepreis fällt zu hoch aus. Trage sie unter Einstellungen ein.', 'de batterij gaat dan helemaal vol': 'die Batterie wird dann ganz voll', 'Briefing en plan': 'Briefing und Plan', 'klik: alleen deze / beide': 'Klick: nur diese / beide', 'klik: tonen / verbergen': 'Klick: anzeigen / ausblenden',
     'Nog geen berekening.': 'Noch keine Berechnung.', 'in de batterij': 'in der Batterie', 'Kwartier': 'Viertelstunde', 'Tot': 'Bis', 'einde': 'Ende', 'verwacht': 'erwartet', 
     
     'Extra laden van het net': 'Zusätzliches Laden aus dem Netz', 'Ontladen': 'Entladen', 'Vasthouden voor later': 'Halten für später', 'Terugleveren': 'Einspeisen', 'aan': 'an', 'uit': 'aus',
@@ -458,6 +458,9 @@ class BatterijplanPlanCard extends HTMLElement {
       if (pb && (pb.inkoop === 'eigen' || pb.teruglever === 'eigen')) {
         kop += `<br>${T('Prijzen uit eigen sensor')}: ${[pb.inkoop === 'eigen' ? T('inkoop') : '', pb.teruglever === 'eigen' ? T('teruglevering') : ''].filter(Boolean).join(' + ')}.`;
       }
+      if (pb && pb.all_in_leeg) {
+        kop += `<br>${T('Prijsbron is All-in, maar opslag en energiebelasting zijn 0: de terugleverprijs valt te hoog uit. Vul ze in bij Instellingen.')}`;
+      }
       if (pb && pb.geen_vooruit && pb.geen_vooruit.length) {
         kop += `<br>${T('Deze sensor geeft geen prijzen vooruit, kies een andere')} (${pb.geen_vooruit.map(k => k === 'inkoop' ? T('inkoop') : T('teruglevering')).join(' + ')}).`;
       }
@@ -542,10 +545,14 @@ class BatterijplanPlanCard extends HTMLElement {
     // the main chart starts 24 hours back: one slot per quarter, empty where Pro has nothing
     const t0 = pts.length ? pts[0][0] : 0, num = v => (v == null || !Number.isFinite(+v) ? null : +v);
     const oud = (w === 'samen' && toonP && pts.length && Array.isArray(a.terug) ? a.terug : []).filter(r => Array.isArray(r) && +r[0] >= t0 - 96 * 900 && +r[0] < t0);
-    const m = oud.length ? 96 : 0, verleden = Array(m).fill(null);
+    // (1.0.5) the price of the past 24 hours, from the prices Pro keeps itself
+    const prijsOud = (w === 'samen' && toonP && pts.length && Array.isArray(a.terug_prijs) ? a.terug_prijs : []).filter(r => Array.isArray(r) && +r[0] >= t0 - 96 * 900 && +r[0] < t0 && num(r[1]) != null);
+    const m = oud.length || prijsOud.length ? 96 : 0, verleden = Array(m).fill(null), prijs = Array(m).fill(null);
+    prijsOud.forEach(r => { const k = Math.round((+r[0] - t0) / 900) + m; if (k >= 0 && k < m) prijs[k] = +r[1]; });
     oud.forEach(r => { const k = Math.round((+r[0] - t0) / 900) + m; if (k >= 0 && k < m) verleden[k] = [+r[0], num(r[1]), num(r[2]), 'LZOVH'.includes(String(r[3])) && String(r[3]).length === 1 ? String(r[3]) : '']; });
     const n = (pts.length || 1) + m, bw = iw / n, xs0 = L + m * bw;
-    const pmax = Math.max(40, ...pts.map(p => p[1])), pmin = Math.min(0, ...pts.map(p => p[1]));
+    const prijzen = [...prijsOud.map(r => +r[1]), ...pts.map(p => p[1])];
+    const pmax = Math.max(40, ...prijzen), pmin = Math.min(0, ...prijzen);
     // PRO: the right axis follows the lines that are shown, with their start level 
     const as = proRechterAs([...(aan('zon') ? pts.map(p => p[7]) : []), ...(toonP && aan('plan') ? [a.lading, ...pts.map(p => p[6])] : []), ...(toonH && aan('nom') ? [a.nom_lading != null ? a.nom_lading : a.lading, ...pts.map(p => p[4])] : []), ...oud.flatMap(r => [num(r[1]), num(r[2])])]), cap = as.cap;
     const yP = v => Tp + ih - (v - pmin) / (pmax - pmin) * ih;
@@ -569,8 +576,8 @@ class BatterijplanPlanCard extends HTMLElement {
       svg += `<path d="${d}" fill="none" stroke="${ZON}" stroke-width="2.5"/>`;
     }
     // prijs (dunne trap)
-    let dp = '';
-    pts.forEach((p, i) => { const x = xs0 + i * bw; dp += (i ? `L${x},${yP(p[1])}` : `M${x},${yP(p[1])}`) + `L${x + bw},${yP(p[1])}`; });
+    let dp = '', pen = false;  // one line from the past into the plan; a quarter without a price leaves a gap
+    prijs.concat(pts.map(p => p[1])).forEach((v, k) => { if (v == null) { pen = false; return; } const x = L + k * bw; dp += `${pen ? 'L' : 'M'}${x},${yP(v)}L${x + bw},${yP(v)}`; pen = true; });
     if (aan('prijs')) svg += `<path d="${dp}" fill="none" stroke="${LICHT ? 'rgba(100,116,139,.8)' : 'rgba(203,213,225,.55)'}" stroke-width="1.2"/>`;
     // lading
     // PRO: the line of Nul op de Meter starts at the level of its own imaginary battery (nom_lading), not at what the real battery holds
@@ -679,11 +686,12 @@ class BatterijplanPlanCard extends HTMLElement {
         + (toonP ? row('Actie Pro', act('p', p[5])) : '');
     };
     const oudHtml = (s, k) => {
+      const pr = prijs[k];
       const d = new Date((t0 + (k - m) * 900) * 1000), tm = t => t.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
       const row = (k, v) => `<div class="tr"><span>${T(k)}</span><b>${v}</b></div>`;
       const DEDE = { L: T('laden van het net'), Z: T('laden met zon'), O: T('ontladen'), V: T('terugleveren'), H: T('niet laden / niet ontladen') };
       return `<div class="th">${d.toLocaleDateString(LOC, { weekday: 'short' })} ${tm(d)}–${tm(new Date(d.getTime() + 900000))}</div>`
-        + row('lading gemeten (kWh)', s ? f2(s[1]) : '–') + row('lading verwacht (kWh)', s ? f2(s[2]) : '–') + row('Actie Pro', s && DEDE[s[3]] ? `<i style="background:${DEED[s[3]]}"></i>${DEDE[s[3]]}` : '–');
+        + (pr != null ? row('Prijs', `${dec(pr.toFixed(1))} ct`) : '') + row('lading gemeten (kWh)', s ? f2(s[1]) : '–') + row('lading verwacht (kWh)', s ? f2(s[2]) : '–') + row('Actie Pro', s && DEDE[s[3]] ? `<i style="background:${DEED[s[3]]}"></i>${DEDE[s[3]]}` : '–');
     };
     this._hover(pts.length ? verleden.map((s, k) => ({ oud: s, k })).concat(pts) : [], { W, L, xn, bw }, p => (p.oud !== undefined ? oudHtml(p.oud, p.k) : hvHtml(p)));
     // PRO: clicks are handled once on the card itself (a redraw only changes what changed, so nodes are not replaced and listeners are not made again)
