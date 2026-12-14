@@ -83,9 +83,6 @@ def _same(want: Any, got: Any) -> bool:
         return str(want) == str(got)
 
 
-FASE_SENSOR = re.compile(r"_(?:power|vermogen|leistung)_(?:phase|fase)_?([123])$|_active_power_l([123])(?:_w)?$")  # signed power per phase, not "consumption" / "production" halves
-
-
 class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """One coordinator, push-driven (timers and state changes)."""
 
@@ -572,19 +569,48 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._intended.pop(e, None)  # handed back: what the user does with it now is no conflict
         self._echo = (time.time() + ECHO_S, dict(self._echo[1]) if time.time() < self._echo[0] else {})
 
-    def _fase_sensoren(self) -> dict[int, str]:
-        """The power per phase beside the chosen grid meter (the same device): {1: entity, ...}; {} when there are none."""
+    async def _energy_net_entities(self) -> list[str]:
+        """The statistics of the grid connection in the energy settings of Home Assistant (both layouts: flat, or lists of flows); [] without them."""
+        try:
+            from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
+            manager = await async_get_manager(self.hass)
+            out: list[str] = []
+            for src in (getattr(manager, "data", None) or {}).get("energy_sources", []):
+                if src.get("type") != "grid":
+                    continue
+                for row in (src, *(src.get("flow_from") or []), *(src.get("flow_to") or []), *(src.get("power") or [])):
+                    out += [str(row[k]) for k in ("stat_energy_from", "stat_energy_to", "stat_rate") if row.get(k)]
+            return out
+        except Exception:  # noqa: BLE001 - the energy settings are optional
+            _LOGGER.debug("Batterijplan Pro: no grid meter from the energy settings", exc_info=True)
+            return []
+
+    async def _fase_sensoren(self) -> dict[int, str]:
+        """The power per phase of the grid meter: {1: entity, ...}; {} when there is none. First the device of the grid meter in the energy settings of Home Assistant, else the device of the
+        grid sensor chosen in Pro (issue 18)."""
+        stats = await self._energy_net_entities()
         try:
             reg = er.async_get(self.hass)
-            net = reg.async_get(str(self.settings.get(CONF_SENSOR_NET) or ""))
-            if net is None or not net.device_id:
-                return {}
-            out: dict[int, str] = {}
-            for e in er.async_entries_for_device(reg, net.device_id):
-                m = FASE_SENSOR.search(e.entity_id)
-                if m and e.entity_id.startswith("sensor."):
-                    out[int(m.group(1) or m.group(2))] = e.entity_id
-            return out
+
+            def apparaat(eid: str) -> str | None:
+                e = reg.async_get(eid) if eid else None
+                return e.device_id if e is not None else None
+
+            def fasen_van(device_id: str) -> dict[int, str]:
+                out: dict[int, str] = {}
+                for e in sorted(er.async_entries_for_device(reg, device_id), key=lambda x: x.entity_id):
+                    p = fasegrens.fase_van(e.entity_id, (getattr(e, "original_name", None), getattr(e, "translation_key", None), getattr(e, "unique_id", None)),
+                                           getattr(e, "device_class", None) or getattr(e, "original_device_class", None), getattr(e, "unit_of_measurement", None))
+                    if p:
+                        out.setdefault(p, e.entity_id)
+                return out
+
+            uit_energie = [fasen_van(d) for d in dict.fromkeys(apparaat(s) for s in stats) if d]
+            beste = max(uit_energie, key=len, default={})
+            if beste:
+                return beste
+            net = apparaat(str(self.settings.get(CONF_SENSOR_NET) or ""))
+            return fasen_van(net) if net else {}
         except Exception:  # noqa: BLE001 - without a registry there is nothing to find
             return {}
 
@@ -1271,7 +1297,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         units = tuple(u for u in units if not (u.gevonden and u.device_id in self.book.weg))  # (punt 15) taken away by the user: its place stays empty; nothing at all when there is neither
         self.engine = await self.hass.async_add_executor_job(lambda: Engine(*args, self._state, self._attrs, units=units, age=self._age))
         eng = self.engine
-        eng.fase = fasegrens.Fasegrens.from_dict(await self._fstore.async_load(), self._fase_sensoren())
+        eng.fase = fasegrens.Fasegrens.from_dict(await self._fstore.async_load(), await self._fase_sensoren())
         lat, lon = getattr(self.hass.config, "latitude", None), getattr(self.hass.config, "longitude", None)
         eng.location = (float(lat), float(lon)) if lat is not None and lon is not None else None  # for the daytime bonus (sunrise to sunset)
         data = await self._store.async_load()
