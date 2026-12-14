@@ -86,7 +86,7 @@ Du musst nichts tun. Tippe auf das (i) für die Einzelheiten.
 
 - Pro steuert nicht, solange etwas anderes den Speicher steuert, und tritt zurück, wenn etwas anderes übernimmt. Nach 30 ruhigen Minuten beginnt er von selbst wieder, höchstens einmal am Tag.
 - Ein Speicher mit fehlendem oder unmöglichem Wert wird nach 10 Sekunden gestoppt; die anderen regeln weiter.
-- Beim Stoppen von Home Assistant, beim Neuladen oder zurück im Schatten gibt Pro die Speicher zurück. Ebenso, wenn du Pro einen Speicher nicht mehr steuern lässt. Pro stellt dann den Arbeitsmodus und die Grenzen wieder her, die vor seinem ersten Befehl galten; hat Pro sie nicht gespeichert, stoppt er nur seinen eigenen laufenden Befehl. Einen Speicher, den etwas anderes übernommen hat, lässt Pro in Ruhe.
+- Beim Stoppen von Home Assistant, beim Neuladen oder zurück im Schatten gibt Pro die Speicher zurück. Ebenso, wenn du Pro einen Speicher nicht mehr steuern lässt. Pro stellt dann den Arbeitsmodus und die Grenzen wieder her, die vor seinem ersten Befehl galten; hat Pro sie nicht gespeichert, stoppt er nur seinen eigenen laufenden Befehl. Ein Speicher, den Pro mit einem zeitlich begrenzten Leistungsbefehl steuert, erhält den Betriebsmodus von vor dem ersten Befehl zurück; hat Pro ihn nicht gespeichert, wählt er keinen und der Befehl endet von selbst innerhalb von 5 Minuten. Einen Speicher, den etwas anderes übernommen hat, lässt Pro in Ruhe.
 - Pro ist Software. Er ersetzt keine Absicherung deiner Anlage. Du bleibst für die richtigen Einstellungen und eine sichere Anlage verantwortlich.
 
 ## Phasenüberwachung

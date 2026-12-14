@@ -47,7 +47,7 @@ Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grü
 
 <p align="center"><img src="screenshots/de/10-rapport.webp" width="70%" alt="Bericht"></p>
 
-**Du siehst:** die Schaltfläche, um den Bericht zu öffnen, und die, um etwas zu melden. Der Bericht zeigt unter anderem, ob Pro seine Kernaufgabe erfüllt, den Plan, die Batterien, was Pro liest und was er getan hat.
+**Du siehst:** die Schaltfläche, um den Bericht zu öffnen, die, um etwas zu melden, und eine zum SatScan Discord. Der Bericht zeigt unter anderem, ob Pro seine Kernaufgabe erfüllt, den Plan, die Batterien, was Pro liest und was er getan hat.
 
 **Du tust:** öffne den Bericht, wenn etwas nicht stimmt. Er enthält Sensornamen: lies ihn, bevor du ihn teilst.
 

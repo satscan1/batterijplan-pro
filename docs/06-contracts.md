@@ -18,7 +18,7 @@ When you change the kind of contract, Pro switches the rules that belong to it.
 
 ## Fixed contract
 
-Choose a single tariff or day and night, and fill in the prices and the feed-in price. The off-peak hours follow your country. With a fixed contract Pro does the same as Zero Grid, except when your car charges and for peak shaving.
+Choose a single tariff or day and night, and fill in the prices and the feed-in price. The off-peak hours start on the standard of your country; with day and night you can choose other hours under **Off-peak from** and **Off-peak until** (for example off-peak from 21:00). Weekends and holidays follow your country. With a fixed contract Pro does the same as Zero Grid, except when your car charges and for peak shaving.
 
 **Feed-in follows the market.** Some fixed contracts pay a feed-in price that follows the market. Switch on **Feed-in follows the market** (standard off) and fill in the factor (standard 1.00) and the add-on in cents per kWh (may be negative). Every quarter Pro then works out: market price (excluding VAT) times the factor plus the add-on. Example: factor 0.94 and add-on −1.133 ct. The price you pay for what you take from the grid stays fixed. When the result is negative, the battery does not feed back and the solar surplus goes into the battery.
 

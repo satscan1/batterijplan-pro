@@ -18,7 +18,7 @@ Wissel je van soort contract, dan zet Pro de regels die daarbij horen om.
 
 ## Vast contract
 
-Kies enkel tarief of dag en nacht, en vul de prijzen en de terugleverprijs in. De daluren volgen je land. Bij een vast contract doet Pro hetzelfde als Nul op de Meter, behalve bij het laden van je auto en piekafvlakking.
+Kies enkel tarief of dag en nacht, en vul de prijzen en de terugleverprijs in. De daluren staan op de standaard van je land; bij dag en nacht kies je andere uren bij **Daluren vanaf** en **Daluren tot** (bijvoorbeeld dal vanaf 21:00). Weekend en feestdagen volgen je land. Bij een vast contract doet Pro hetzelfde als Nul op de Meter, behalve bij het laden van je auto en piekafvlakking.
 
 **Teruglevering volgt de beurs.** Sommige vaste contracten betalen een terugleverprijs die de beurs volgt. Zet **Teruglevering volgt de beurs** aan (standaard uit) en vul de factor (standaard 1,00) en de opslag in cent per kWh in (mag negatief zijn). Pro rekent dan elk kwartier: marktprijs (zonder btw) maal de factor plus de opslag. Voorbeeld: factor 0,94 en opslag −1,133 ct. De prijs die je betaalt voor wat je van het net afneemt blijft vast. Is de uitkomst negatief, dan levert de batterij niet terug en gaat het zonne-overschot de batterij in.
 

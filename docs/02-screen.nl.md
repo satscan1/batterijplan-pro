@@ -47,7 +47,7 @@ De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groe
 
 <p align="center"><img src="screenshots/nl/10-rapport.webp" width="70%" alt="Rapport"></p>
 
-**Je ziet:** de knop om het rapport te openen en de knop om iets te melden. Het rapport toont onder meer of Pro zijn kernwerk doet, het plan, de batterijen, wat Pro leest en wat hij deed.
+**Je ziet:** de knop om het rapport te openen, de knop om iets te melden en een knop naar de SatScan Discord. Het rapport toont onder meer of Pro zijn kernwerk doet, het plan, de batterijen, wat Pro leest en wat hij deed.
 
 **Je doet:** open het rapport als iets niet klopt. Het bevat sensornamen: lees het na voordat je het deelt.
 

@@ -86,7 +86,7 @@ You do not have to do anything. Tap the (i) for details.
 
 - Pro does not steer while something else controls the battery, and steps back when something else takes over. After 30 quiet minutes it starts again by itself, at most once a day.
 - A battery with a missing or impossible value is stopped after 10 seconds; the others keep regulating.
-- When Home Assistant stops, on a reload or back to Shadow, Pro hands the batteries back. The same happens when you stop Pro steering a battery. Pro then puts back the work mode and limits that applied before its first command; if it has not kept them, it only stops its own running command. A battery that something else has taken over is left alone.
+- When Home Assistant stops, on a reload or back to Shadow, Pro hands the batteries back. The same happens when you stop Pro steering a battery. Pro then puts back the work mode and limits that applied before its first command; if it has not kept them, it only stops its own running command. A battery that Pro steers with a power command for a limited time gets back the operating mode from before the first command; if Pro has not kept it, it chooses none and the command ends by itself within 5 minutes. A battery that something else has taken over is left alone.
 - Pro is software. It does not replace the protection of your installation. You remain responsible for the right settings and a safe installation.
 
 ## Phase guard
