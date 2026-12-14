@@ -188,9 +188,10 @@ class Engine:
         return bool(self.flanders and self.pro.get(CONF_RULE_PEAK, True))
 
     def night_hours(self) -> tuple[int, int]:
-        """The off-peak (night) hours: the standard of the country. Not a setting : Pro only uses them for the amounts and the expensive blocks."""
+        """The off-peak (night) hours: the standard of the country, unless the user chose other hours . Pro only uses them for the amounts and the expensive blocks."""
         d = self.daluren.default_night(self.country)
-        return int(d[0]), int(d[1])
+        chosen = (str(self.pro.get(key) or "") for key in (C.CONF_DAL_FROM, C.CONF_DAL_TO))
+        return tuple(int(v) if v.isdigit() and int(v) < 24 else int(std) for v, std in zip(chosen, d))
 
     def weekend_dal(self) -> bool:
         """Weekend and public holidays off-peak all day: the standard of the country (not a setting)."""

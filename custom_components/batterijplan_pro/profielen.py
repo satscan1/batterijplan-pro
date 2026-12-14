@@ -235,7 +235,7 @@ MARSTEK_TCP_PROFILE = Profile(key=MARSTEK_TCP, merk="marstek", merk_label="Marst
 MARSTEK_PASSIVE = "marstek_local_api"
 PASSIVE_SERVICE = "marstek_local_api.set_passive_mode"
 MARSTEK_PASSIVE_PROFILE = Profile(key=MARSTEK_PASSIVE, merk="marstek", merk_label="Marstek", model="Venus", variant="Local API", soort=KIND_FORCED, schrijfwijze="dienst", bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
-                                  diensten={"charge": PASSIVE_SERVICE, "discharge": PASSIVE_SERVICE, "stop": PASSIVE_SERVICE}, opties={"los": "Auto"}, teken_instelpunt=SIGN_CHARGE_MINUS, standby_w=25.0)
+                                  diensten={"charge": PASSIVE_SERVICE, "discharge": PASSIVE_SERVICE, "stop": PASSIVE_SERVICE}, teken_instelpunt=SIGN_CHARGE_MINUS, standby_w=25.0)
 SUPPLIER_PROFILE = Profile(key=SUPPLIER_KEY, merk="leverancier", merk_label="Leverancier", model="Gestuurd door je leverancier", soort=KIND_READONLY, schrijfwijze="geen", leverancier=True, bron={"soort": "opdracht"},
                            bijzonderheden="The supplier decides when to charge and discharge (for example Tibber Smart Battery on Solis, Zonneplan Nexus). Pro writes nothing and calculates the behaviour along.")
 PROFILES: tuple[Profile, ...] = (*MARSTEK_MODELS, *PROFILES_OTHER, MARSTEK_TCP_PROFILE, MARSTEK_PASSIVE_PROFILE, SUPPLIER_PROFILE)
