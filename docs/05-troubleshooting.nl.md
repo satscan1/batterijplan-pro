@@ -76,4 +76,6 @@ In versie 1.0.0 zat ook een rekenfout: Pro begon elke dag opnieuw bij de echte l
 
 Kom je er niet uit? [Meld het](https://github.com/satscan1/batterijplan-pro/issues), of gebruik de knop **Rapport** in Pro. Het rapport bevat sensornamen: lees het na voordat je het deelt.
 
+Vragen of meepraten? Kom naar de [SatScan Discord](https://discord.gg/eASY4eu7rF).
+
 Verder: [06 · Contracten](06-contracts.nl.md)
