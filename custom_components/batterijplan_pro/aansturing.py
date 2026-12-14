@@ -282,16 +282,15 @@ def ext_device(ext: Any) -> str:
 
 def release_writes(key: str, ext: Any, state: StateGetter, attrs: AttrGetter | None = None) -> list[Write]:
     """Stop Pro's own running command when it hands the unit back: power to 0, a forced action to stop. The mode and the limits are NOT touched : what the user
-    had is put back from what was kept before the first write (``herstel.py``); without that they stay as they are. An integration action hands back by its own stop."""
+    had is put back from what was kept before the first write (``herstel.py``); without that they stay as they are. An integration action hands back by its own stop; a timed power command (``PASSIVE_SERVICE``) gets none."""
     if not can_steer(ext):
         return []
     why = f"{key}: release"
     ctx = _Ctx(ext, state, attrs, 0.0, None, key, why)
     if ext.schrijfwijze == "dienst":
         svc = ext.diensten.get("stop")
-        if svc == profielen.PASSIVE_SERVICE:  # back to the battery's own mode
-            ctx.select("ctl_work_mode", "los")
-            return ctx.out
+        if svc == profielen.PASSIVE_SERVICE:  # no mode is chosen here: what the user had is put back from what was kept (``herstel.py``); without that the command ends by itself after PASSIVE_S
+            return []
         return [Write(f"device:{ext_device(ext)}", *svc.split(".", 1), {}, why)] if svc in ACTION_SERVICES else []
     if ext.schrijfwijze == "instelpunt":
         for r in ("ctl_setpoint_w", *PHASE_ROLES):

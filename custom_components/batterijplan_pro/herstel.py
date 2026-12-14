@@ -9,12 +9,13 @@ from __future__ import annotations
 from typing import Any, Callable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import aansturing, executor
+    from . import aansturing, executor, profielen
 except ImportError:  # pragma: no cover
     import aansturing  # type: ignore[no-redef]
     import executor  # type: ignore[no-redef]
+    import profielen  # type: ignore[no-redef]
 
-# the controls Pro may overwrite, per kind of control (an integration action has no state to read)
+# the controls Pro may overwrite, per kind of control (an integration action has no state to read, except the work mode that a timed power command changes: see ``_timed``)
 ROLES: dict[str, tuple[str, ...]] = {
     "instelpunt": ("ctl_work_mode", "ctl_direction", "ctl_setpoint_w"),
     "geforceerd": ("ctl_work_mode", "ctl_power_w", "ctl_charge_w", "ctl_discharge_w", "ctl_action"),
@@ -27,9 +28,18 @@ BAD = (None, "", "unknown", "unavailable")
 StateGetter = Callable[[str], "str | None"]
 
 
+def _timed(ext: Any) -> bool:
+    """Steered by a power command for a number of seconds that changes the work mode of the battery itself (14-12-2026): that mode is kept and put back."""
+    return ext is not None and ext.schrijfwijze == "dienst" and ext.diensten.get("stop") == profielen.PASSIVE_SERVICE
+
+
+# the mode the timed command puts the battery in: never kept (Pro cannot tell its own from another one, and it ends by itself)
+TIMED_MODE = "passive"
+
+
 def controls(ctl: dict[str, Any], ext: Any) -> dict[str, str]:
     """entity id -> role of every control of this unit Pro may overwrite (``ext``: a battery of another brand than Marstek, else ``ctl`` of the control map)."""
-    src, roles = (ext.ctl, ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
+    src, roles = (ext.ctl, ("ctl_work_mode",) if _timed(ext) else ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
     return {str(src[r]): r for r in roles if src.get(r) and str(src[r]).split(".", 1)[0] in ("number", "select", "switch")}
 
 
@@ -39,6 +49,8 @@ def read(ctl: dict[str, Any], ext: Any, state: StateGetter, attrs: Any, eigen: s
     found = controls(ctl, ext)
     out = {eid: str(state(eid)) for eid in found if state(eid) not in BAD}
     by_role = {r: e for e, r in found.items()}
+    if _timed(ext):
+        return {e: v for e, v in out.items() if v.strip().lower() != TIMED_MODE}
     if ext is not None and (mode := by_role.get("ctl_work_mode")) and mode in out:
         sturen = aansturing.pick_option(ext, "sturen", list(((attrs(mode) if attrs else None) or {}).get("options") or []))
         if sturen is not None and out[mode] == sturen:
@@ -111,7 +123,7 @@ class Book:
                 role = roles.get(eid)
                 if role is None or state(eid) in BAD:
                     continue
-                if not _differs(eid, state(eid), kept):
+                if not _differs(eid, state(eid), kept) and not _timed(ext.get(u)):  # a timed command: the integration reads the mode only every 5th poll (about 5 minutes), so the mode shown can still be the old one: always written
                     covered.add(eid)
                     continue
                 a = (attrs(eid) if attrs else None) or {}

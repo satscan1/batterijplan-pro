@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -119,6 +119,10 @@ CONF_ENERGY_TAX = "energiebelasting"  # EUR/kWh excl. VAT on imported energy (ad
 CONF_FEED_IN_MARKUP = "teruglever_opslag_pct"  # % on the market part of the feed-in price: feed-in = market price x (1 + x %), only when the market price is positive
 CONF_CONTRACT_START = "contract_start"  # start date of the energy contract (YYYY-MM-DD, empty = unknown): the contract year of the totals
 CONF_FEED_IN_FIXED = "teruglever_vast"  # EUR/kWh fixed feed-in tariff, only used when Home Assistant's country is Germany
+# the off-peak (night) hours of a fixed contract with a dual rate: "auto" = the standard of the country, else the hour ("00".."23") they start and end
+CONF_DAL_FROM, CONF_DAL_TO = "daluren_van", "daluren_tot"
+DAL_AUTO = "auto"
+DAL_OPTIONS = [DAL_AUTO, *(f"{h:02d}" for h in range(24))]
 CONF_COUNTRY = "prijs_land"  # the country the prices and the off-peak hours follow: "auto" = the country of Home Assistant
 CONF_SUPPLIER = "leverancier"  # the name of the energy supplier, free text, Pro calculates with the amounts, not with the name; one exception: "Zonneplan" (the profile) puts the purchase fee on feed-in under the sun bonus from 2027
 COUNTRY_AUTO = "auto"
@@ -287,7 +291,7 @@ def energy_tax_follows(value: object, country: str | None) -> bool:
 
 DEFAULTS: dict[str, object] = {
     CONF_SENSOR_NET: "", CONF_SENSOR_SOLAR: "", CONF_SENSOR_EV: "", CONF_SENSOR_NET_OWN: "", CONF_SENSOR_SOLAR_OWN: "", CONF_SENSOR_EV_OWN: "", CONF_SENSOR_EV_ON: "", CONF_SENSOR_HP: "", CONF_SENSOR_PEAK: "", CONF_SOLAR_TODAY: "", CONF_SOLAR_TOMORROW: "",
-    CONF_PRICE_SENSOR: "", CONF_PRICE_BASIS: BASIS_INCL, CONF_COUNTRY: COUNTRY_AUTO, CONF_SUPPLIER: "",
+    CONF_PRICE_SENSOR: "", CONF_PRICE_BASIS: BASIS_INCL, CONF_COUNTRY: COUNTRY_AUTO, CONF_DAL_FROM: DAL_AUTO, CONF_DAL_TO: DAL_AUTO, CONF_SUPPLIER: "",
     **{unit_opt(u, f): 0 for u in UNIT_KEYS for f in UNIT_FIELDS if f != "standby_w"},  # (rendement: 0 = automatic)
     **{k: "weet_niet" for k in PHASE_UNIT_KEYS.values()},
     **{unit_opt(u, "standby_w"): STANDBY_W_MARSTEK for u in UNIT_KEYS},  # standby use of a unit (W): what a resting battery draws is filtered out of the measured power (0 = no filter); 25 W for the Marstek units
@@ -319,7 +323,7 @@ STEP_FIELDS: dict[str, list[str]] = {
                   CONF_BONUS_TO, CONF_FEED_IN_FIXED],
     "vlaanderen": [CONF_CAP_TARIFF, CONF_OWN_LIMIT, CONF_SENSOR_PEAK],
 }
-SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_WEAR_ROTATION: ["dag", "week"]}
+SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_DAL_FROM: DAL_OPTIONS, CONF_DAL_TO: DAL_OPTIONS, CONF_WEAR_ROTATION: ["dag", "week"]}
 
 # the cautious start of a NEW installation: this power per battery until the user raises it, and no feeding in until the user switches it on
 VOORZICHTIG_W = 800

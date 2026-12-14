@@ -74,6 +74,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     # selects / switches: contract
     SettingDef(C.CONF_CONTRACT, "select", "mdi:file-document-outline"), SettingDef(C.CONF_TARIFF, "select", "mdi:clock-time-eight-outline"),
     SettingDef(C.CONF_PRICE_BASIS, "select", "mdi:percent"), SettingDef(C.CONF_COUNTRY, "select", "mdi:earth"),
+    SettingDef(C.CONF_DAL_FROM, "select", "mdi:weather-night"), SettingDef(C.CONF_DAL_TO, "select", "mdi:weather-sunset-up"),
     SettingDef(C.CONF_FLANDERS, "switch", "mdi:flag"),
     # the connection: phases, main fuse and the responsibility of the user (the guard per phase)
     SettingDef(C.CONF_PHASES, "select", "mdi:sine-wave"), SettingDef(C.CONF_FUSE, "select", "mdi:fuse"),
@@ -174,7 +175,7 @@ def validate(d: SettingDef, value: Any) -> Any:
 
 # the settings whose every change goes into Pro's action log with who did it: the contract (steps 1 and 2) and the six rules
 CONTRACT_LOG_KEYS: tuple[str, ...] = (
-    C.CONF_CONTRACT, C.CONF_FIXED_KIND, C.CONF_CONTRACT_START, C.CONF_SUPPLIER, C.CONF_TARIFF, C.CONF_PRICE_FIXED, C.CONF_PRICE_DAY, C.CONF_PRICE_NIGHT, C.CONF_FEED_IN_PRICE,
+    C.CONF_CONTRACT, C.CONF_FIXED_KIND, C.CONF_CONTRACT_START, C.CONF_SUPPLIER, C.CONF_TARIFF, C.CONF_PRICE_FIXED, C.CONF_PRICE_DAY, C.CONF_PRICE_NIGHT, C.CONF_DAL_FROM, C.CONF_DAL_TO, C.CONF_FEED_IN_PRICE,
     C.CONF_PRICE_BASIS, C.CONF_COUNTRY, C.CONF_VAT, C.CONF_PRICE_FACTOR, C.CONF_PRICE_FACTOR_FEED, C.CONF_STORAGE_FEE, C.CONF_ENERGY_TAX, C.CONF_FEED_BASIS, C.CONF_FEED_IN_FEE, C.CONF_FEE_TIER_KWH, C.CONF_FEE_ABOVE,
     C.CONF_FEED_IN_MARKUP, C.CONF_FEED_MONTHLY, C.CONF_FEED_IN_FIXED, C.CONF_FEED_FOLLOWS, C.CONF_FEED_FACTOR, C.CONF_FEED_ADD_CT, C.CONF_OWN_BUY, C.CONF_OWN_SELL, C.CONF_MAINT, C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO,
     C.CONF_BONUS_POSITIVE, C.CONF_BONUS_CAP_KWH, C.CONF_BONUS_YEAR, C.CONF_BONUS_CAP_PRICE, C.CONF_BONUS_BATTERY, C.CONF_FEED_START_KWH, C.CONF_FLOOR_ON, C.CONF_FLOOR,
