@@ -76,4 +76,6 @@ Version 1.0.0 also had a calculation error: Pro started each day again from the 
 
 Still stuck? [Report it](https://github.com/satscan1/batterijplan-pro/issues), or use the button **Report** in Pro. The report holds sensor names: read it before you share it.
 
+Questions or want to talk? Join the [SatScan Discord](https://discord.gg/eASY4eu7rF).
+
 Next: [06 · Contracts](06-contracts.md)

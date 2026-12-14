@@ -76,4 +76,6 @@ In Version 1.0.0 steckte außerdem ein Rechenfehler: Pro begann jeden Tag neu be
 
 Kommst du nicht weiter? [Melde es](https://github.com/satscan1/batterijplan-pro/issues), oder nutze die Schaltfläche **Bericht** in Pro. Der Bericht enthält Sensornamen: lies ihn, bevor du ihn teilst.
 
+Fragen oder mitreden? Komm auf den [SatScan-Discord](https://discord.gg/eASY4eu7rF).
+
 Weiter: [06 · Verträge](06-contracts.de.md)
