@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6 — 14-12-2026
+- Fix: a battery that Pro steers with a power command for a limited time (Marstek over its local interface) gets back its own operating mode when Pro hands it over; before, Pro always chose "Auto".
+- New: the off-peak (night) hours of a day and night contract can be chosen; the standard of the country stays the default.
+- New: a button to the SatScan Discord next to the report button.
+
 ## 1.0.5 — 14-12-2026
 - New: a link to the SatScan Discord (one server for all apps) in the README and the manual.
 - New: the chart of the plan also shows the energy price of the past 24 hours, from the prices Pro keeps itself.

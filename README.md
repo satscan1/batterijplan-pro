@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.0.5*
+*Version 1.0.6*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -49,14 +49,13 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity (experiment)"></p>
 
-## New in 1.0.5
+## New in 1.0.6
 
-- The chart of the plan also shows the energy price of the past 24 hours, from the prices Pro keeps itself.
-- Fix: with the price basis "All-in" the feed-in price was far too high (VAT and energy tax counted twice). A notice shows when mark-up and energy tax are both 0.
-- Fix: the guard per phase finds the phase sensors better, also when the entities were renamed.
-- A link to the [SatScan Discord](https://discord.gg/eASY4eu7rF) (one server for all apps) in the README and the manual.
+- Fix: a Marstek that Pro steers over its local interface gets back its own mode (AI, Manual or Auto) when Pro hands it over; before, Pro always chose "Auto".
+- The off-peak (night) hours of a day and night contract can be chosen; the standard of your country stays the default.
+- A button to the [SatScan Discord](https://discord.gg/eASY4eu7rF) next to the report button.
 
-All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.5.md).
+All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.6.md).
 
 ## Installation
 
