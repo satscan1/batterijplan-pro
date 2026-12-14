@@ -803,8 +803,11 @@ class Engine:
     def own_view(self) -> dict[str, Any]:
         """(1.0.1) Where the prices come from, for the briefing: per side "eigen" (the own sensor) or "pro" (Pro's own calculation), plus the sensors that are chosen but cannot be used."""
         st = self.own_state
+        x = self.pro  # (issue 18) an all-in price source without mark-up and energy tax: the market price inside it cannot be worked out, so the feed-in price comes out too high
+        leeg = (self.contract() == prices.CONTRACT_DYNAMIC and str(x.get(CONF_PRICE_BASIS) or "incl") == BASIS_ALL_IN and st["teruglever"] != "ok" and str(x.get(C.CONF_FEED_BASIS) or "") not in ("vast", "maandindex")  # those two do not use the market price
+                and _f(x.get(CONF_STORAGE_FEE), 0.0) == 0 and self.energy_tax_now() == 0)
         return {"inkoop": "eigen" if st["inkoop"] == "ok" else "pro", "teruglever": "eigen" if st["teruglever"] == "ok" else "pro",
-                "geen_vooruit": [k for k, v in st.items() if v == "geen_vooruit"]}
+                "geen_vooruit": [k for k, v in st.items() if v == "geen_vooruit"], "all_in_leeg": leeg}
 
     def update_raw(self, price_attrs: dict[str, Any], now: float, bron: str | None = None, alleen_leeg: bool = False) -> None:
         """Keep the price of every quarter the sensor lists (past prices never change). ``bron``: what the listed price contains when that is known ("all-in" for Zonneplan), converted to the basis of the
@@ -1446,6 +1449,21 @@ class Engine:
         nu = int(now // QUARTER) * QUARTER  # only quarters that are over
         return sorted([r["t"], r.get("rl"), r.get("vw"), r.get("ra")] for d in sorted(self.shadow.days)[-3:] for r in self.shadow.days[d] if nu - 96 * QUARTER <= r["t"] < nu)
 
+    def past_prices(self, now: float) -> list[list[Any]]:
+        """(1.0.5) What a kWh cost in the last 24 hours, for the price line of the chart: [quarter start, EUR/kWh], up to and including the quarter now. A settled quarter keeps the price it was
+        valued with; any other quarter is worked out from the prices Pro itself keeps (``raw``). No price known: left out."""
+        nu = int(now // QUARTER) * QUARTER
+        uit = {r["t"]: r["buy"] for d in sorted(self.shadow.days)[-3:] for r in self.shadow.days[d] if nu - 96 * QUARTER <= r["t"] <= nu and r.get("buy") is not None}
+        model = self.price_model()
+        for t in range(nu - 96 * QUARTER, nu + QUARTER, QUARTER):
+            if t in uit:
+                continue
+            raw = self.raw.get(t)
+            if model.contract == prices.CONTRACT_DYNAMIC and raw is None and not (model.own_buy and t in model.own_buy):
+                continue
+            uit[t] = round(prices.prices_at(model, t, raw)[0], 5)
+        return [[t, uit[t]] for t in sorted(uit)]
+
     def settings_view(self) -> dict[str, Any]:
         """The settings in use, for the read-only overview in the card (the form lives in the integration's Configure screen)."""
         x, sp = self.pro, self.spec
@@ -1496,7 +1514,7 @@ class Engine:
             "drempelkosten": r.wear, "eindwaarde": round(r.end_value, 4), "eindlading": round(r.end_level, 3), "stap": round(r.step, 4),
             "vergelijking": self.result.vergelijking, "verwacht_nu_kwh": self._expected_levels.get(int(time.time() // QUARTER * QUARTER)), "advies": self.advice_view(), "referentie": [[p["t"], p["action"], round(p["level"], 3), round(p["cost"], 5), round(p.get("zonder", 0.0), 5)] for p in self.result.referentie], "onder_kwh": self.floor_kwh(),
             "contract": self.contract(), "berekend": self.plan_meta.get("berekend"), "kwartieren": self.plan_meta.get("kwartieren"),
-            "prijsverschil_nu": self.price_gap_view(), "onderhoud": self.maint_view(), "prijsbron": self.own_view(), "inhoud": self.content_view(), "terug": self.past_view(time.time()),
+            "prijsverschil_nu": self.price_gap_view(), "onderhoud": self.maint_view(), "prijsbron": self.own_view(), "inhoud": self.content_view(), "terug": self.past_view(time.time()), "terug_prijs": self.past_prices(time.time()),
         }
 
     def maint_view(self) -> dict[str, Any] | None:

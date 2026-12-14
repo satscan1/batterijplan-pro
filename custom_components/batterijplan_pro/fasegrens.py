@@ -9,6 +9,7 @@ A higher value than that counts only after the user confirmed being responsible 
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Callable
 
 VOLT = 230.0
@@ -22,6 +23,37 @@ KEUZES = [NIET, *(str(a) for a in sorted({*AMPS["1"], *AMPS["3"]})), EIGEN]
 NU_S = 60.0  # an intervention older than this is not "now" any more
 DREIGT = 0.95  # a phase above this share of the fuse threatens to overload: the batteries on that phase relieve it
 UNIT_FASE = ["weet_niet", "1", "2", "3"]  # the choice per battery
+
+
+# the power per phase, signed: how the entity id, the name or the unique id of a meter writes it (after lower case, spaces and hyphens as "_")
+_FASE_NAAM = tuple(re.compile(p) for p in (
+    r"(?:^|_)(?:power|vermogen|leistung)_(?:phase|fase)_?l?([123])(?:_w)?$",
+    r"(?:^|_)(?:active_power|power|vermogen|leistung)_l([123])(?:_w)?$",
+    r"(?:^|_)(?:phase|fase)_?l?([123])_(?:active_power|power|vermogen|wirkleistung|leistung)$"))
+# one direction only, or another quantity than the power now: never a phase sensor to guard with
+_FASE_NIET = re.compile(r"consum|produc|deliver|return|import|export|verbruik|levering|opwek|bezug|einspeis|positive|negative|apparent|reactive|schijn|blind|schein|factor|average|gemiddeld|peak|piek|max|min|total|totaal")
+_FASE_ENTITY = re.compile(r"_(?:power|vermogen|leistung)_(?:phase|fase)_?([123])$|_active_power_l([123])(?:_w)?$")  # by the entity id alone (also without a device class)
+
+
+def fase_van(entity_id: str, namen: tuple[str | None, ...], device_class: str | None, eenheid: str | None) -> int | None:
+    """Which phase (1, 2, 3) is this sensor the power of, or None. ``namen``: original name, translation key, unique id: what the integration calls it, also when the user renamed the entity id.
+    Those only count for a sensor of the device class power in W or kW; the entity id alone counts as it always did."""
+    if not entity_id.startswith("sensor.") or (eenheid and eenheid not in ("W", "kW")):
+        return None
+    m = _FASE_ENTITY.search(entity_id)
+    if m:
+        return int(m.group(1) or m.group(2))
+    if device_class != "power":
+        return None
+    for naam in (*namen, entity_id.split(".", 1)[1]):
+        s = re.sub(r"[\s\-]+", "_", str(naam or "").strip().lower())
+        if not s or _FASE_NIET.search(s):
+            continue
+        for r in _FASE_NAAM:
+            m = r.search(s)
+            if m:
+                return int(m.group(1))
+    return None
 
 
 def gevonden_fasen(sensoren: dict[int, str]) -> str | None:

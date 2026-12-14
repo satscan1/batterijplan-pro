@@ -155,15 +155,23 @@ def _basis(m: PriceModel, ex: float) -> float:
     return ex + _fee(m)
 
 
-def market_ex(m: PriceModel, p: float) -> float:
-    """The market price excluding VAT (EUR/kWh) from the price as the sensor lists it (``basis``: all-in and excl are taken as listed, incl has the VAT stripped), the same reading as for a dynamic contract."""
+def all_in_ex(m: PriceModel, p: float, local: datetime) -> float:
+    """The bare market price (EUR/kWh excl. VAT) inside an all-in price: VAT, the mark-up of the supplier and the energy tax taken off, the factor on the purchase undone. The time-dependent network
+    tariff is not taken off: ``_split_calc`` adds it on top of an all-in price, so it is not in it."""
+    return (p / (1 + m.vat) - m.storage_fee - energy_tax(m, local)) / (m.factor_buy or 1.0)
+
+
+def market_ex(m: PriceModel, p: float, local: datetime) -> float:
+    """The market price excluding VAT (EUR/kWh) from the price as the sensor lists it (``basis``: excl is taken as listed, incl has the VAT stripped, all-in is worked back), the same reading as for a dynamic contract."""
+    if m.basis == "all-in":
+        return all_in_ex(m, p, local)
     return p / (1 + m.vat) if m.basis == "incl" else p
 
 
-def fixed_feed(m: PriceModel, raw: float | None) -> float:
+def fixed_feed(m: PriceModel, raw: float | None, local: datetime) -> float:
     """Feed-in price of a fixed contract in EUR/kWh: the fixed price, or, when the contract follows the market and the market price of the quarter is known, market (excl. VAT) x factor + add-on (may be negative)."""
     if m.fixed_follows and raw is not None:
-        return market_ex(m, float(raw)) * m.fixed_factor + m.fixed_add
+        return market_ex(m, float(raw), local) * m.fixed_factor + m.fixed_add
     return m.feed_in_price
 
 
@@ -218,16 +226,16 @@ def _split_calc(m: PriceModel, t: int, raw: float | None = None, solar: bool = F
     without the bonus (what the battery gets when it feeds in) and the third is the price with the bonus (what the solar surplus gets)."""
     local = datetime.fromtimestamp(t, tijd.zone(m.time_zone))
     if m.contract == CONTRACT_FIXED:
-        f = fixed_feed(m, raw)
+        f = fixed_feed(m, raw, local)
         return m.price_fixed, f, f
     if m.contract == CONTRACT_DAYNIGHT:
         dal = bool(m.is_dal(local)) if m.is_dal else False
-        f = fixed_feed(m, raw)
+        f = fixed_feed(m, raw, local)
         return (m.price_night if dal else m.price_day), f, f
     p = float(raw or 0.0)
     net = _net_tariff(m, local)
-    if m.basis == "all-in":
-        buy, ex = p + net * (1 + m.vat), p
+    if m.basis == "all-in":  # (issue 18) what you pay is the listed price; feed-in starts from the market price inside it, not from the all-in price
+        buy, ex = p + net * (1 + m.vat), all_in_ex(m, p, local) * m.factor_sell
     elif m.basis == "excl":
         ex = p * m.factor_sell
         buy = (p * m.factor_buy + m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
