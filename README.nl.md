@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.0.4*
+*Versie 1.0.5*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -49,9 +49,14 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit (experiment)"></p>
 
-## Nieuw in 1.0.3
+## Nieuw in 1.0.5
 
-Pro stuurt nu elke batterij waarvan de integratie stuur-entiteiten heeft. Een Marstek gaat via Modbus TCP/IP (vanaf V3, zonder extra hardware), via een ESP32-bordje (ESPHome, RS485) of via MQTT. Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.3.md) (Engels).
+- De grafiek van het plan toont ook de energieprijs van de afgelopen 24 uur, uit de prijzen die Pro zelf bewaart.
+- Hersteld: bij prijsbasis "All-in" was de terugleverprijs veel te hoog (btw en energiebelasting dubbel geteld). Er komt een melding als opslag en energiebelasting allebei 0 zijn.
+- Hersteld: de bewaking per fase vindt de fasesensoren beter, ook als de entiteiten een andere naam hebben gekregen.
+- Een link naar de [SatScan Discord](https://discord.gg/eASY4eu7rF) (één server voor alle apps) in de README en de handleiding.
+
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.5.md) (Engels).
 
 ## Installatie
 
@@ -76,6 +81,8 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 ## Status
 
 Zet Pro eerst in Schaduw, kijk een paar dagen mee en meld wat je opvalt via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
+
+Vragen of meepraten? Kom naar de [SatScan Discord](https://discord.gg/eASY4eu7rF).
 
 Alles draait binnen je eigen Home Assistant. De rapportpagina is alleen voor ingelogde beheerders.
 
