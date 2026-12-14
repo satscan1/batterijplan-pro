@@ -86,7 +86,7 @@ Je hoeft niets te doen. Tik op de (i) voor de details.
 
 - Pro stuurt niet zolang iets anders de batterij stuurt, en stapt terug als iets anders het overneemt. Na 30 rustige minuten begint hij vanzelf weer, hooguit één keer per dag.
 - Een batterij met een ontbrekende of onmogelijke waarde gaat na 10 seconden op stop; de andere regelt door.
-- Bij een stop van Home Assistant, herladen of terug naar Schaduw geeft Pro de batterijen terug. Ook als je een batterij niet meer laat sturen. Pro zet dan de werkmodus en de grenzen terug die vóór zijn eerste opdracht golden; heeft Pro die niet bewaard, dan stopt hij alleen zijn eigen lopende opdracht. Een batterij die door iets anders is overgenomen, laat Pro met rust.
+- Bij een stop van Home Assistant, herladen of terug naar Schaduw geeft Pro de batterijen terug. Ook als je een batterij niet meer laat sturen. Pro zet dan de werkmodus en de grenzen terug die vóór zijn eerste opdracht golden; heeft Pro die niet bewaard, dan stopt hij alleen zijn eigen lopende opdracht. Een batterij die Pro stuurt met een vermogensopdracht voor een beperkte tijd, krijgt de werkstand van vóór de eerste opdracht terug; heeft Pro die niet bewaard, dan kiest hij er geen en stopt de opdracht vanzelf binnen 5 minuten. Een batterij die door iets anders is overgenomen, laat Pro met rust.
 - Pro is software. Hij vervangt geen beveiliging van je installatie. Jij blijft verantwoordelijk voor de juiste instellingen en een veilige installatie.
 
 ## Fasebewaking

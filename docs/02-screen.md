@@ -47,7 +47,7 @@ The colours of the actions: blue = charge from the grid, purple = charging with 
 
 <p align="center"><img src="screenshots/en/10-rapport.webp" width="70%" alt="Report"></p>
 
-**You see:** the button to open the report and the button to report something. The report shows, among other things, whether Pro does its core job, the plan, the batteries, what Pro reads and what it did.
+**You see:** the button to open the report, the button to report something and a button to the SatScan Discord. The report shows, among other things, whether Pro does its core job, the plan, the batteries, what Pro reads and what it did.
 
 **You do:** open the report when something is wrong. It holds sensor names: read it before you share it.
 
