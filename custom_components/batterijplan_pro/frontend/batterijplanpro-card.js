@@ -2665,7 +2665,8 @@
         '<div class="u" style="margin-top:6px">' + esc(L('Het rapport wordt gemaakt op het moment dat je het opent; er wordt niets bewaard. Het bevat sensornamen: lees het na voordat je het deelt.', 'The report is made the moment you open it; nothing is stored. It holds sensor names: read it before you share it.', 'Der Bericht wird beim Öffnen erstellt; es wird nichts gespeichert. Er enthält Sensornamen: lies ihn, bevor du ihn teilst.')) + '</div>' +
         '<button class="b" data-rap="open">' + esc(L('Rapport openen', 'Open report', 'Bericht öffnen')) + '</button><div class="u" data-fout style="color:#ff9800;margin-top:6px"></div>' +
         '<h4>' + esc(L('Melden', 'Report to the developer', 'Melden')) + '</h4><div class="u">' + esc(L('Een bug, een wens of een nieuw apparaat dat Pro nog niet kent: meld het in de repo van Pro.', 'A bug, a wish or a new device Pro does not know yet: report it in the repo of Pro.', 'Ein Fehler, ein Wunsch oder ein neues Gerät, das Pro noch nicht kennt: melde es im Repo von Pro.')) + '</div>' +
-        '<button class="b l" data-meld="1">' + esc(L('Iets melden', 'Report something', 'Etwas melden')) + '</button></ha-card>';
+        '<button class="b l" data-meld="1">' + esc(L('Iets melden', 'Report something', 'Etwas melden')) + '</button> ' +
+        '<button class="b l" data-discord="1">' + esc(L('Naar de SatScan Discord', 'To the SatScan Discord', 'Zum SatScan Discord')) + '</button></ha-card>';
       var R = this.shadowRoot;
       R.querySelector('[data-rap]').addEventListener('click', function () {
         var pad = String(ua.rapport || ''), fout = function () { var f = R.querySelector('[data-fout]'); if (f) f.textContent = t.rpFout; }, wnd;
@@ -2674,6 +2675,7 @@
         h.callWS({ type: 'auth/sign_path', path: pad, expires: 600 }).then(function (r) { if (wnd) wnd.location.href = r.path; else window.location.href = r.path; }).catch(function () { if (wnd) wnd.close(); fout(); });
       });
       R.querySelector('[data-meld]').addEventListener('click', function () { self._meld(ua, L, lg); });
+      R.querySelector('[data-discord]').addEventListener('click', function () { window.open('https://discord.gg/eASY4eu7rF', '_blank', 'noopener'); });
     }
     _meld(ua, L, lg, delen) {  // the pop-up: kind, text (and the model for a new device); the button opens the new-message page of the repo with the message filled in. No names, no addresses.
       if (document.querySelector('[data-bpp-meldpop]')) return;
