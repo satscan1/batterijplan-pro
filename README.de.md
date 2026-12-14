@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.0.4*
+*Version 1.0.5*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -49,9 +49,14 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität (Experiment)"></p>
 
-## Neu in 1.0.3
+## Neu in 1.0.5
 
-Pro steuert jetzt jede Batterie, deren Integration Steuer-Entitäten hat. Ein Marstek läuft über Modbus TCP/IP (ab V3, ohne zusätzliche Hardware), über ein ESP32-Board (ESPHome, RS485) oder über MQTT. Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.3.md) (Englisch).
+- Das Diagramm des Plans zeigt auch den Energiepreis der letzten 24 Stunden, aus den Preisen, die Pro selbst speichert.
+- Behoben: Bei der Preisbasis „All-in“ war der Einspeisepreis viel zu hoch (MwSt. und Energiesteuer doppelt gezählt). Ein Hinweis erscheint, wenn Aufschlag und Energiesteuer beide 0 sind.
+- Behoben: Die Überwachung pro Phase findet die Phasensensoren besser, auch wenn die Entitäten umbenannt wurden.
+- Ein Link zum [SatScan Discord](https://discord.gg/eASY4eu7rF) (ein Server für alle Apps) in README und Handbuch.
+
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.5.md) (Englisch).
 
 ## Installation
 
@@ -76,6 +81,8 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 ## Status
 
 Lass Pro zuerst im Schatten laufen, schau ein paar Tage mit und melde, was dir auffällt, über [Issues](https://github.com/satscan1/batterijplan-pro/issues).
+
+Fragen oder mitreden? Komm auf den [SatScan-Discord](https://discord.gg/eASY4eu7rF).
 
 Alles läuft in deinem eigenen Home Assistant. Die Berichtsseite ist nur für angemeldete Administratoren.
 

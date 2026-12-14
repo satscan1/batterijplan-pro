@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — 14-12-2026
+- New: a link to the SatScan Discord (one server for all apps) in the README and the manual.
+- New: the chart of the plan also shows the energy price of the past 24 hours, from the prices Pro keeps itself.
+- Fix: with the price basis "All-in" the feed-in price was far too high (VAT and energy tax counted twice), so Pro could feed in and charge again at the same price. Pro now works the bare market price out first. A notice shows when mark-up and energy tax are both 0.
+- Fix: the guard per phase finds the phase sensors better: on the grid meter from the energy settings of Home Assistant, also when the entities were renamed.
+
 ## 1.0.4 — 13-12-2026
 - Fix: Pro starts again after the update to 1.0.3 when a battery was found automatically.
 

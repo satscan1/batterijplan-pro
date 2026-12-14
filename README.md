@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.0.4*
+*Version 1.0.5*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -49,9 +49,14 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity (experiment)"></p>
 
-## New in 1.0.3
+## New in 1.0.5
 
-Pro now steers every battery whose integration has control entities. A Marstek is steered over Modbus TCP/IP (from V3, without extra hardware), through an ESP32 board (ESPHome, RS485) or through MQTT. All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.3.md).
+- The chart of the plan also shows the energy price of the past 24 hours, from the prices Pro keeps itself.
+- Fix: with the price basis "All-in" the feed-in price was far too high (VAT and energy tax counted twice). A notice shows when mark-up and energy tax are both 0.
+- Fix: the guard per phase finds the phase sensors better, also when the entities were renamed.
+- A link to the [SatScan Discord](https://discord.gg/eASY4eu7rF) (one server for all apps) in the README and the manual.
+
+All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.5.md).
 
 ## Installation
 
@@ -76,6 +81,8 @@ Details and what you need: [01 · Installation](docs/01-installation.md).
 ## Status
 
 Run Pro in Shadow first, watch along for a few days and report what you notice via [Issues](https://github.com/satscan1/batterijplan-pro/issues).
+
+Questions or want to talk? Join the [SatScan Discord](https://discord.gg/eASY4eu7rF).
 
 Everything runs inside your own Home Assistant. The report page is for signed-in administrators only.
 
