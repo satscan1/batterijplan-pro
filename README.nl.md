@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.0.7*
+*Versie 1.0.8*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -43,20 +43,20 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 - **Bewaakt je zekering.** Per fase, en ontlast een fase die te vol dreigt te raken.
 - **Meer merken door elkaar.**
 - **Begint veilig.** Eerst Schaduw; sturen doet Pro pas na jouw keuze en per batterij na jouw bevestiging.
-- **Samen met andere SatScan-apps.** Via EMS met HESC en Marstek Capacity Monitor. Zonder die apps werkt Pro volledig zelfstandig.
+- **Samen met andere SatScan-apps.** Via EMS met EV-Control Pro en Marstek Capacity Monitor. Zonder die apps werkt Pro volledig zelfstandig.
 
 **Andere schermen**
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit (experiment)"></p>
 
-## Nieuw in 1.0.7
+## Nieuw in 1.0.8
 
-- Nieuw: batterijen van de integratie die veel merken bedient (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN en meer) worden herkend en gestuurd, elk apparaat als een eigen batterij. Pro bewaart je werkmodus en zet die precies terug.
-- Nieuw: bij een batterij die Pro niet kent, kijkt Pro in alle entiteiten van het apparaat (anoniem) en stelt de stuurentiteiten voor. Jij bevestigt alleen.
-- Nieuw: de grafiek toont de zonopbrengst van de afgelopen 24 uur; elke lijst van de eerste start is te doorzoeken over alle vermogenssensoren.
-- Hersteld: bij één kleine batterij stopt Pro niet meer rond 14 %. Een batterij die alleen uit te lezen is, zegt dat, met het juiste merk in de titel.
+- Nieuw: meer batterijen worden herkend en gestuurd: EcoFlow STREAM, MyGrid ModuleTwo, Homevolt en GoodWe (beperkt: laden en ontladen op vaste snelheid, vermogen niet instelbaar).
+- Gewijzigd: de tabel met bronnen toont de echte prijsbron; de app die de laadsessie levert heet EV-Control Pro; de schakelaar in het venster Laadpaal / auto heeft een gewone naam; de veiligheidsmarge heeft een (i).
+- Nieuw: het venster Capaciteit heeft een keuze uit dagen, weken, maanden, kwartalen of een jaar, tegels per periode en een export van elke bewaarde dag (CSV). Pro leert ook al voordat de batterij er is.
+- Hersteld: de regel "EMS beschikbaar" blijft binnen het venster Sensoren; na het kiezen van de versie van een Venus E is de vraag weg.
 
-Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.7.md) (Engels).
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.8.md) (Engels).
 
 ## Installatie
 
@@ -75,7 +75,7 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 | [04 · Onderhoud en bijwerken](docs/04-maintenance.nl.md) | Bijwerken, herstarten, back-up, verwijderen |
 | [05 · Problemen oplossen](docs/05-troubleshooting.nl.md) | Waarom Pro iets niet doet, rode meldingen, melden |
 | [06 · Contracten](docs/06-contracts.nl.md) | Dynamisch, vast, landen en Vlaanderen |
-| [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, HESC en Marstek Capacity Monitor |
+| [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, EV-Control Pro en Marstek Capacity Monitor |
 | [Roadmap](ROADMAP.md) | Wat er op de planning staat (Engels) |
 
 ## Status
