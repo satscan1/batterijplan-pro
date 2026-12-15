@@ -311,6 +311,13 @@ def norm(text: Any) -> str:
     return re.sub(r"[^a-z0-9]+", "_", str(text or "").lower()).strip("_")
 
 
+def _key_rank(keys: tuple[str, ...], ent: dict[str, Any]) -> int:
+    """Which of the keys of a role an entity has: the earlier in the profile, the better (a device that has two entities for one role takes the first key)."""
+    cands = {norm(ent.get("translation_key")), norm(ent.get("unique_id")), norm(ent.get("original_name"))} - {""}
+    best = [i for i, k in enumerate(keys) if any(c == k or c.endswith("_" + k) for c in cands)]
+    return best[0] if best else len(keys)
+
+
 def role_of(reg: "profielen.Reg", ent: dict[str, Any]) -> str | None:
     """The role an entity has for a brand: the role whose LONGEST key equals the translation key, the unique id or the original name, or ends the unique id (after an underscore)."""
     eid = str(ent.get("entity_id") or "")
@@ -364,7 +371,8 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
                 continue
             got: dict[str, str | None] = {}
             for role in reg.roles:
-                cands = sorted(str(e["entity_id"]) for r, e in items if r == role)
+                keys = reg.roles[role][1]
+                cands = [str(e["entity_id"]) for _rank, e in sorted(((_key_rank(keys, e), e) for r, e in items if r == role), key=lambda x: (x[0], str(x[1]["entity_id"])))]  # the first key of the profile first
                 got[role] = next((c for c in cands if usable(c)), cands[0] if cands else None)
             if not all(got.get(r) for r in reg.require):
                 continue

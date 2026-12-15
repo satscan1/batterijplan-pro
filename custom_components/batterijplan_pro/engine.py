@@ -415,6 +415,8 @@ class Engine:
         ev, ev_bron, ev_onbekend, ev_afwijkt = self._ev_power(ev_raw, sess)
         self._ev_update(now, ev_raw, has_ev)
         bat = r.power_w  # + charging
+        if bat is None and not getattr(self.adapter, "units", ()):  # no battery found: it counts as 0 W, so the house use = grid + solar and Pro already learns before the battery is there
+            bat = 0.0
         use = None
         use_stroom = None
         if net is not None and bat is not None and sol is not None:
@@ -625,7 +627,7 @@ class Engine:
         elif self.ev_bron == "schakelaar":
             txt = (f"Aan/uit-sensor {sw}", f"On/off sensor {sw}", f"Ein/Aus-Sensor {sw}")[i]
         elif self.ev_bron == "ems":
-            txt = ("Laadsessie van HESC", "Charging session of HESC", "Ladesitzung von HESC")[i]
+            txt = ("Laadsessie van EV-Control Pro", "Charging session of EV-Control Pro", "Ladesitzung von EV-Control Pro")[i]
             if self.ev_switch_lost:
                 txt += (f" (aan/uit-sensor {sw} niet beschikbaar)", f" (on/off sensor {sw} not available)", f" (Ein/Aus-Sensor {sw} nicht verfügbar)")[i]
         elif self.ev.toestand == "geen_sensor" and self.ev_switch_lost:

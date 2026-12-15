@@ -19,6 +19,7 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
      "Findet Pro eine andere SatScan-App, fragt es, ob es sich verbinden darf; bei Nein bleibt es aus und fragt nicht noch einmal. Pro veröffentlicht und liest nur: damit wird nichts gesteuert."),
     # ---- (23-11-2026) de tegel Laadpaal / auto in Basis
     ("Laadpaal / auto", "Charger / car", "Ladestation / Auto"),
+    ("Rekening houden met de auto", "Take the car into account", "Das Auto berücksichtigen"),  # the plain name of the switch Auto laadt in the window Laadpaal / auto
     ("Heb je een laadpaal of een elektrische auto? Zet dit dan op ja: Pro houdt er dan rekening mee dat de batterij niet leegloopt in je auto zolang die laadt. Heb je geen auto, zet het dan op nee. "
      "Welke sensor de laadpaal meldt kies je onder Sensoren, de drempels (wanneer de auto \"laadt\") staan onder Expert, Auto laadt.",
      "Do you have a charger or an electric car? Then set this to yes: Pro makes sure the battery does not run empty into your car while it charges. No car? Set it to no. "
