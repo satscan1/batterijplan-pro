@@ -55,7 +55,7 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 ## Which batteries
 
-Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor and Victron GX. Pro steers each battery only after your confirmation.
+Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor and Victron GX. Batteries of the integration that serves many brands (for example Voltdeer, Sunpura, Lunergy, AEG Solarcube and TSUN) are recognised too, each device as its own battery. Pro steers each battery only after your confirmation.
 
 **Pro steers a Marstek along three routes:**
 
@@ -63,7 +63,11 @@ Pro steers every battery whose integration has control entities: Marstek, Zendur
 - through an **ESP32 board** (ESPHome, RS485);
 - through **MQTT**.
 
-**Read only:** a battery your supplier steers and a battery whose integration cannot set a power.
+**Read only:** a battery your supplier steers and a battery whose integration cannot set a power. The battery window and the tile then say that steering is not possible yet and why, and show no "Pro may steer this battery". In a stack of batteries only the master can be steered.
+
+**Pro steers the batteries of that many-brands integration** with a power set point (plus is charging, minus is discharging, 0 is rest). Pro keeps your work mode (for example the AI mode or Manual) before its first command and puts back exactly that one when it hands the battery back. Pro never keeps a mode it caused itself: with nothing kept it chooses none.
+
+**A battery Pro does not know:** Pro reads all entities of the same device, anonymously (no names, no ids), and proposes the set point and the work mode. You only confirm; Pro never steers without your confirmation. The list also goes into "Report new device" and into the report.
 
 When control entities are switched off in the integration, Pro names the ones to switch on. With Sigenergy the integration must not be set to read only.
 

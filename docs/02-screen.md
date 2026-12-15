@@ -18,7 +18,7 @@ The amounts and values in the pictures are sample figures.
 8. **Price now**: what you pay per kWh now, the energy price with the tax and mark-up of your contract. Fixed costs, such as grid fees and the fixed monthly amount, are not counted; you pay those anyway. Below it the electricity cost until the end of the plan window.
 9. **Still to save** compared with Zero Grid, until the end of the window.
 10. **In the battery now**: the charge, the charge level and what the plan expected for this moment.
-11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted), right of it the plan. Point or tap for details.
+11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted, the solar yield dimmed in purple), right of it the plan. Point or tap for details.
 12. **Bar per quarter**: what Pro does in that quarter.
 
 The colours of the actions: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge.

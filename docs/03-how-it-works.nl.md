@@ -55,7 +55,7 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 ## Welke batterijen
 
-Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor en Victron GX. Pro stuurt elke batterij pas na jouw bevestiging.
+Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor en Victron GX. Ook batterijen van de integratie die veel merken bedient (bijvoorbeeld Voltdeer, Sunpura, Lunergy, AEG Solarcube en TSUN) worden herkend, elk apparaat als een eigen batterij. Pro stuurt elke batterij pas na jouw bevestiging.
 
 **Een Marstek stuurt Pro langs drie routes:**
 
@@ -63,7 +63,11 @@ Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, 
 - via een **ESP32-bordje** (ESPHome, RS485);
 - via **MQTT**.
 
-**Alleen uitlezen:** een batterij die je leverancier stuurt en een batterij waarvan de integratie geen vermogen kan instellen.
+**Alleen uitlezen:** een batterij die je leverancier stuurt en een batterij waarvan de integratie geen vermogen kan instellen. In het batterijvenster en op de tegel staat dan dat sturen nog niet kan en waarom, zonder "Pro mag deze batterij sturen". In een stapel batterijen is alleen de hoofdbatterij (master) te sturen.
+
+**Pro stuurt de batterijen van die integratie met veel merken** met een instelpunt in vermogen (plus is laden, min is ontladen, 0 is rust). Pro bewaart je werkmodus (bijvoorbeeld de AI-modus of Manual) vóór de eerste opdracht en zet precies die terug als Pro de batterij teruggeeft. Pro bewaart nooit een stand die Pro zelf veroorzaakte: is er niets bewaard, dan kiest Pro er geen.
+
+**Een batterij die Pro niet kent:** Pro leest alle entiteiten van hetzelfde apparaat anoniem uit (geen namen, geen ids) en doet een voorstel voor het instelpunt en de werkmodus. Jij bevestigt alleen; Pro stuurt nooit zonder jouw bevestiging. De lijst gaat ook mee in "Nieuw apparaat melden" en in het rapport.
 
 Staan stuur-entiteiten in de integratie uit, dan noemt Pro welke je aan moet zetten. Bij Sigenergy mag de integratie niet op alleen-lezen staan.
 

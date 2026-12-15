@@ -55,7 +55,7 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 ## Welche Batterien
 
-Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor und Victron GX. Pro steuert jede Batterie erst nach deiner Bestätigung.
+Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor und Victron GX. Auch Batterien der Integration, die viele Marken bedient (zum Beispiel Voltdeer, Sunpura, Lunergy, AEG Solarcube und TSUN), werden erkannt, jedes Gerät als eigene Batterie. Pro steuert jede Batterie erst nach deiner Bestätigung.
 
 **Einen Marstek steuert Pro auf drei Wegen:**
 
@@ -63,7 +63,11 @@ Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zen
 - über ein **ESP32-Board** (ESPHome, RS485);
 - über **MQTT**.
 
-**Nur auslesen:** eine Batterie, die dein Anbieter steuert, und eine Batterie, deren Integration keine Leistung setzen kann.
+**Nur auslesen:** eine Batterie, die dein Anbieter steuert, und eine Batterie, deren Integration keine Leistung setzen kann. Im Batteriefenster und auf der Kachel steht dann, dass Steuern noch nicht möglich ist und warum, ohne "Pro darf diese Batterie steuern". In einem Batteriestapel ist nur die Hauptbatterie (Master) steuerbar.
+
+**Pro steuert die Batterien dieser Integration mit vielen Marken** mit einem Leistungs-Sollwert (Plus ist Laden, Minus ist Entladen, 0 ist Ruhe). Pro merkt sich deinen Betriebsmodus (zum Beispiel den KI-Modus oder Manual) vor dem ersten Befehl und stellt genau diesen wieder ein, wenn es die Batterie zurückgibt. Pro merkt sich nie einen Modus, den es selbst verursacht hat: ist nichts gemerkt, wählt Pro keinen.
+
+**Eine Batterie, die Pro nicht kennt:** Pro liest alle Entitäten desselben Geräts anonym aus (keine Namen, keine IDs) und macht einen Vorschlag für den Sollwert und den Betriebsmodus. Du bestätigst nur; Pro steuert nie ohne deine Bestätigung. Die Liste geht auch in "Neues Gerät melden" und in den Bericht.
 
 Sind Steuer-Entitäten in der Integration ausgeschaltet, nennt Pro die, die du einschalten musst. Bei Sigenergy darf die Integration nicht auf Nur-Lesen stehen.
 

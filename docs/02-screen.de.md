@@ -18,7 +18,7 @@ Die Beträge und Werte in den Bildern sind Beispielwerte.
 8. **Preis jetzt**: was du jetzt je kWh bezahlst, der Energiepreis mit den Steuern und Aufschlägen deines Vertrags. Feste Kosten wie Netzentgelt und monatliche Grundgebühr zählen nicht mit; die zahlst du ohnehin. Darunter die Stromkosten bis zum Ende des Planfensters.
 9. **Noch zu sparen** gegenüber Null am Zähler, bis zum Ende des Fensters.
 10. **Jetzt in der Batterie**: die Ladung, der Ladestand und was der Plan für diesen Moment erwartet hat.
-11. **Diagramm**: links der Linie Jetzt die letzten 24 Stunden (gemessene Ladung durchgezogen, erwartete Ladung gepunktet), rechts der Plan. Zeigen oder tippen für Einzelheiten.
+11. **Diagramm**: links der Linie Jetzt die letzten 24 Stunden (gemessene Ladung durchgezogen, erwartete Ladung gepunktet, der Solarertrag gedämpft violett), rechts der Plan. Zeigen oder tippen für Einzelheiten.
 12. **Balken je Viertelstunde**: was Pro in dieser Viertelstunde tut.
 
 Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen.

@@ -18,7 +18,7 @@ De bedragen en waarden in de plaatjes zijn voorbeeldcijfers.
 8. **Prijs nu**: wat je nu per kWh betaalt, de energieprijs met belasting en opslag van je contract. Vaste kosten, zoals netbeheer en het vaste maandbedrag, tellen niet mee; die betaal je toch. Daaronder de stroomkosten tot het einde van het venster van het plan.
 9. **Nog te besparen** ten opzichte van Nul op de Meter, tot het einde van het venster.
 10. **In de batterij nu**: de lading, het laadniveau en wat het plan voor dit moment verwachtte.
-11. **Grafiek**: links van de lijn Nu de afgelopen 24 uur (gemeten lading doorgetrokken, verwachte lading gestippeld), rechts het plan. Wijs of tik voor de details.
+11. **Grafiek**: links van de lijn Nu de afgelopen 24 uur (gemeten lading doorgetrokken, verwachte lading gestippeld, de zonopbrengst gedempt paars), rechts het plan. Wijs of tik voor de details.
 12. **Balk per kwartier**: wat Pro in dat kwartier doet.
 
 De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen.
