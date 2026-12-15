@@ -463,7 +463,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
     (n0, s0, rows0), (n1, s1, rows1) = basis_secties[0], basis_secties[1]  # Contract, Vlaanderen (de schakelaar Vlaanderen)
     regel_auto = ent(C.CONF_RULE_EV)
     bat_tegel = next(i for i in std if i.get("naam") == "Batterijen")
-    laadpaal_rij = {"entity": regel_auto}
+    laadpaal_rij = {"entity": regel_auto, "name": "Rekening houden met de auto"}  # a plain name, not the technical name of the switch
     bij_auto = ent(C.CONF_EV_HOUSE)
     auto_rijen: list[dict[str, Any]] = []
     soms = {"Batterij": "batterijen", "Regels": "regels", "Back-up": "backup"}

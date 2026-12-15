@@ -173,7 +173,7 @@ ANKER_REG = Reg(("anker_solix_official",), "", False, ("soc", "power_charge", "p
     "soc": _k("sensor", "battery_soc"), "total": _k("sensor", "rated_energy"), "power_charge": _k("sensor", "battery_charging_power"), "power_discharge": _k("sensor", "battery_discharging_power"),
     "energy_in": _k("sensor", "cumulative_charge_energy"), "energy_out": _k("sensor", "cumulative_discharge_energy"),
     "max_charge": _k("number|sensor", "max_charge_power"), "max_discharge": _k("number|sensor", "max_discharge_power"),
-    "ctl_work_mode": _k("select", "operating_mode"), "ctl_direction": _k("select", "battery_power_direction"), "ctl_setpoint_w": _k("number", "battery_power_setpoint"),
+    "ctl_work_mode": _k("select", "operating_mode"), "ctl_direction": _k("select", "battery_power_direction"), "ctl_setpoint_w": _k("number", "battery_power_setpoint", "battery_charge_discharge_setpoint"),
     "soc_max_batt": _k("number", "charging_limit_soc"), "cutoff": _k("number", "discharge_limit_soc")})
 SUNGROW_REG = Reg((), "", True, ("soc", "ctl_work_mode", "ctl_action"), {  # normally a package of Modbus and template entities: no platform, no device
     "soc": _k("sensor", "battery_level"), "power": _k("sensor", "battery_power"), "total": _k("sensor", "battery_capacity_high_precision", "uid_battery_capacity_high_precision"),
@@ -199,13 +199,24 @@ HUB_REG = Reg(("aecc_battery",), "", False, ("soc", "power"), {
     "cutoff": _k("number", "discharge_limit"), "soc_max_batt": _k("number", "charge_limit"),
     "ctl_setpoint_w": _k("number", "power_setpoint"), "ctl_work_mode": _k("select", "work_mode")})
 HUB_KEY = "hub_batterij"
+# Profiles round 1: recognised by the platform and the fixed keys of the entities (translation key, end of the unique id or original name), never by a name.
+ECOFLOW_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "ctl_setpoint_w"), {  # the local Modbus integration of EcoFlow (STREAM, PowerOcean): the key is the register
+    "soc": _k("sensor", "reg_020e"), "power": _k("sensor", "reg_020c"), "energy_in": _k("sensor", "reg_08b0"), "energy_out": _k("sensor", "reg_08c0"),
+    "ctl_setpoint_w": _k("number", "reg_023a"), "ctl_work_mode": _k("select", "reg_0263"), "soc_max_batt": _k("number", "reg_2201"), "cutoff": _k("number", "reg_2200")})
+MYGRID_REG = Reg(("mqtt",), "", False, ("soc", "power", "ctl_setpoint_w"), {  # ModuleTwo over MQTT discovery: the object ids soc, power, power_setpoint (the Wh counters are not read: Pro counts kWh)
+    "soc": _k("sensor", "soc", "state_of_charge"), "power": _k("sensor", "power"), "ctl_setpoint_w": _k("number", "power_setpoint")})
+HOMEVOLT_REG = Reg(("homevolt",), "", False, ("soc", "ctl_work_mode", "ctl_action", "ctl_power_w"), {  # the system level; the battery blades have no key of their own here
+    "soc": _k("sensor", "state_of_charge"), "ctl_work_mode": _k("switch", "local_mode"), "ctl_action": _k("select", "battery_mode"), "ctl_power_w": _k("number", "setpoint")})
+GOODWE_REG = Reg(("goodwe",), "", False, ("soc", "ctl_work_mode"), {  # the inverter with a battery: sensors are named by the original name, the select by its translation key
+    "soc": _k("sensor", "battery_state_of_charge"), "power": _k("sensor", "battery_power"), "ctl_work_mode": _k("select", "operation_mode")})
 # the set point of the inverter and the ESS mode sit on other devices than the battery values; they are added when there is exactly one of each (batteries._victron_control)
 _Z = dict(merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=None,
           opties={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
           bijzonderheden="HEMS in the Zendure app must be OFF, otherwise two systems steer at once. Charge power = output_pack_power, discharge power = pack_input_power. The sign of the set point manual_power is not given: unknown until the user chooses it.")
 _ANK_REG = dict(merk="anker", merk_label="Anker SOLIX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"anker|solix|solarbank", registry=ANKER_REG, bron=_O,
                 opties={"sturen": "third_party_control", "charge": "charge", "discharge": "discharge"},
-                bijzonderheden="Through entities of the official Anker SOLIX integration: operating_mode third_party_control hands control to Pro, battery_power_direction (charge or discharge) plus the set point battery_power_setpoint (a power, never negative).")
+                bijzonderheden="Through entities of the official Anker SOLIX integration: operating_mode third_party_control hands control to Pro, battery_power_direction (charge or discharge) plus the set point battery_power_setpoint (a power, never negative). "
+                                "A device that only offers the signed number battery_charge_discharge_setpoint (no direction select) is steered with that one number: its sign is not given, so it is unknown until the user chooses it.")
 PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key="zendure_solarflow_800", model="SolarFlow", variant="800", **_Z),
     Profile(key="zendure_solarflow_1600_ac_plus", model="SolarFlow", variant="1600 AC+", **_Z),
@@ -231,6 +242,20 @@ PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key="victron_gx", merk="victron", merk_label="Victron", model="GX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"victron|venus_os|cerbo", registry=VICTRON_REG, bron=_O,
             opties={"sturen": "external_control"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="The system battery level and DC battery power of the GX device (plus = charging). Steering: ESS mode external control and the AC power set point of the inverter, split over its phases."),
+    Profile(key="ecoflow_stream", merk="ecoflow", merk_label="EcoFlow", model="STREAM", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"ecoflow|stream|powerocean", registry=ECOFLOW_REG, bron=_O, teken_instelpunt=None,
+            opties={"sturen": "0", "los": "1"}, teken_batterijvermogen="onbekend",
+            bijzonderheden="Through the local integration of EcoFlow: the number reg_023a (battery charge/discharge setpoint, W) and the select reg_0263 (battery control mode: 0 Remote hands control to Pro, 1 Local gives it back). The sign of the set point and of the battery power is not given: unknown until the user chooses it."),
+    Profile(key="mygrid_moduletwo", merk="mygrid", merk_label="MyGrid", model="ModuleTwo", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"mygrid|moduletwo", registry=MYGRID_REG, bron=_O, teken_instelpunt=SIGN_CHARGE_PLUS,
+            teken_batterijvermogen=SIGN_CHARGE_PLUS, max_charge_w=1200.0, max_discharge_w=800.0, min_step_w=50.0,
+            bijzonderheden="Local MQTT discovery. Power and Power Setpoint in W, plus = charging, minus = discharging, 0 = idle; 50 W steps, default -800 to +1200 W. The set point can only be written when the user chose Home Assistant control in the MyGrid app; "
+                           "else it is unavailable. The battery keeps the last set point when Home Assistant stops, so a hand-back always writes 0."),
+    Profile(key="homevolt", merk="homevolt", merk_label="Homevolt", model="Homevolt", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"homevolt", registry=HOMEVOLT_REG, bron=_O,
+            opties={"sturen": "on", "charge": "inverter_charge", "discharge": "inverter_discharge", "stop": "idle"}, teken_batterijvermogen="onbekend",
+            bijzonderheden="Integration of Home Assistant itself. The switch Local mode hands control to Pro, the select Battery mode (idle, inverter_charge, inverter_discharge) is the action and the number Power setpoint (0 to 11000 W, never negative) the power. "
+                           "The select and the number are only available when local mode is on. The sign of the power sensor is not given: the power is not read."),
+    Profile(key="goodwe_eco", merk="goodwe", merk_label="GoodWe", model="Hybrid", soort=KIND_WORKMODE, schrijfwijze="werkmodus", naam_hint=r"goodwe", registry=GOODWE_REG, bron=_O,
+            opties={"charge": "eco_charge", "discharge": "eco_discharge", "stop": "general"}, teken_batterijvermogen="onbekend",
+            bijzonderheden="Limited: only the select Inverter operation mode (general, eco_charge, eco_discharge): charging and discharging at a fixed speed, the power cannot be set; only per quarter. The sign of the battery power is not given: the power is not read."),
     Profile(key=HUB_KEY, merk="hub", merk_label="Generic", model="battery", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"voltdeer|sunpura|lunergy|solarcube|tsun", registry=HUB_REG, bron=_O,
             opties={"sturen": "Custom/Manual", "los": "Self-Consumption (AI)"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="Set point number (plus = charging, minus = discharging, 0 = rest) and a work mode that Pro keeps before the first command and puts back exactly."),

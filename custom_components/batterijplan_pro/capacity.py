@@ -50,7 +50,7 @@ PER_PASS = 3  # days calculated per pass (a pass runs in the background thread)
 REC_VERSION = 4  # 4: "nodig" = house use minus solar in the expensive quarters (the measure of 2.x, doc 24 besluit B), quarters of the day ("qd") and fixed-contract quarters ("vast"); the old measure is kept as "geleverd"; 3: quarter count stored ("q"), incomplete days shown/excluded; 2: grid use per capacity; records of version 1 and 2 are recalculated
 TREND_PP = 1.0  # self-sufficiency: a period that differs less than this many percentage points from the period before counts as equal
 ZELF_ROWS = {"7d": 8, "maand": 12, "kwartaal": 8, "jaar": 5}  # periods per kind of the self-sufficiency, newest first
-PERIOD_ROWS = {"week": 8, "maand": 12, "kwartaal": 12, "jaar": 5}  # newest first, how many periods per kind
+PERIOD_ROWS = {"dag": 35, "week": 12, "maand": 12, "kwartaal": 12, "jaar": 5}  # newest first, how many periods per kind 
 
 
 # The measure of the line "what the expensive quarters needed" : the same measure as the days taken over from 2.x, so every day
@@ -158,6 +158,8 @@ def _opt(needs: list[float]) -> int:
 
 
 def _period_key(d: date, kind: str) -> str:
+    if kind == "dag":
+        return d.isoformat()
     if kind == "week":
         y, w, _ = d.isocalendar()
         return f"{y}-W{w:02d}"
@@ -169,6 +171,8 @@ def _period_key(d: date, kind: str) -> str:
 
 
 def _period_days(d: date, kind: str) -> int:
+    if kind == "dag":
+        return 1
     if kind == "week":
         return 7
     if kind == "jaar":
@@ -181,7 +185,7 @@ def _period_days(d: date, kind: str) -> int:
 
 def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
     """Per week, month, quarter and year (newest first), over all days (Pro's own and the taken-over days of 2.x, see ``merged``). A row:
-    [period, own days counted in the euros, days in the period, ideal kWh, opgebracht EUR, mogelijk EUR, gemist EUR, [lowest, highest usable kWh in the period, in whole kWh as the card shows them]].
+    [period, own days counted in the euros, days in the period, ideal kWh, opgebracht EUR, mogelijk EUR, gemist EUR, [lowest, highest usable kWh in the period, in whole kWh as the card shows them], mean need kWh per day, mean usable kWh per day].
     The ideal capacity and the battery come from every day of the period. The euros are added up over Pro's own days only: the cost without battery is not known for a
     taken-over day and is never estimated (opgebracht = what the battery saved against no battery, mogelijk = the same at the ideal capacity of the period).
     A period without an own day has no euros (None). Only real day amounts are added up, nothing is extrapolated."""
@@ -196,8 +200,6 @@ def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
             groups.setdefault(pk, []).append(alle[k])
             first.setdefault(pk, d)
         keep = sorted(groups)
-        if kind == "maand" and keep:
-            keep = [pk for pk in keep if pk[:4] == keep[-1][:4]]  # months of the running calendar year only
         res: list[list[Any]] = []
         for pk in keep[-rows:][::-1]:
             recs = [r for r in groups[pk] if not r.get("onvolledig")]
@@ -209,7 +211,8 @@ def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
             best = sum(r["z"] - r["n"][str(opt)] for r in own) if own else None
             av = [r["avail"] for r in recs]
             res.append([pk, len(own), _period_days(first[pk], kind), opt, None if now is None else round(now, 2), None if best is None else round(best, 2),
-                        None if now is None else round(best - now, 2) + 0.0, [float(round(min(av))), float(round(max(av)))]])
+                        None if now is None else round(best - now, 2) + 0.0, [float(round(min(av))), float(round(max(av)))],
+                        round(sum(r["need"] for r in recs) / len(recs), 2), round(sum(av) / len(av), 2)])  # 1.0.8: the mean need and the mean usable kWh per day of the period (the chart of the window follows the period)
         out[kind] = res
     return out
 
@@ -258,6 +261,7 @@ def advise(days: dict[str, dict[str, Any]], markup_pct: float = 0.0, imp: dict[s
     res: dict[str, Any] = {"status": "te_weinig_dagen", "dagen": n, "min_dagen": MIN_DAYS, "goed_dagen": GOOD_DAYS, "opslag_pct": round(markup_pct, 1),
                            "totaal_dagen": len(days), "dagen_eigen": len(own_recs), "dagen_overgenomen": n - len(own_recs), "dagen_onvolledig": n_onvolledig, "perioden": periods(alle) if alle else {},
                            "eigen_vanaf": min(days) if days else None, "overgenomen_op": (imp or {}).get("op") if (imp or {}).get("dagen") else None}
+    res["dagboek"] = dagboek(alle)
     if not recs_all:
         res["reeks"] = []
         return res
@@ -287,6 +291,13 @@ def advise(days: dict[str, dict[str, Any]], markup_pct: float = 0.0, imp: dict[s
         "minder_kwh_jaar": round(-diff(max(avail - 1, 0.0)), 2), "verschil_ideaal": round(sum(r["nu"] - r["n"][str(opt)] for r in recs), 2),
     })
     return res
+
+
+def dagboek(alle: dict[str, dict[str, Any]]) -> list[list[Any]]:
+    """Every stored day, oldest first (the CSV export of the window Capaciteit, 1.0.8): [day, need kWh, usable kWh of that day, what the battery saved that day in EUR (None for a
+    taken-over day: its cost without battery is not known and never estimated), 1 = Pro's own day / 0 = taken over from 2.x, 1 = the day does not count]. Compact: about 1.8 thousand rows after 5 years."""
+    return [[k, round(float(r["need"]), 2), round(float(r["avail"]), 1), None if r["z"] is None else round(r["z"] - r["nu"], 2), 1 if r["bron"] == "pro" else 0, 1 if r.get("onvolledig") else 0]
+            for k, r in sorted(alle.items())]
 
 
 def imported_records(raw: Any) -> dict[str, dict[str, Any]]:
