@@ -114,6 +114,7 @@ class Found:
     sturing: str | None = None  # key of the profile that steers this battery when the way it was found has no control of its own (Marstek over Modbus TCP)
     passief: "str | None" = None  # the operating-mode select of a Marstek that can be steered with the action of its integration
     vermogen_bron: str | None = None  # "alt": the power entity was found by the registry words (for example ``combined_power``): its sign is then not certain and the user can turn it round
+    via: str | None = None  # the device this one hangs under (a child device in a stack of batteries): only the master of a stack has the control entities
 
     @property
     def type_w(self) -> float | None:
@@ -266,7 +267,11 @@ def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
     if getattr(f, "profiel_obj", None) is not None:
         return f.profiel_obj, "eigen"
     if f.profiel:
-        return profielen.by_key(f.profiel), "automatisch"
+        p = profielen.by_key(f.profiel)
+        if p is not None and p.key == profielen.HUB_KEY and f.merk_label and f.merk_label != p.merk_label:
+            from dataclasses import replace
+            p = replace(p, merk_label=f.merk_label)
+        return p, "automatisch"
     if f.merk == "marstek":
         inv = {v: k for k, v in profielen.MARSTEK_TYPE_NAMES.items()}
         p = profielen.by_key(inv.get(f.type or "", ""))
@@ -367,9 +372,30 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
             hit = next((p for p in plist if p.match and re.search(p.match, norm(text))), None) or next((p for p in profielen.guess_in(plist, text)), None)
             prof = hit or plist[0]
             name = str(d.get("name_by_user") or d.get("name") or got.get("soc") or prof.label())
-            out.append(Found(dev_id if dev_id != "_zonder_apparaat_" else f"{prof.merk}:{got.get('soc')}", name, prof.merk, prof.merk_label, prof.model if hit is None else " ".join(x for x in (prof.model, prof.variant) if x),
-                             prof.capacity_kwh, got, prof.key))
+            label = prof.merk_label
+            if prof.key == profielen.HUB_KEY:  # one integration for many brands: the brand is what the device itself says (never a name of the integration)
+                label = _brand_of(d)
+                typ = _clean(d.get("model"))
+                if not label or label.lower() == "other":  # the user chose "Other" or nothing: the model, else a plain word
+                    label = typ or "Thuisbatterij"
+                    typ = ""
+            else:
+                typ = prof.model if hit is None else " ".join(x for x in (prof.model, prof.variant) if x)
+            out.append(Found(dev_id if dev_id != "_zonder_apparaat_" else f"{prof.merk}:{got.get('soc')}", name, prof.merk, label, typ,
+                             prof.capacity_kwh, got, prof.key, via=str(d.get("via") or "") or None))
     return sorted(out, key=lambda f: f.entities.get("soc") or "")
+
+
+def _clean(text: Any) -> str:
+    """A maker or model text from the device register, cleaned: letters, digits, space, dash and dot, at most 30 characters."""
+    return re.sub(r"[^A-Za-z0-9 .\-]+", "", str(text or "")).strip()[:30]
+
+
+def _brand_of(dev: dict[str, Any]) -> str:
+    """The brand a device names itself (its maker), cleaned: letters, digits, space, dash and dot, at most 30 characters; a maker text that looks like the name of an integration is no brand."""
+    m = _clean(dev.get("manufacturer"))
+    own = profielen.HUB_REG.platforms[0].split("_")[0]  # the maker of the integration itself is no brand of a battery
+    return "" if not m or re.search(r"(?i)" + re.escape(own) + r"|integration|battery$", m) else m
 
 
 def disabled_controls(ents: list[dict[str, Any]]) -> list[str]:

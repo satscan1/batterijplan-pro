@@ -516,6 +516,25 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
               f"{p.n(u.get('max_laden_w'), 0)} / {p.n(u.get('max_ontladen_w'), 0)} W", f"{p.n(u.get('bruikbaar_kwh'), 2)} kWh", f"{p.n(u.get('soc_min'), 0)}–{p.n(u.get('soc_max'), 0)} %",
               escape(str(u.get("actie") or "–")), f'<span class="{"ok" if u.get("gestuurd") else "mut"}">{t("ja", "yes", "ja") if u.get("gestuurd") else t("nee", "no", "nein")}</span>'] for u in units], p)))
 
+    # ---- (15-12-2026) a battery Pro does not know: all entities of its device, anonymously (no names, no ids), so the control entities can be seen without the user typing anything
+    gev = _dct(bron.get("gevonden"))
+    unknown = [r for r in _lst(gev.get("batterij_profielen")) if isinstance(r, dict) and _lst(_dct(r.get("delen")).get("apparaat_entiteiten"))]
+    if unknown:
+        parts = []
+        for i, r in enumerate(unknown, 1):
+            dl = _dct(r.get("delen"))
+            dev = _dct(dl.get("apparaat"))
+            vs = _dct(r.get("voorstel"))
+            head = " · ".join(f"{k}: {escape(str(v))}" for k, v in (("fabrikant", dev.get("fabrikant")), ("model", dev.get("model")), ("firmware", dev.get("firmware"))) if v)
+            prop = ", ".join(f"{k} = {escape(str(v).split('.', 1)[0])}" for k, v in sorted(_dct(vs.get("entiteiten")).items()))
+            rows_ = [[escape(str(e.get("domein") or "")), escape(str(e.get("integratie") or "")), escape(str(e.get("unique_id") or "")), escape(str(e.get("translation_key") or "")), escape(str(e.get("eenheid") or "")),
+                      escape(str(e.get("min", ""))), escape(str(e.get("max", ""))), escape(str(e.get("stap", ""))), escape(", ".join(str(o) for o in _lst(e.get("opties"))))] for e in _lst(dl.get("apparaat_entiteiten")) if isinstance(e, dict)]
+            parts.append(f'<h3 style="font-size:13px;margin:14px 0 4px">{t("Batterij", "Battery", "Batterie")} {i}</h3>' + (f'<div class="mut">{head}</div>' if head else "")
+                         + (f'<div>{t("Voorstel van Pro", "Proposal of Pro", "Vorschlag von Pro")}: {prop}</div>' if prop else "")
+                         + _table([t("soort", "kind", "Art"), t("integratie", "integration", "Integration"), "unique_id", "translation_key", t("eenheid", "unit", "Einheit"), "min", "max", t("stap", "step", "Schritt"), t("opties", "options", "Optionen")], rows_, p, limit=200))
+        sections.append(("onbekend", t("Onbekende batterij: alle entiteiten van het apparaat", "Unknown battery: all entities of the device", "Unbekannte Batterie: alle Entitäten des Geräts"),
+                         f'<div class="mut">{t("Anoniem: geen namen of ids. Zo kan een profiel worden gemaakt zonder dat je iets hoeft te typen.", "Anonymous: no names or ids. This lets a profile be made without you typing anything.", "Anonym: keine Namen oder IDs. So kann ein Profil erstellt werden, ohne dass du etwas tippen musst.")}</div>' + "".join(parts)))
+
     # ---- sources
     srcs = [x for x in _lst(bron.get("bronnen")) if isinstance(x, dict)]
     if srcs:

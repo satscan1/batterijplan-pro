@@ -1465,6 +1465,11 @@ class Engine:
             uit[t] = round(prices.prices_at(model, t, raw)[0], 5)
         return [[t, uit[t]] for t in sorted(uit)]
 
+    def past_solar(self, now: float) -> list[list[Any]]:
+        """(1.0.7) What the solar panels delivered in the last 24 hours, for the chart, like the prices: [quarter start, kW]. Only settled quarters with a measured solar value (``sol``, kWh of the quarter, x 4 = kW)."""
+        nu = int(now // QUARTER) * QUARTER
+        return sorted([r["t"], round(float(r["sol"]) * 4, 3)] for d in sorted(self.shadow.days)[-3:] for r in self.shadow.days[d] if nu - 96 * QUARTER <= r["t"] < nu and r.get("sol") is not None)
+
     def settings_view(self) -> dict[str, Any]:
         """The settings in use, for the read-only overview in the card (the form lives in the integration's Configure screen)."""
         x, sp = self.pro, self.spec
@@ -1515,7 +1520,7 @@ class Engine:
             "drempelkosten": r.wear, "eindwaarde": round(r.end_value, 4), "eindlading": round(r.end_level, 3), "stap": round(r.step, 4),
             "vergelijking": self.result.vergelijking, "verwacht_nu_kwh": self._expected_levels.get(int(time.time() // QUARTER * QUARTER)), "advies": self.advice_view(), "referentie": [[p["t"], p["action"], round(p["level"], 3), round(p["cost"], 5), round(p.get("zonder", 0.0), 5)] for p in self.result.referentie], "onder_kwh": self.floor_kwh(),
             "contract": self.contract(), "berekend": self.plan_meta.get("berekend"), "kwartieren": self.plan_meta.get("kwartieren"),
-            "prijsverschil_nu": self.price_gap_view(), "onderhoud": self.maint_view(), "prijsbron": self.own_view(), "inhoud": self.content_view(), "terug": self.past_view(time.time()), "terug_prijs": self.past_prices(time.time()),
+            "prijsverschil_nu": self.price_gap_view(), "onderhoud": self.maint_view(), "prijsbron": self.own_view(), "inhoud": self.content_view(), "terug": self.past_view(time.time()), "terug_prijs": self.past_prices(time.time()), "terug_zon": self.past_solar(time.time()),
         }
 
     def maint_view(self) -> dict[str, Any] | None:
