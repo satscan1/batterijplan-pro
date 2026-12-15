@@ -191,6 +191,14 @@ SIGENERGY_REG = Reg(("sigen",), "", False, ("soc", "power"), {  # the whole plan
 VICTRON_REG = Reg(("victron_gx", "victron"), "", False, ("soc", "power"), {  # the two usual ways a GX device is read: the system values, + = charging
     "max_charge": _k("number", "system_ess_max_charge_power"), "max_discharge": _k("number", "system_ess_max_inverter_power_limit"),
     "soc": _k("sensor", "system_dc_battery_soc", "system_battery_soc"), "power": _k("sensor", "system_dc_battery_power", "system_battery_power")})
+# The batteries of one integration that serves many brands (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN and more): recognised by the platform and the fixed keys of its entities, never
+# by a name. Every hub is its own device with its own entities (the entity ids of the second and third hub get a suffix), so the match is per device on the unique id or the translation key. A set point number
+# (plus = charging, minus = discharging, 0 = rest) and a work mode select. In a stack only the master has the set point: a device without it is only read.
+HUB_REG = Reg(("aecc_battery",), "", False, ("soc", "power"), {
+    "soc": _k("sensor", "battery_soc"), "power": _k("sensor", "battery_power"), "energy_in": _k("sensor", "energy_charged"), "energy_out": _k("sensor", "energy_discharged"),
+    "cutoff": _k("number", "discharge_limit"), "soc_max_batt": _k("number", "charge_limit"),
+    "ctl_setpoint_w": _k("number", "power_setpoint"), "ctl_work_mode": _k("select", "work_mode")})
+HUB_KEY = "hub_batterij"
 # the set point of the inverter and the ESS mode sit on other devices than the battery values; they are added when there is exactly one of each (batteries._victron_control)
 _Z = dict(merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=None,
           opties={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
@@ -223,6 +231,9 @@ PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key="victron_gx", merk="victron", merk_label="Victron", model="GX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"victron|venus_os|cerbo", registry=VICTRON_REG, bron=_O,
             opties={"sturen": "external_control"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="The system battery level and DC battery power of the GX device (plus = charging). Steering: ESS mode external control and the AC power set point of the inverter, split over its phases."),
+    Profile(key=HUB_KEY, merk="hub", merk_label="Generic", model="battery", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"voltdeer|sunpura|lunergy|solarcube|tsun", registry=HUB_REG, bron=_O,
+            opties={"sturen": "Custom/Manual", "los": "Self-Consumption (AI)"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
+            bijzonderheden="Set point number (plus = charging, minus = discharging, 0 = rest) and a work mode that Pro keeps before the first command and puts back exactly."),
     Profile(key="solis", merk="solis", merk_label="Solis", model="Solis", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"solis", ronde=2, bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
             bijzonderheden="No entity keys are known: the user chooses the entities."),
 )
@@ -426,6 +437,72 @@ def share_details(roles: dict[str, dict[str, Any]], device: dict[str, Any] | Non
     d = device or {}
     return {"entiteiten": out, "apparaat": {k: v for k, v in (("fabrikant", _clean(d.get("manufacturer"))), ("model", _clean(d.get("model"))), ("firmware", _version(d.get("sw_version")))) if v},
             "versie_ha": _clean(ha_version, 30)}
+
+
+# ---- (15-12-2026) a battery Pro does not know: every entity of the same device, anonymously, and a proposal for the control entities --------------------------------------------------------
+MAX_DUMP = 120
+
+
+def device_dump(items: list[dict[str, Any]], device: dict[str, Any] | None, ha_version: str) -> dict[str, Any]:
+    """All entities of ONE Home Assistant device, in the same anonymous shape as ``share_details``: the domain, the integration, the masked unique id, the translation key, the unit, min, max, step
+    and the options (never a name, an entity id or a device id). ``items``: per entity ``entity_id`` (only its domain is used), ``platform``, ``unique_id``, ``translation_key``, ``device_class``, ``unit``,
+    ``min``, ``max``, ``step``, ``options``. The same order every time."""
+    rows: list[dict[str, Any]] = []
+    for e in items:
+        row: dict[str, Any] = {"domein": _clean(str(e.get("entity_id") or "").split(".", 1)[0], 20)}
+        platform = str(e.get("platform") or "")
+        if platform:
+            row["integratie"] = _clean(platform, 40)
+        if e.get("unique_id"):
+            row["unique_id"] = mask_id(e["unique_id"])
+        for key, name in (("translation_key", "translation_key"), ("device_class", "device_class"), ("unit", "eenheid")):
+            if e.get(key):
+                row[name] = _clean(e[key], 60)
+        for key, name in (("min", "min"), ("max", "max"), ("step", "stap")):
+            if isinstance(e.get(key), (int, float)) and not isinstance(e.get(key), bool):
+                row[name] = e[key]
+        own = platform in ("template", "group", "") or platform.startswith("input_")
+        if e.get("options") and not own:
+            row["opties"] = [_clean(o, 30) for o in list(e["options"])[:12]]
+        rows.append(row)
+    rows.sort(key=lambda r: (r.get("domein", ""), r.get("unique_id", ""), r.get("translation_key", ""), str(r.get("eenheid", ""))))
+    d = device or {}
+    return {"apparaat_entiteiten": rows[:MAX_DUMP],
+            "apparaat": {k: v for k, v in (("fabrikant", _clean(d.get("manufacturer"))), ("model", _clean(d.get("model"))), ("firmware", _version(d.get("sw_version")))) if v},
+            "versie_ha": _clean(ha_version, 30)}
+
+
+_MODE_SELF = re.compile(r"self|auto|zelf|eigen|ai$|smart|normal|default", re.I)
+_MODE_MANUAL = re.compile(r"manual|custom|external|remote|third_?party|handmatig|extern|api|passive|control", re.I)
+
+
+def propose_controls(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """What Pro proposes for a battery it does not know, from all entities of its device: a number in W or kW with min < 0 < max is the set point, a select with modes is the work mode (the option that
+    hands control to Pro and the one that gives it back, only when the select itself offers them). Nothing is chosen for the user: it is a proposal that the user confirms. ``items``: per entity
+    ``entity_id``, ``unit``, ``min``, ``max``, ``options``, ``device_class``. Empty when nothing fits. Returns ``{"entiteiten": {role: entity id}, "opties": {...}, "eenheid_w": 1|1000}``."""
+    sets = [e for e in items if str(e.get("entity_id", "")).startswith("number.") and str(e.get("unit") or "") in ("W", "kW") and isinstance(e.get("min"), (int, float)) and isinstance(e.get("max"), (int, float))
+            and e["min"] < 0 < e["max"]]
+    sets.sort(key=lambda e: (-(e["max"] - e["min"]) * (1000.0 if e.get("unit") == "kW" else 1.0), str(e["entity_id"])))
+    modes = [e for e in items if str(e.get("entity_id", "")).startswith("select.") and len(e.get("options") or []) >= 2]
+    modes.sort(key=lambda e: (0 if any(_MODE_MANUAL.search(str(o)) for o in e["options"]) and any(_MODE_SELF.search(str(o)) for o in e["options"]) else 1, str(e["entity_id"])))
+    out: dict[str, Any] = {"entiteiten": {}, "opties": {}}
+    if sets:
+        out["entiteiten"]["ctl_setpoint_w"] = str(sets[0]["entity_id"])
+        out["eenheid_w"] = 1000 if sets[0].get("unit") == "kW" else 1
+    if modes and out["entiteiten"]:
+        opts = [str(o) for o in modes[0]["options"]]
+        manual = next((o for o in opts if _MODE_MANUAL.search(o)), None)
+        own = next((o for o in opts if _MODE_SELF.search(o) and o != manual), None)
+        if manual and own:
+            out["entiteiten"]["ctl_work_mode"] = str(modes[0]["entity_id"])
+            out["opties"] = {"sturen": manual, "los": own}
+    return out if out["entiteiten"] else {}
+
+
+def share_unknown(entities: dict[str, str], version: str) -> dict[str, Any]:
+    """The anonymous message for a battery Pro does not know yet (no profile): only the kind (domain) of the entities Pro found, and the version of Pro."""
+    return {"soort_melding": "nieuw_apparaat", "merk": "", "model": "", "variant": "", "soort": 0, "schrijfwijze": "", "rollen": {r: re.split(r"[.:]", str(e), maxsplit=1)[0] for r, e in sorted(entities.items())},
+            "opties": {}, "gegevens": {}, "versie_pro": _clean(version, 30)}
 
 
 def with_overrides(profile: Profile, **kw: Any) -> Profile:

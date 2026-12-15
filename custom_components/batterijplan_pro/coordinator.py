@@ -83,6 +83,12 @@ def _same(want: Any, got: Any) -> bool:
         return str(want) == str(got)
 
 
+
+def _short(text: Any) -> str:
+    """A maker or model text for a proposal: letters, digits, space, dash and dot, at most 30 characters (it is only shown and, after the user confirmed, used as the brand and model of the added device)."""
+    return re.sub(r"[^A-Za-z0-9 .\-]+", "", str(text or "")).strip()[:30]
+
+
 class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """One coordinator, push-driven (timers and state changes)."""
 
@@ -925,7 +931,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 dev = devs.async_get(d)
                 if dev is not None:
                     info[d] = {"name": dev.name, "name_by_user": dev.name_by_user, "model": dev.model, "manufacturer": getattr(dev, "manufacturer", None),
-                               "connections": getattr(dev, "connections", None), "serial": getattr(dev, "serial_number", None)}
+                               "connections": getattr(dev, "connections", None), "serial": getattr(dev, "serial_number", None), "via": getattr(dev, "via_device_id", None)}
             bad = ("unknown", "unavailable", "none", "None", "", "nan")
             usable = lambda eid: self._state(eid) not in bad and self._state(eid) is not None  # noqa: E731
             auto, own = batteries.find_all(ents, info, usable, passief=lambda: actuator.has_action(self.hass, profielen.PASSIVE_SERVICE), weg=self.book.weg), self.book.found()
@@ -1037,7 +1043,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if prof is not None and f.sturing:  # steered over Modbus TCP: the model stays, the way of control is that of the steering profile
                 weg_ = profielen.by_key(f.sturing)
                 prof = profielen.with_overrides(prof, soort=weg_.soort, schrijfwijze=weg_.schrijfwijze, gecontroleerd=False)
-            row: dict[str, Any] = {"apparaat": f.device_id, "naam": f.naam, "profiel_info": prof.as_dict() if prof is not None else None, "herkend": herkend}
+            row: dict[str, Any] = {"apparaat": f.device_id, "naam": f.naam, "profiel_info": prof.as_dict() if prof is not None else None, "herkend": herkend, "merk_label": "" if f.merk == "onbekend" else f.merk_label}
             if batteries.versie_kiesbaar(f):
                 row["versie"] = self.book.versie.get(f.device_id, "")  # present = the user may name the version
             if u is not None:
@@ -1054,10 +1060,13 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 row.update({"tempo": {"soort": 1, "reactie_s": profielen.KINDS[1]["reactie_s"], "min_interval_s": profielen.KINDS[1]["min_interval_s"], "per_seconde": True, "bron": "ontwerp"}, "kan_sturen": kan, "reden_niet": "" if kan else "entiteiten_ontbreken", "leverancier": False})
                 if u.gevonden and getattr(f, "vermogen_bron", None) == "alt":  # a power entity whose sign is not certain: the user sees the present reading and can turn it round
                     row["vermogen_teken"] = "-laden" if u.power_sign < 0 else "+laden"
+            if row.get("reden_niet") == "instelpunt_ontbreekt" and f.via and f.profiel == profielen.HUB_KEY:
+                row["reden_niet"] = "stapel"  # a battery in a stack: only the master can be steered
             if row.get("reden_niet") in ("entiteiten_ontbreken", "instelpunt_ontbreekt") and (off := self._besturing_uit(f.device_id)):
                 row["reden_niet"], row["uit"] = "entiteiten_uit", off
             if u is not None and f.sturing:
                 row["vermogen_teken"] = "-laden" if u.ext is not None and u.ext.power_sign < 0 else "+laden"
+            unknown = prof is None or f.merk == "onbekend"  # a battery Pro has no profile for
             if prof is not None and (getattr(f, "profiel_obj", None) is not None):  # a device the user described: the anonymous message for "Nieuw apparaat"
                 ents = {r: str(e) for r, e in f.entities.items() if e}
                 row["delen"] = profielen.share_payload(prof, VERSION, ents, prof.opties)
@@ -1065,6 +1074,18 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     row["delen"].update(self._share_details(ents))
                 except Exception:  # noqa: BLE001 - the extra lines of the message may never break the sensor
                     _LOGGER.debug("Batterijplan Pro: the details for a new device could not be read", exc_info=True)
+            elif unknown:  # (15-12-2026) no profile: the message for "Nieuw apparaat" without the user typing anything, and a proposal for the control entities
+                ents = {r: str(e) for r, e in f.entities.items() if e}
+                row["delen"] = profielen.share_unknown(ents, VERSION)
+            if (unknown or getattr(f, "profiel_obj", None) is not None) and re.fullmatch(r"[0-9a-f]{20,}", str(f.device_id)):
+                try:
+                    items, dev = self._device_items(f.device_id)
+                    row.setdefault("delen", profielen.share_unknown({r: str(e) for r, e in f.entities.items() if e}, VERSION))
+                    row["delen"].update(profielen.device_dump(items, dev, self._ha_version()))
+                    if unknown and (voorstel := profielen.propose_controls(items)):
+                        row["voorstel"] = {**voorstel, "entiteiten": {**{r: str(e) for r, e in f.entities.items() if e and r in ("soc", "power")}, **voorstel["entiteiten"]}, "merk": _short(dev.get("manufacturer")), "model": _short(dev.get("model"))}  # no name of the user: the proposal holds entity ids that stay on this screen; "soc" and "power" are what Pro found
+                except Exception:  # noqa: BLE001 - what is added to the message and the proposal may never break the sensor
+                    _LOGGER.debug("Batterijplan Pro: the entities of a device could not be read", exc_info=True)
             read = next((x for x in getattr(getattr(self.engine, "reading", None), "units", ()) if u is not None and x.key == u.key), None)
             if read is not None:  # (13-12-2026) what Pro really reads from the integration (or takes from the model), for the screen
                 row["waarden"] = {k_: round(v_, 3) if k_ == "capacity_kwh" else round(v_) for k_, b_, v_ in (("capacity_kwh", "capaciteit_kwh", read.nominal_kwh), ("max_charge_w", "max_laden_w", read.max_charge_w), ("max_discharge_w", "max_ontladen_w", read.max_discharge_w))
@@ -1076,6 +1097,24 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "soorten": {str(k): {kk: vv for kk, vv in v.items()} for k, v in profielen.KINDS.items()},
                 "apparaten": {"eigen": self.book.eigen, "teken": self.book.teken},
                 "simulatie": {"aan": bool(sim.get("aan")), "lijst": list(sim.get("lijst", [])), "scenario": sim.get("scenario", "wisselend"), "resultaat": self._sim_result(sim)}}
+
+    def _ha_version(self) -> str:
+        from homeassistant import const as ha_const
+
+        return str(getattr(ha_const, "__version__", ""))
+
+    def _device_items(self, device_id: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """(15-12-2026) EVERY entity of one Home Assistant device (the switched-off ones too), with what the registry and the state say of it (no names are used by the caller), and the device itself."""
+        reg, devs = er.async_get(self.hass), dr.async_get(self.hass)
+        items: list[dict[str, Any]] = []
+        for e in er.async_entries_for_device(reg, device_id, include_disabled_entities=True):
+            st = self.hass.states.get(e.entity_id)
+            a = dict(st.attributes) if st is not None else {}
+            items.append({"entity_id": e.entity_id, "platform": e.platform, "unique_id": getattr(e, "unique_id", None), "translation_key": getattr(e, "translation_key", None),
+                          "device_class": a.get("device_class") or getattr(e, "device_class", None) or getattr(e, "original_device_class", None), "unit": a.get("unit_of_measurement") or getattr(e, "unit_of_measurement", None),
+                          "min": a.get("min"), "max": a.get("max"), "step": a.get("step"), "options": a.get("options") or getattr(e, "options", None)})
+        d = devs.async_get(device_id)
+        return items, ({} if d is None else {"manufacturer": d.manufacturer, "model": d.model, "sw_version": d.sw_version})
 
     def _share_details(self, ents: dict[str, str]) -> dict[str, Any]:
         """(punt 28) The entities and the device behind a device of an unknown model, for the message "Nieuw apparaat" (``profielen.share_details`` keeps names and serial numbers out)."""

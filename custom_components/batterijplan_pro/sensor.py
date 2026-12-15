@@ -62,7 +62,7 @@ SENSORS: tuple[ProSensorDescription, ...] = (
 )
 
 # Large or fast-changing attributes are read live by the card; they are not written to the recorder database.
-UNRECORDED = frozenset({"terug", "terug_prijs", "prijs_volgende_kwartieren", "meldingen", "punten", "kwartieren", "dagen", "eenheden", "berekend", "kosten_plan", "kosten_geen", "kosten_zelf",
+UNRECORDED = frozenset({"terug", "terug_prijs", "terug_zon", "prijs_volgende_kwartieren", "meldingen", "punten", "kwartieren", "dagen", "eenheden", "berekend", "kosten_plan", "kosten_geen", "kosten_zelf",
                         "besparing_geen", "besparing_zelf", "doel_w", "reden_eenheid", "gestuurd", "actie", "nu_kwh", "cycli_30d", "uren_hoog_30d", "uren_laag_30d", "weging", "bewaarniveau", "drempelkosten", "eindwaarde", "eindlading", "stap",
                         "acties_log", "capaciteit", "contractjaar", "perioden", "beste_dag", "acties", "dagboek", "dagen_zonder", "maanden", "verstreken_s", "verbruikt_kwh", "toegestaan_w", "instellingen", "commandos", "eenheden", "nom", "tijdschema", "redenen", "setpoint_w", "regels", "vergelijking", "leren", "onder_kwh", "bruikbaar",
                         "werkelijk_laden", "werkelijk_ontladen", "stroom", "historie", "net_in_max", "net_uit_max", "rest", "prijs", "kwartieren", "totaal", "tijd", "net_w", "zon_w", "huis_w", "ev_w", "batterij_w", "zelfvoorziening_pct", "referentie", "bronnen", "gevonden", "via_ems", "terugval", "auto",

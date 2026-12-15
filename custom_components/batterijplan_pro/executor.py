@@ -128,17 +128,15 @@ def _hi(u: UnitState, soc_max: float) -> float:
     return min(hi, u.hold_pct) if u.hold_pct is not None else hi
 
 
-LEEG_KWH = 0.1  # less than this above Pro's lowest level (planner floor incl. safety margin) counts as empty: there is nothing to discharge
+LEEG_PCT = 1.0  # less than this share of the capacity above Pro's lowest level (planner floor incl. safety margin) counts as empty: there is nothing to discharge. The old fixed 0.1 kWh (about 1 % of the two batteries of the real case) cost a single 5 kWh battery about 2 %.
 
 
 def batteries_empty(inp: ExecInput) -> bool:
-    """Are the batteries empty: all together at Pro's lowest level (the lowest level plus the safety margin, with ``LEEG_KWH`` of room, never less than the 0.5 %
-    that always counted), or no steered unit above its own lowest level. Unknown charge levels are not "empty" (that is ``soc_onbekend``)."""
+    """Are the batteries empty: all together at Pro's lowest level (the lowest level plus the safety margin, with ``LEEG_PCT`` of the capacity as room, so it scales with the battery), or no steered unit above its own lowest level. Unknown charge levels are not "empty" (that is ``soc_onbekend``)."""
     soc = inp.soc_total
     if soc is None:
         return False
-    cap = sum(u.capacity_kwh for u in inp.units if not u.ongeldig)
-    if soc <= inp.soc_min + max(0.5, 100.0 * LEEG_KWH / cap if cap > 0 else 0.0):
+    if soc <= inp.soc_min + LEEG_PCT:
         return True
     mine = [u for u in inp.units if u.steer and not u.ongeldig]
     return bool(mine) and all(u.soc is not None and not _soc_flags(u, inp.soc_max)[0] for u in mine)
