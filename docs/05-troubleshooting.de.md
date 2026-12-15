@@ -72,6 +72,28 @@ Das kann sein. An einem Tag, an dem Pro vor allem für später lädt, zählt die
 
 In Version 1.0.0 steckte außerdem ein Rechenfehler: Pro begann jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählte dadurch nirgends mit. Das ist in 1.0.1 behoben: Die Rechnung läuft von Tag zu Tag durch, und nach dem Update werden alle Tage einmalig neu berechnet.
 
+## Fragen und Antworten
+
+### Brauche ich eine smarte Wallbox oder einen Wechselrichter mit Modbus?
+
+Nein. Für das Auto reicht ein kWh-Zähler an der Wallbox. Wähle ihn unter Einstellungen, Standard, Sensoren als Sensor der Wallbox. Pro erkennt dann selbst, dass das Auto lädt, sobald die Leistung über der Schwelle liegt. Ob das Auto angesteckt ist, muss Pro nicht wissen. Pro steuert die Wallbox nicht, sorgt aber dafür, dass deine Hausbatterie nicht ins Auto fließt (Experte, **Auto lädt**). Für die Solaranlage reicht ein kWh-Zähler hinter dem Wechselrichter.
+
+### Arbeitet Pro für sich allein, oder brauche ich noch eine andere Regelung?
+
+Pro arbeitet ganz für sich allein. Es hat einen eigenen Planer und eine eigene Steuerung. Eine andere Regelung ist nicht nötig und darf auch nicht gleichzeitig steuern (siehe *Muss ich meine andere Regelung entfernen?*).
+
+### Muss ich bei einem Marstek die RS485-Steuerung selbst einschalten?
+
+Nein. Im **Schatten** schreibt Pro nichts an deine Batterie. Stellst du Pro auf **Steuern**, schaltet Pro die RS485-Steuerung selbst ein. Vor dem ersten Befehl merkt sich Pro, wie deine Batterie eingestellt war. Hörst du mit dem Steuern auf, stellt Pro das wieder her. Danach bedienst du die Batterie wie gewohnt mit der App des Herstellers.
+
+### Wie lade ich die Batterie einmal von Hand?
+
+Stelle Pro auf **Schatten**. Pro steuert dann nicht mehr und stellt die Batterie zurück, wie sie war. Lade danach mit der eigenen Bedienung deiner Batterie in Home Assistant oder mit der App des Herstellers. Ist die Batterie voll genug, stelle Pro wieder auf **Steuern**. Lass Pro nicht auf Steuern, während du selbst lädst: Dann arbeiten beide gegeneinander.
+
+### Kann Pro schon lernen, bevor meine Batterie da ist?
+
+Noch nicht. Pro berechnet deinen Verbrauch aus Zähler, Solaranlage und Batterie. Ohne Batterie lernt Pro noch nichts, und der Bildschirm meldet *Keine Batterie gefunden*. Sobald deine Batterie in Home Assistant ist, findet Pro sie selbst und fängt an zu lernen.
+
 ## Melden
 
 Kommst du nicht weiter? [Melde es](https://github.com/satscan1/batterijplan-pro/issues), oder nutze die Schaltfläche **Bericht** in Pro. Der Bericht enthält Sensornamen: lies ihn, bevor du ihn teilst.
