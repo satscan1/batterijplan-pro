@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7 — 15-12-2026
+- New: batteries of the integration that serves many brands (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN and more) are recognised and steered by a power set point. Every device is its own battery. Pro keeps your work mode before its first command and puts back exactly that one when it hands the battery back. In a stack only the master can be steered; the other batteries are read only, and the window says so.
+- New: for a battery Pro does not know, Pro reads all entities of the same Home Assistant device, anonymously (no names, no ids), and proposes the set point and the work mode. You only confirm. The list goes into "Report new device" and into the report.
+- New: the chart also shows the solar yield of the past 24 hours, like the energy prices.
+- New: every list of the first start can be searched over all power sensors (W/kW), without a limit of 12 and without a word like solar in the name (issue 21).
+- Fix: with a single small battery Pro stopped at about 14%: the empty margin was a fixed 0.1 kWh, about 2% of a 5 kWh battery. It now scales with the battery, and the explanation says that Pro follows the lower limit of the battery itself (issue 20).
+- Fix: a battery that can only be read no longer says "Pro may steer this battery: Yes" or "steers along", but that steering is not possible yet and why. The window title names the right brand instead of "Marstek".
+
 ## 1.0.6 — 14-12-2026
 - Fix: a battery that Pro steers with a power command for a limited time (Marstek over its local interface) gets back its own operating mode when Pro hands it over; before, Pro always chose "Auto".
 - New: the off-peak (night) hours of a day and night contract can be chosen; the standard of the country stays the default.
