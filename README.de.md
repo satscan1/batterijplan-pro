@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.0.7*
+*Version 1.0.8*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -43,20 +43,20 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 - **Überwacht deine Sicherung.** Je Phase, und entlastet eine Phase, die zu voll zu werden droht.
 - **Mehrere Marken gemeinsam.**
 - **Beginnt sicher.** Zuerst Schatten; steuern tut Pro erst nach deiner Wahl und je Speicher nach deiner Bestätigung.
-- **Mit anderen SatScan-Apps.** Über das EMS mit HESC und Marstek Capacity Monitor. Ohne diese Apps arbeitet Pro völlig selbstständig.
+- **Mit anderen SatScan-Apps.** Über das EMS mit EV-Control Pro und Marstek Capacity Monitor. Ohne diese Apps arbeitet Pro völlig selbstständig.
 
 **Weitere Ansichten**
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität (Experiment)"></p>
 
-## Neu in 1.0.7
+## Neu in 1.0.8
 
-- Neu: Batterien der Integration, die viele Marken bedient (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN und mehr), werden erkannt und gesteuert, jedes Gerät als eigene Batterie. Pro merkt sich deinen Betriebsmodus und stellt ihn genau wieder ein.
-- Neu: bei einer Batterie, die Pro nicht kennt, sieht Pro alle Entitäten des Geräts an (anonym) und schlägt die Steuer-Entitäten vor. Du bestätigst nur.
-- Neu: das Diagramm zeigt den Solarertrag der letzten 24 Stunden; jede Liste des ersten Starts lässt sich über alle Leistungssensoren durchsuchen.
-- Behoben: bei einer einzelnen kleinen Batterie hört Pro nicht mehr bei etwa 14 % auf. Eine Batterie, die nur gelesen werden kann, sagt das, mit der richtigen Marke im Titel.
+- Neu: mehr Batterien werden erkannt und gesteuert: EcoFlow STREAM, MyGrid ModuleTwo, Homevolt und GoodWe (eingeschränkt: Laden und Entladen mit fester Geschwindigkeit, Leistung nicht einstellbar).
+- Geändert: die Tabelle der Quellen zeigt die echte Preisquelle; die App, die den Ladevorgang liefert, heißt EV-Control Pro; der Schalter im Fenster Ladestation / Auto hat einen normalen Namen; die Sicherheitsmarge hat ein (i).
+- Neu: das Fenster Kapazität hat eine Auswahl aus Tagen, Wochen, Monaten, Quartalen oder einem Jahr, Kacheln pro Zeitraum und einen Export jedes gespeicherten Tages (CSV). Pro lernt auch schon, bevor die Batterie da ist.
+- Behoben: die Zeile "EMS verfügbar" bleibt im Fenster Sensoren; nach der Wahl der Version einer Venus E ist die Frage weg.
 
-Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.7.md) (Englisch).
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.8.md) (Englisch).
 
 ## Installation
 
@@ -75,7 +75,7 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 | [04 · Wartung und Aktualisieren](docs/04-maintenance.de.md) | Aktualisieren, neu starten, Sicherung, entfernen |
 | [05 · Probleme lösen](docs/05-troubleshooting.de.md) | Warum Pro etwas nicht tut, rote Meldungen, melden |
 | [06 · Verträge](docs/06-contracts.de.md) | Dynamisch, fest, Länder und Flandern |
-| [07 · Zusammenarbeit mit anderen SatScan-Apps über das EMS](docs/07-ems.de.md) | Der EMS-Schalter, HESC und Marstek Capacity Monitor |
+| [07 · Zusammenarbeit mit anderen SatScan-Apps über das EMS](docs/07-ems.de.md) | Der EMS-Schalter, EV-Control Pro und Marstek Capacity Monitor |
 | [Roadmap](ROADMAP.md) | Was geplant ist (Englisch) |
 
 ## Status

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.8 — 15-12-2026
+- New: more batteries are recognised and steered: EcoFlow STREAM (the set point and the control mode), MyGrid ModuleTwo over MQTT (a set point in W, always 0 when Pro hands it back), Homevolt (local mode, battery mode and power) and GoodWe (limited: charging and discharging at a fixed speed, power cannot be set). Anker SOLIX with a signed set point is found too. The brands that sell a Fox ESS inverter under their own name were recognised already.
+- Change: the app that publishes the charging session is called "EV-Control Pro" in every text you see. The table of the sources shows the real price source (the EMS, Nord Pool or the sensor itself) instead of always "Nord Pool".
+- Change: the switch in the window Charger / car has a plain name ("Take the car into account") instead of its technical name.
+- New: an (i) at the safety margin in the window Advice.
+- New: the window Capacity has the build of the window Earnings: a choice of days, weeks, months, quarters or a year, a chart and totals that follow it, one tile per period (trend first, newest first, needed against available), and an export to a spreadsheet (CSV) with every stored day (about 5 years).
+- New: Pro learns before the battery is there. Without a battery the battery counts as 0 W, so the house use is the grid plus the solar power; the window Capacity already shows something.
+- Fix: the line "EMS available" in the window Sensors now stays inside the window.
+- Fix: once you chose the version of a Venus E (v1, v2 or v3), the question is gone: it shows "Version: v2 (chosen by you)" with a button to change it.
+
 ## 1.0.7 — 15-12-2026
 - New: batteries of the integration that serves many brands (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN and more) are recognised and steered by a power set point. Every device is its own battery. Pro keeps your work mode before its first command and puts back exactly that one when it hands the battery back. In a stack only the master can be steered; the other batteries are read only, and the window says so.
 - New: for a battery Pro does not know, Pro reads all entities of the same Home Assistant device, anonymously (no names, no ids), and proposes the set point and the work mode. You only confirm. The list goes into "Report new device" and into the report.
