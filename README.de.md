@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.0.6*
+*Version 1.0.7*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -49,13 +49,14 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität (Experiment)"></p>
 
-## Neu in 1.0.6
+## Neu in 1.0.7
 
-- Behoben: Ein Marstek, den Pro über die lokale Schnittstelle steuert, erhält bei der Rückgabe seinen eigenen Betriebsmodus zurück (AI, Manual oder Auto); vorher wählte Pro immer „Auto“.
-- Die Niedertarifzeiten eines Tag-und-Nacht-Vertrags sind wählbar; der Standard deines Landes bleibt voreingestellt.
-- Eine Schaltfläche zum [SatScan Discord](https://discord.gg/eASY4eu7rF) neben der Melde-Schaltfläche.
+- Neu: Batterien der Integration, die viele Marken bedient (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN und mehr), werden erkannt und gesteuert, jedes Gerät als eigene Batterie. Pro merkt sich deinen Betriebsmodus und stellt ihn genau wieder ein.
+- Neu: bei einer Batterie, die Pro nicht kennt, sieht Pro alle Entitäten des Geräts an (anonym) und schlägt die Steuer-Entitäten vor. Du bestätigst nur.
+- Neu: das Diagramm zeigt den Solarertrag der letzten 24 Stunden; jede Liste des ersten Starts lässt sich über alle Leistungssensoren durchsuchen.
+- Behoben: bei einer einzelnen kleinen Batterie hört Pro nicht mehr bei etwa 14 % auf. Eine Batterie, die nur gelesen werden kann, sagt das, mit der richtigen Marke im Titel.
 
-Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.6.md) (Englisch).
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.7.md) (Englisch).
 
 ## Installation
 
