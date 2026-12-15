@@ -547,14 +547,17 @@ class BatterijplanPlanCard extends HTMLElement {
     const oud = (w === 'samen' && toonP && pts.length && Array.isArray(a.terug) ? a.terug : []).filter(r => Array.isArray(r) && +r[0] >= t0 - 96 * 900 && +r[0] < t0);
     // (1.0.5) the price of the past 24 hours, from the prices Pro keeps itself
     const prijsOud = (w === 'samen' && toonP && pts.length && Array.isArray(a.terug_prijs) ? a.terug_prijs : []).filter(r => Array.isArray(r) && +r[0] >= t0 - 96 * 900 && +r[0] < t0 && num(r[1]) != null);
-    const m = oud.length || prijsOud.length ? 96 : 0, verleden = Array(m).fill(null), prijs = Array(m).fill(null);
+    // (1.0.7) the solar yield of the past 24 hours, measured, like the prices
+    const zonOud = (w === 'samen' && toonP && pts.length && Array.isArray(a.terug_zon) ? a.terug_zon : []).filter(r => Array.isArray(r) && +r[0] >= t0 - 96 * 900 && +r[0] < t0 && num(r[1]) != null);
+    const m = oud.length || prijsOud.length || zonOud.length ? 96 : 0, verleden = Array(m).fill(null), prijs = Array(m).fill(null), zonVerl = Array(m).fill(null);
+    zonOud.forEach(r => { const k = Math.round((+r[0] - t0) / 900) + m; if (k >= 0 && k < m) zonVerl[k] = +r[1]; });
     prijsOud.forEach(r => { const k = Math.round((+r[0] - t0) / 900) + m; if (k >= 0 && k < m) prijs[k] = +r[1]; });
     oud.forEach(r => { const k = Math.round((+r[0] - t0) / 900) + m; if (k >= 0 && k < m) verleden[k] = [+r[0], num(r[1]), num(r[2]), 'LZOVH'.includes(String(r[3])) && String(r[3]).length === 1 ? String(r[3]) : '']; });
     const n = (pts.length || 1) + m, bw = iw / n, xs0 = L + m * bw;
     const prijzen = [...prijsOud.map(r => +r[1]), ...pts.map(p => p[1])];
     const pmax = Math.max(40, ...prijzen), pmin = Math.min(0, ...prijzen);
     // PRO: the right axis follows the lines that are shown, with their start level 
-    const as = proRechterAs([...(aan('zon') ? pts.map(p => p[7]) : []), ...(toonP && aan('plan') ? [a.lading, ...pts.map(p => p[6])] : []), ...(toonH && aan('nom') ? [a.nom_lading != null ? a.nom_lading : a.lading, ...pts.map(p => p[4])] : []), ...oud.flatMap(r => [num(r[1]), num(r[2])])]), cap = as.cap;
+    const as = proRechterAs([...(aan('zon') ? [...pts.map(p => p[7]), ...zonOud.map(r => +r[1])] : []), ...(toonP && aan('plan') ? [a.lading, ...pts.map(p => p[6])] : []), ...(toonH && aan('nom') ? [a.nom_lading != null ? a.nom_lading : a.lading, ...pts.map(p => p[4])] : []), ...oud.flatMap(r => [num(r[1]), num(r[2])])]), cap = as.cap;
     const yP = v => Tp + ih - (v - pmin) / (pmax - pmin) * ih;
     const yE = v => Tp + ih - v / cap * ih;
     const x0 = L, xn = L + n * bw, y0 = yE(0);
@@ -574,6 +577,13 @@ class BatterijplanPlanCard extends HTMLElement {
       const d = this._glad(zp);
       svg += `<path d="${d}L${zp[zp.length - 1][0]},${y0}L${zp[0][0]},${y0}Z" fill="rgba(139,92,246,.40)"/>`;
       svg += `<path d="${d}" fill="none" stroke="${ZON}" stroke-width="2.5"/>`;
+    }
+    // zon 24 uur terug (paars vlak, gedempt): what the panels really delivered, in pieces where a quarter is missing
+    if (aan('zon') && zonVerl.some(v => v != null && v > 0.01)) {
+      let stuk = [];
+      const sluitStuk = () => { if (stuk.length > 1) { const d = this._glad(stuk); svg += `<path d="${d}L${stuk[stuk.length - 1][0]},${y0}L${stuk[0][0]},${y0}Z" fill="rgba(139,92,246,.22)"/><path d="${d}" fill="none" stroke="${ZON}" stroke-opacity=".55" stroke-width="1.8"/>`; } stuk = []; };
+      zonVerl.forEach((v, k) => { if (v == null) sluitStuk(); else stuk.push([L + (k + 0.5) * bw, yE(v)]); });
+      sluitStuk();
     }
     // prijs (dunne trap)
     let dp = '', pen = false;  // one line from the past into the plan; a quarter without a price leaves a gap
