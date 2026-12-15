@@ -55,7 +55,7 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 ## Welche Batterien
 
-Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor und Victron GX. Auch Batterien der Integration, die viele Marken bedient (zum Beispiel Voltdeer, Sunpura, Lunergy, AEG Solarcube und TSUN), werden erkannt, jedes Gerät als eigene Batterie. Pro steuert jede Batterie erst nach deiner Bestätigung.
+Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS (auch die Marken, die denselben Wechselrichter unter eigenem Namen verkaufen), Solis, Sigenergy SigenStor und Victron GX. GoodWe wird eingeschränkt gesteuert, nur über den Betriebsmodus: Laden und Entladen mit fester Geschwindigkeit, die Leistung ist nicht einstellbar. Auch Batterien der Integration, die viele Marken bedient (zum Beispiel Voltdeer, Sunpura, Lunergy, AEG Solarcube und TSUN), werden erkannt, jedes Gerät als eigene Batterie. Pro steuert jede Batterie erst nach deiner Bestätigung.
 
 **Einen Marstek steuert Pro auf drei Wegen:**
 
@@ -85,6 +85,10 @@ Auf der Statuskarte lernen zwei Dinge:
 - **Null am Zähler**: Pro lernt, wie straff er das Netz bei null hält. Zuerst „misst noch“, dann „Lernend“ mit einem Urteil (ordentlich, gut, sehr gut) und später „Abgestimmt“. Lernen zählt nur in Stunden, in denen Null am Zähler wirklich möglich war.
 
 Du musst nichts tun. Tippe auf das (i) für die Einzelheiten.
+
+## Kann Pro schon lernen, bevor meine Batterie da ist?
+
+Ja. Ohne Batterie zählt Pro die Batterie als 0 W: der Verbrauch deines Hauses ist dann das Netz plus der Solarstrom. Pro lernt also schon, wie viel dein Haus pro Tagesstunde verbraucht, und das Fenster Kapazität zeigt schon, was die teuren Viertelstunden brauchten. Ist die Batterie da, findet Pro sie und macht mit dem Gelernten weiter.
 
 ## Sicherheit
 

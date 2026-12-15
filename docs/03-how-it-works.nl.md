@@ -55,7 +55,7 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 ## Welke batterijen
 
-Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor en Victron GX. Ook batterijen van de integratie die veel merken bedient (bijvoorbeeld Voltdeer, Sunpura, Lunergy, AEG Solarcube en TSUN) worden herkend, elk apparaat als een eigen batterij. Pro stuurt elke batterij pas na jouw bevestiging.
+Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS (ook de merken die dezelfde omvormer onder eigen naam verkopen), Solis, Sigenergy SigenStor en Victron GX. GoodWe wordt beperkt gestuurd, alleen met de werkstand: laden en ontladen op vaste snelheid, het vermogen is niet instelbaar. Ook batterijen van de integratie die veel merken bedient (bijvoorbeeld Voltdeer, Sunpura, Lunergy, AEG Solarcube en TSUN) worden herkend, elk apparaat als een eigen batterij. Pro stuurt elke batterij pas na jouw bevestiging.
 
 **Een Marstek stuurt Pro langs drie routes:**
 
@@ -85,6 +85,10 @@ Op de statuskaart staan twee dingen die leren:
 - **Nul op de Meter**: Pro leert hoe strak hij het net op nul houdt. Eerst "aan het meten", dan "Lerend" met een oordeel (redelijk, goed, zeer goed) en later "Afgesteld". Leren telt alleen in uren waarin Nul op de Meter echt kon.
 
 Je hoeft niets te doen. Tik op de (i) voor de details.
+
+## Kan Pro al leren voordat mijn batterij er is?
+
+Ja. Zonder batterij telt Pro de batterij als 0 W: het verbruik van je huis is dan het net plus de zonnestroom. Pro leert dus al hoeveel je huis per uur van de dag verbruikt, en het venster Capaciteit toont al wat de dure kwartieren nodig hadden. Is de batterij er, dan vindt Pro hem en gaat verder met wat hij geleerd heeft.
 
 ## Veiligheid
 

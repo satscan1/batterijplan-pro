@@ -21,9 +21,9 @@ Pro lädt sich neu und arbeitet dann so:
 **Pro liest:**
 
 - von **Marstek Capacity Monitor**: die gemessene Kapazität je Batterie (der Plan rechnet damit) und die Zahl der Zyklen (für Verschleiß und Garantie);
-- von **HESC**: ob das Auto lädt. Ein Ein/Aus-Sensor des Autos, den du selbst gewählt hast, geht vor.
+- von **EV-Control Pro**: ob das Auto lädt. Ein Ein/Aus-Sensor des Autos, den du selbst gewählt hast, geht vor.
 
-**Vertrag mit HESC:** ist der EMS-Schalter in beiden Apps eingeschaltet, gibst du den Vertrag an einer Stelle ein, in Pro. HESC übernimmt ihn. Änderst du den Vertrag in HESC, geht die Änderung an Pro; der Bericht von Pro nennt HESC dann unter Aktionen.
+**Vertrag mit EV-Control Pro:** ist der EMS-Schalter in beiden Apps eingeschaltet, gibst du den Vertrag an einer Stelle ein, in Pro. EV-Control Pro übernimmt ihn. Änderst du den Vertrag in EV-Control Pro, geht die Änderung an Pro; der Bericht von Pro nennt EV-Control Pro dann unter Aktionen.
 
 Fehlt ein gemeinsamer Wert oder ist er nicht aktuell, nutzt Pro seinen eigenen Wert.
 
@@ -36,7 +36,7 @@ Pro sucht zu jedem Speicher den passenden Speicher von Marstek Capacity Monitor:
 Auf der Statuskarte steht die Zeile **EMS-Verbindung**:
 
 - **Grau:** die Verbindung ist aus.
-- **Grün:** die Verbindung ist an, die geteilten Daten sind in Ordnung und es gibt mindestens eine andere SatScan-App (HESC oder Marstek Capacity Monitor).
+- **Grün:** die Verbindung ist an, die geteilten Daten sind in Ordnung und es gibt mindestens eine andere SatScan-App (EV-Control Pro oder Marstek Capacity Monitor).
 - **Orange:** die Verbindung ist an, aber ein geteilter Wert ist blockiert oder fehlt, ein Wert meldet einen Fehler, oder es wurde keine andere SatScan-App gefunden.
 - **Rot:** die Verbindung ist an, aber wegen Fehlern wird nichts geteilt.
 
