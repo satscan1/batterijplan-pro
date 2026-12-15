@@ -21,9 +21,9 @@ Pro reloads itself and then works like this:
 **Pro reads:**
 
 - from **Marstek Capacity Monitor**: the measured capacity per battery (the plan calculates with it) and the number of cycles (for wear and warranty);
-- from **HESC**: whether the car is charging. An on/off sensor of the car that you chose yourself goes first.
+- from **EV-Control Pro**: whether the car is charging. An on/off sensor of the car that you chose yourself goes first.
 
-**Contract with HESC:** when the EMS switch is on in both apps, you enter the contract in one place, in Pro. HESC takes it over. When you change the contract in HESC, the change goes to Pro; Pro's report then names HESC under Actions.
+**Contract with EV-Control Pro:** when the EMS switch is on in both apps, you enter the contract in one place, in Pro. EV-Control Pro takes it over. When you change the contract in EV-Control Pro, the change goes to Pro; Pro's report then names EV-Control Pro under Actions.
 
 When a shared value is missing or out of date, Pro uses its own value.
 
@@ -36,7 +36,7 @@ For every battery Pro looks for the matching battery of Marstek Capacity Monitor
 The status card has the line **EMS coupling**:
 
 - **Grey:** the coupling is off.
-- **Green:** the coupling is on, the shared data is fine and there is at least one other SatScan app (HESC or Marstek Capacity Monitor).
+- **Green:** the coupling is on, the shared data is fine and there is at least one other SatScan app (EV-Control Pro or Marstek Capacity Monitor).
 - **Orange:** the coupling is on, but a shared datum is blocked or missing, a value gives an error, or no other SatScan app is found.
 - **Red:** the coupling is on, but nothing is shared due to errors.
 

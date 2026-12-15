@@ -55,7 +55,7 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 ## Which batteries
 
-Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, Huawei LUNA2000, Sungrow, Fox ESS, Solis, Sigenergy SigenStor and Victron GX. Batteries of the integration that serves many brands (for example Voltdeer, Sunpura, Lunergy, AEG Solarcube and TSUN) are recognised too, each device as its own battery. Pro steers each battery only after your confirmation.
+Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS (also the brands that sell the same inverter under their own name), Solis, Sigenergy SigenStor and Victron GX. GoodWe is steered in a limited way, by its operation mode only: charging and discharging at a fixed speed, the power cannot be set. Batteries of the integration that serves many brands (for example Voltdeer, Sunpura, Lunergy, AEG Solarcube and TSUN) are recognised too, each device as its own battery. Pro steers each battery only after your confirmation.
 
 **Pro steers a Marstek along three routes:**
 
@@ -85,6 +85,10 @@ The status card has two things that learn:
 - **Zero Grid**: Pro learns how tightly it keeps the grid at zero. First "measuring", then "Learning" with a verdict (fair, good, very good) and later "Tuned". Learning counts only in hours in which Zero Grid was really possible.
 
 You do not have to do anything. Tap the (i) for details.
+
+## Can Pro already learn before my battery is there?
+
+Yes. Without a battery Pro counts the battery as 0 W: your house use is then the grid plus the solar power. So Pro already learns how much your house uses per hour of the day, and the window Capacity already shows what the expensive quarters needed. When the battery is there, Pro finds it and goes on with what it has learned.
 
 ## Safety
 

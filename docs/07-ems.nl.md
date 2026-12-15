@@ -21,9 +21,9 @@ Pro laadt zichzelf opnieuw en werkt dan zo:
 **Pro leest:**
 
 - van **Marstek Capacity Monitor**: de gemeten capaciteit per batterij (het plan rekent daarmee) en het aantal cycli (voor slijtage en garantie);
-- van **HESC**: of de auto laadt. Een aan/uit-sensor van de auto die je zelf koos, gaat voor.
+- van **EV-Control Pro**: of de auto laadt. Een aan/uit-sensor van de auto die je zelf koos, gaat voor.
 
-**Contract met HESC:** staat de EMS-schakelaar in beide apps aan, dan vul je het contract op één plek in, in Pro. HESC neemt het over. Wijzig je het contract in HESC, dan komt die wijziging in Pro terecht; het rapport van Pro noemt HESC dan bij Acties.
+**Contract met EV-Control Pro:** staat de EMS-schakelaar in beide apps aan, dan vul je het contract op één plek in, in Pro. EV-Control Pro neemt het over. Wijzig je het contract in EV-Control Pro, dan komt die wijziging in Pro terecht; het rapport van Pro noemt EV-Control Pro dan bij Acties.
 
 Ontbreekt een gedeeld gegeven of is het niet actueel, dan gebruikt Pro zijn eigen waarde.
 
@@ -36,7 +36,7 @@ Pro zoekt bij elke batterij de bijbehorende batterij van Marstek Capacity Monito
 Op de statuskaart staat de regel **EMS-koppeling**:
 
 - **Grijs:** de koppeling staat uit.
-- **Groen:** de koppeling staat aan, de gedeelde gegevens zijn in orde en er is minstens één andere SatScan-app (HESC of Marstek Capacity Monitor).
+- **Groen:** de koppeling staat aan, de gedeelde gegevens zijn in orde en er is minstens één andere SatScan-app (EV-Control Pro of Marstek Capacity Monitor).
 - **Oranje:** de koppeling staat aan, maar een gedeeld gegeven is geblokkeerd of ontbreekt, een waarde geeft een fout, of er is geen andere SatScan-app gevonden.
 - **Rood:** de koppeling staat aan, maar er wordt door fouten niets gedeeld.
 
