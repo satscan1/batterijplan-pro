@@ -72,6 +72,28 @@ That can happen. On a day Pro mainly charges for later, the extra charge in the 
 
 Version 1.0.0 also had a calculation error: Pro started each day again from the real charge of the battery. A difference between the end of one day and the start of the next was therefore not counted anywhere. This is fixed in 1.0.1: the calculation runs on from day to day, and after the update all days are recalculated once.
 
+## Questions and answers
+
+### Do I need a smart charger or an inverter with Modbus?
+
+No. For the car, a kWh meter on the charger is enough. Choose it in Settings, Standard, Sensors as the charger sensor. Pro then sees by itself that the car is charging once the power goes above the threshold. Pro does not need to know whether the car is plugged in. Pro does not control the charger, but makes sure your home battery does not drain into the car (Expert, **Car charges**). For solar, a kWh meter behind the inverter is enough.
+
+### Does Pro work on its own, or do I need another control?
+
+Pro works fully on its own. It has its own planner and its own control. No other control is needed, and none may steer at the same time (see *Do I have to remove my other control?*).
+
+### Do I have to switch on RS485 control on a Marstek myself?
+
+No. In **Shadow**, Pro writes nothing to your battery. When you set Pro to **Steer**, Pro switches on RS485 control by itself. Before its first command, Pro remembers how your battery was set. When you stop steering, Pro puts that back. After that you use the manufacturer's app as before.
+
+### How do I charge the battery by hand for once?
+
+Set Pro to **Shadow**. Pro then stops steering and puts the battery back as it was. Then charge with your battery's own controls in Home Assistant, or with the manufacturer's app. When the battery is full enough, set Pro back to **Steer**. Do not leave Pro on Steer while you charge yourself: the two will work against each other.
+
+### Can Pro learn before my battery is there?
+
+Not yet. Pro calculates your use from the grid meter, solar and the battery. Without a battery Pro learns nothing yet, and the screen says *No battery found*. As soon as your battery is in Home Assistant, Pro finds it by itself and starts learning.
+
 ## Reporting
 
 Still stuck? [Report it](https://github.com/satscan1/batterijplan-pro/issues), or use the button **Report** in Pro. The report holds sensor names: read it before you share it.

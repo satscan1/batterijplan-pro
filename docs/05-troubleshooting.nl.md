@@ -72,6 +72,28 @@ Dat kan. Op een dag waarop Pro vooral bijlaadt voor later, telt de extra lading 
 
 In versie 1.0.0 zat ook een rekenfout: Pro begon elke dag opnieuw bij de echte lading van de batterij. Een verschil tussen het eind van de ene dag en het begin van de volgende telde daardoor nergens mee. Dit is opgelost in 1.0.1: de berekening loopt door van dag tot dag, en na de update worden alle dagen eenmalig opnieuw berekend.
 
+## Vragen en antwoorden
+
+### Heb ik een slimme laadpaal of een omvormer met Modbus nodig?
+
+Nee. Voor de auto is een kWh-meter op de laadpaal genoeg. Kies die bij Instellingen, Standaard, Sensoren als sensor van de laadpaal. Pro ziet dan zelf dat de auto laadt zodra het vermogen boven de drempel komt. Of de auto is aangesloten, hoeft Pro niet te weten. Pro stuurt de laadpaal niet, maar zorgt dat je thuisbatterij niet in de auto verdwijnt (Expert, **Auto laadt**). Voor de zon is een kWh-meter achter de omvormer genoeg.
+
+### Werkt Pro op zichzelf, of heb ik nog een andere regeling nodig?
+
+Pro werkt helemaal op zichzelf. Het heeft een eigen planner en een eigen aansturing. Een andere regeling is niet nodig, en mag ook niet tegelijk sturen (zie *Moet ik mijn andere regeling verwijderen?*).
+
+### Moet ik bij een Marstek de RS485-stand zelf aanzetten?
+
+Nee. In **Schaduw** schrijft Pro niets naar je batterij. Zet je Pro op **Sturen**, dan zet Pro zelf de RS485-stand aan. Vóór de eerste opdracht onthoudt Pro hoe je batterij stond. Stop je met sturen, dan zet Pro die stand terug. Daarna bedien je de batterij weer gewoon met de app van de fabrikant.
+
+### Hoe laad ik de batterij een keer handmatig?
+
+Zet Pro op **Schaduw**. Pro stuurt dan niets meer en zet de batterij terug zoals hij stond. Laad daarna met de eigen bediening van je batterij in Home Assistant, of met de app van de fabrikant. Is de batterij vol genoeg, zet Pro dan weer op **Sturen**. Laat Pro niet op Sturen staan terwijl je zelf laadt: dan werken de twee elkaar tegen.
+
+### Kan Pro al leren voordat mijn batterij er is?
+
+Nog niet. Pro berekent je verbruik uit de netmeter, de zon en de batterij. Zonder batterij leert Pro nog niets, en het scherm meldt *Geen batterij gevonden*. Zodra je batterij in Home Assistant staat, vindt Pro hem vanzelf en begint het te leren.
+
 ## Melden
 
 Kom je er niet uit? [Meld het](https://github.com/satscan1/batterijplan-pro/issues), of gebruik de knop **Rapport** in Pro. Het rapport bevat sensornamen: lees het na voordat je het deelt.
