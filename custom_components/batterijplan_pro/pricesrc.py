@@ -16,9 +16,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from .prices import LIST_ATTRS, be_layout
+    from .prices import LIST_ATTRS, be_layout, price_list
 except ImportError:  # pragma: no cover
-    from prices import LIST_ATTRS, be_layout  # type: ignore[no-redef]
+    from prices import LIST_ATTRS, be_layout, price_list  # type: ignore[no-redef]
 
 try:  # package import (Home Assistant) or flat import (offline tests)
     from . import tijd
@@ -58,7 +58,7 @@ _NOW = re.compile(r"current_hour_price|current_price|price_now|current_electrici
 
 def has_list(attrs: dict[str, Any]) -> bool:
     """Does a sensor carry a price list in one of the known layouts?"""
-    return any(isinstance(attrs.get(a), (list, tuple)) and len(attrs.get(a)) > 0 for pair in LIST_ATTRS for a in pair) or be_layout(attrs)
+    return any(price_list(attrs, a) for pair in LIST_ATTRS for a in pair) or be_layout(attrs)
 
 
 def detect(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -132,7 +132,9 @@ _WAAROM = {
     "geen_bron": ("Pro vindt geen prijsbron.", "Pro finds no price source.", "Pro findet keine Preisquelle."),
     "weg": ("De prijssensor {naam} bestaat niet of is niet beschikbaar.", "The price sensor {naam} does not exist or is not available.", "Der Preissensor {naam} existiert nicht oder ist nicht verf\u00fcgbar."),
     "geen_lijst": ("De sensor {naam} heeft geen prijslijst die Pro kan lezen.", "The sensor {naam} has no price list Pro can read.", "Der Sensor {naam} hat keine Preisliste, die Pro lesen kann."),
-    "oud": ("De sensor {naam} geeft alleen oude prijzen.", "The sensor {naam} only gives old prices.", "Der Sensor {naam} liefert nur alte Preise."),
+    "vandaag": ("Je prijsbron {naam} heeft geen prijzen voor vandaag (eerste kwartier {eerste}, laatste {laatste}).",
+                "Your price source {naam} has no prices for today (first quarter {eerste}, last {laatste}).",
+                "Deine Preisquelle {naam} hat keine Preise f\u00fcr heute (erste Viertelstunde {eerste}, letzte {laatste})."),
     "actie": ("De prijzen ophalen bij {naam} lukt niet.", "Fetching the prices from {naam} fails.", "Die Preise von {naam} lassen sich nicht abrufen."),
 }
 _DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Controleer de prijsintegratie in Home Assistant, of kies bij Instellingen, onder Sensoren, een andere sensor met een prijslijst.",
@@ -140,10 +142,10 @@ _DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Co
          "Deshalb gibt es keinen Plan. Pro versucht es alle paar Minuten erneut. Pr\u00fcfe die Preisintegration in Home Assistant, oder w\u00e4hle unter Einstellungen, Sensoren, einen anderen Sensor mit Preisliste.")
 
 
-def no_price_text(code: str, naam: str = "") -> dict[str, str]:
+def no_price_text(code: str, naam: str = "", eerste: str = "-", laatste: str = "-") -> dict[str, str]:
     """{nl, en, de}: why there is no plan and what the user can do."""
     w = _WAAROM.get(code, _WAAROM["geen_bron"])
-    return {lg: f"{w[i].format(naam=naam)} {_DOEN[i]}" for i, lg in enumerate(("nl", "en", "de"))}
+    return {lg: f"{w[i].format(naam=naam, eerste=eerste, laatste=laatste)} {_DOEN[i]}" for i, lg in enumerate(("nl", "en", "de"))}
 
 
 # ---- the action of the sources that are not readable (described only, see the top of this file)

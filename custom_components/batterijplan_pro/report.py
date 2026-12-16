@@ -472,6 +472,9 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
         (t("Aantekening", "Note", "Hinweis"), escape("; ".join(note_txt))),
         (t("Gemaakt op", "Made on", "Erstellt am"), escape(str(meta.get("created") or "–"))[:16].replace("T", " ")),
     ]
+    pi = _dct(plan.get("prijsbron_info"))
+    if pi.get("sensor"):  # (1.0.9) which price source is read, with its first and last quarter
+        rows.append((t("Prijsbron", "Price source", "Preisquelle"), escape(f"{pi['sensor']} · " + t(f"eerste kwartier {pi.get('eerste')}, laatste {pi.get('laatste')}", f"first quarter {pi.get('eerste')}, last {pi.get('laatste')}", f"erste Viertelstunde {pi.get('eerste')}, letzte {pi.get('laatste')}"))))
     gp = _dct(plan.get("geen_prijzen"))
     if gp:  # (punt 27) why there is no plan and what to do
         rows.insert(0, (t("Geen plan", "No plan", "Kein Plan"), escape(str(gp.get(p.lang) or gp.get("en") or ""))))

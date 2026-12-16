@@ -186,7 +186,7 @@ def build_basis(lang: str, tr: dict[str, Any], units: tuple[str, ...] = C.BASE_U
         {"naam": "instellingen", "kaarten": [settings_card]},
         {"naam": "sensoren", "melding": eid("text", C.CONF_SENSOR_NET), "kaarten": [sensors_card]},
         {"naam": "piek", "toon": eid("switch", C.CONF_FLANDERS), "kaarten": [{"type": CARD_PREFIX + "kwartier"}, {"type": CARD_PREFIX + "piek"}]},
-        {"naam": "capaciteit", "stijl": "experiment", "kaarten": [{"type": CARD_PREFIX + "capaciteit"}]}]}
+        {"naam": "capaciteit", "stijl": "experiment", "breed": 1000, "kaarten": [{"type": CARD_PREFIX + "capaciteit"}]}]}
     full = {"columns": "full"}
     # same set-up as the main screen of the previous version: buttons on top, then status | briefing and plan (one card, batterijplan-pro2-boven), then the big chart
     return {"title": "Batterijplan Pro",

@@ -792,6 +792,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 add("netmeter", alert=a)  # the grid meter is gone and nothing replaces it: the batteries wait
             else:
                 add(f"bron:{a['soort']}", alert=a)
+        if eng.plan_meta.get("reden") == "geen prijzen" and eng.price_problem[0] != "geen_bron":  # (1.0.9) told once, like a source that drops out
+            add("bron:prijs", tekst=pricesrc.no_price_text(*eng.price_problem))
         for unit, t0 in self._away.items():
             add(f"batterij:{unit}", naam=unit, min=int((now - t0) // 60))
         for unit, t in self._sturing_fail.items():
@@ -983,6 +985,16 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.warning("Batterijplan Pro: a battery is there but Pro started without one: loading Pro again")
                 self.hass.async_create_task(self.hass.config_entries.async_reload(self.config_entry.entry_id))
             return
+        if all(u.gevonden for u in units) and len(units) < len(UNIT_KEYS):  # (1.0.9) a battery that appears after the start: load Pro again, once per battery
+            have = {u.device_id for u in units}
+            store = getattr(self.hass, "data", None)
+            if isinstance(store, dict):
+                seen = store.setdefault(f"{DOMAIN}_nieuw", set())
+                new = {f.device_id for f in self.found_batteries() if f.device_id and f.entities.get("soc") and f.entities.get("power")} - have - set(self.book.weg) - seen
+                if new:
+                    seen.update(new)
+                    _LOGGER.warning("Batterijplan Pro: a new battery was found: loading Pro again")
+                    self.hass.async_create_task(self.hass.config_entries.async_reload(self.config_entry.entry_id))
         missing = []
         for u in units:
             try:
@@ -1151,23 +1163,23 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         chosen = str(self.settings.get(CONF_PRICE_SENSOR) or "")
         return pricesrc.best(self.price_found(), "" if shared_source.is_ems(chosen) and chosen != CENTRAL_PRICE_SENSOR else chosen)
 
-    def _has_ahead(self, eid: str) -> bool:
-        """Does this source give a price for now or later?"""
+    def _has_now(self, eid: str) -> bool:
+        """(1.0.9) Does this source give a price for the quarter that is running now? Only later prices do not count."""
         if not eid or self.hass.states.get(eid) is None:
             return False
         nu = time.time() // prices.QUARTER * prices.QUARTER
-        return any(t >= nu for t in prices.list_prices(self._price_attrs(eid)))
+        return int(nu) in prices.list_prices(self._price_attrs(eid))
 
     def _price_fallback(self, niet: str) -> str:
         """Another source with prices ahead: first those of the price integrations, then any sensor with a price list per kWh. "" = none."""
         cands = [f["sensor"] for f in self.price_found() if f["leesbaar"]]
         cands += pricesrc.generic([(st.entity_id, dict(st.attributes)) for st in self.hass.states.async_all("sensor")])
-        return next((e for e in cands if e != niet and not shared_source.is_ems(e) and self._has_ahead(e)), "")
+        return next((e for e in cands if e != niet and not shared_source.is_ems(e) and self._has_now(e)), "")
 
     def _price_choice(self, now: float) -> str:
         """The source Pro reads now: the preferred one (``price_entity``); when that gives no prices ahead for FALLBACK_NA_S, another one. The preferred one is tried again every time (punt 27)."""
         pref = self.price_entity()
-        if self._has_ahead(pref):
+        if self._has_now(pref):
             self._price_bad_since = None
             return pref
         if self._price_bad_since is None:
@@ -1184,7 +1196,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return None if vat is None else "incl" if vat else "excl"
         return pricesrc.BASIS_HINT.get(key)
 
-    def _price_problem(self) -> tuple[str, str]:
+    def _price_problem(self) -> tuple[str, ...]:
         """Why the preferred source gives no prices: (code of ``pricesrc.no_price_text``, name)."""
         eid = self.price_entity()
         if not eid:
@@ -1195,7 +1207,18 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         st = self.hass.states.get(eid)
         if st is None or str(st.state) == "unavailable":
             return "weg", eid
-        return ("oud" if prices.list_prices(self._attrs(eid)) else "geen_lijst"), eid
+        if not prices.list_prices(self._price_attrs(eid)):
+            return "geen_lijst", eid
+        info = self._price_info()
+        return "vandaag", eid, info["eerste"], info["laatste"]
+
+    def _price_info(self) -> dict[str, Any]:
+        """(1.0.9) Which price source Pro reads, with the first and last quarter it lists (for the report and the (i) at the price)."""
+        eid = self._price_id or self.price_entity()
+        got = prices.list_prices(self._price_attrs(eid)) if eid else {}
+        zone = tijd.zone(str(self.hass.config.time_zone))
+        hm = lambda t: datetime.fromtimestamp(t, zone).strftime("%d-%m %H:%M")  # noqa: E731
+        return {"sensor": eid or "", "eerste": hm(min(got)) if got else "-", "laatste": hm(max(got)) if got else "-"}
 
     def _price_watch(self) -> None:
         """Once a minute: which source, read it again (also when no change event came: a sensor that appeared after the start), and listen to the sources that may be used."""
@@ -1210,6 +1233,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._sync_price_listener()
         before = max(eng.raw, default=0)
         self._record_prices()
+        eng.price_info = self._price_info()
         eng.price_problem = self._price_problem()
         if changed or max(eng.raw, default=0) > before:
             self.request_recalculate()
@@ -1352,6 +1376,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if "zonwacht" not in data:  # punt 19, once: the old daily "solar sensor" message ends without "it works again"
                 self._demping.told.discard("bron:zon")
             eng.raw = {int(k): float(v) for k, v in (data.get("raw") or {}).items()}
+            if int(data.get("raw_v") or 1) < 2:  # (1.0.9) once: an earlier version may have kept a price forecast as prices; the coming quarters are read again from the source
+                eng.raw = {t: v for t, v in eng.raw.items() if t < time.time() // prices.QUARTER * prices.QUARTER}
             ond = data.get("onderhoud") if isinstance(data.get("onderhoud"), dict) else {}
             eng.maint_full = float(ond["vol"]) if isinstance(ond.get("vol"), (int, float)) else None  # the maintenance charge: when the battery was last seen full, and since when Pro counts
             eng.maint_since = float(ond["sinds"]) if isinstance(ond.get("sinds"), (int, float)) else None
@@ -1415,6 +1441,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._unsub.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_ha_stop))
         self._price_id = self.price_entity()
         eng.sources.price_id, eng.sources.forecast_ids = self._price_id, self._solcast_ids()
+        eng.price_info = self._price_info()
         eng.price_problem = self._price_problem()
         self._sync_price_listener()
         self._unsub.append(self._drop_price_listener)
@@ -1581,7 +1608,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if getattr(eng, "_nom_hist_dirty", False):
                 sv.submit(self._hstore.key, self._hstore, eng.nomhist.to_dict(), 60)
                 eng._nom_hist_dirty = False
-        sv.submit(self._store.key, self._store, {"profile": self._profile_snap, "profiel_weg": self._weg_snap, "weg_dagen": sorted(eng.weg_dagen), "weg_gewist": True, "fasetest": dict(eng.fase.test), "fasetest_pogingen": dict(eng.fasetest.pogingen), "raw": {str(k): v for k, v in eng.raw.items()}, "versie": VERSION,
+        sv.submit(self._store.key, self._store, {"profile": self._profile_snap, "profiel_weg": self._weg_snap, "weg_dagen": sorted(eng.weg_dagen), "weg_gewist": True, "fasetest": dict(eng.fase.test), "fasetest_pogingen": dict(eng.fasetest.pogingen), "raw": {str(k): v for k, v in eng.raw.items()}, "raw_v": 2, "versie": VERSION,
                                                  "onderhoud": {"vol": eng.maint_full, "sinds": eng.maint_since}, "zonwacht": eng.sources.zon.to_dict(), "overname": self.takeover, "gestart": self.started_on, MIGRATED_KEY: self._confirm_migrated, STEER_NEW_KEY: True,
                                                  "stuurmodus": STEER_SHADOW if self.ander.conflict and self.ander.conflict["vast"] else self._mode_saved, "herstel": 1}, 1)  # "herstel": saved by a version that keeps what the user had; a take-over that waits for the switch: a restart starts in shadow
         state, slots = nomopslag.split(eng.shadow.to_dict())  # the shadow comparison and NOM: a file per day; only the file of a day that changed is written (usually today)

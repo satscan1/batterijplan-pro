@@ -42,7 +42,7 @@ MIN_DAYS = 7  # below this there is no advice
 GOOD_DAYS = 28  # from here the advice is called solid
 KEEP_DAYS = 5 * 366  # records older than about 5 years are dropped
 MIN_QUARTERS = 86  # was: a day with at least this many of its 96 quarters is "compleet"; now MIN_SHARE of the real length of the day
-MIN_SHARE = 0.9  # a day counts when at least 90 % of the quarters of that local day is there (86 of 96, 83 of 92, 90 of 100); below it the day is "onvolledig" (shown grey/dashed, not counted in the advice)
+MIN_SHARE = 0.8  # a day counts when at least 80 % of the quarters of that local day is there (77 of 96, 74 of 92, 80 of 100); below it the day is "onvolledig" (shown grey/dashed, not counted in the advice)
 MIN_QUARTERS_SHOW = 48  # below this a day is not shown at all (less than half the day)
 OVER_SHARE = 0.15  # unused share of the usable capacity that counts as over-capacity
 STEP = 0.25  # kWh grid step of the planner during the replay (the live plan uses 0.05)
@@ -50,7 +50,7 @@ PER_PASS = 3  # days calculated per pass (a pass runs in the background thread)
 REC_VERSION = 4  # 4: "nodig" = house use minus solar in the expensive quarters (the measure of 2.x, doc 24 besluit B), quarters of the day ("qd") and fixed-contract quarters ("vast"); the old measure is kept as "geleverd"; 3: quarter count stored ("q"), incomplete days shown/excluded; 2: grid use per capacity; records of version 1 and 2 are recalculated
 TREND_PP = 1.0  # self-sufficiency: a period that differs less than this many percentage points from the period before counts as equal
 ZELF_ROWS = {"7d": 8, "maand": 12, "kwartaal": 8, "jaar": 5}  # periods per kind of the self-sufficiency, newest first
-PERIOD_ROWS = {"dag": 35, "week": 12, "maand": 12, "kwartaal": 12, "jaar": 5}  # newest first, how many periods per kind 
+PERIOD_ROWS = {"dag": 35, "week": 12, "maand": 12, "kwartaal": 12, "jaar": 3}  # newest first, how many periods per kind 
 
 
 # The measure of the line "what the expensive quarters needed" : the same measure as the days taken over from 2.x, so every day
@@ -220,7 +220,7 @@ def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
 FULL_DAY = 96  # a day has 96 quarters; fewer means quarters are missing
 
 def _is_incomplete(r: dict[str, Any]) -> bool:
-    """Does the day not count (shown grey/dashed with the same mark): fewer than 90 % of the quarters of that day (besluit A), a quarter priced on a fixed contract (besluit C: a
+    """Does the day not count (shown grey/dashed with the same mark): fewer than 80 % of the quarters of that day (besluit A), a quarter priced on a fixed contract (besluit C: a
     test on a fixed contract must not colour the advice), or a record of an older version (its need was the other measure; besluit B)."""
     if int(r.get("v", REC_VERSION)) < REC_VERSION:
         return True
