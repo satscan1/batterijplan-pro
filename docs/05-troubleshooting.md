@@ -56,7 +56,13 @@ Orange **Steering blocked** means something else is steering the battery or Pro 
 
 ## I see ‘Configuration error’ instead of the cards
 
-Your browser or app has not loaded Pro’s cards yet. That happens when the page was already open while you added or updated Pro. Restart Home Assistant if you have not done so, reload the page (F5), or close the app completely and open it again. From 1.0.2 the dashboard always opens: the top says what Pro still misses, also without the cards.
+Since 1.0.9 the cards start by themselves after a restart or an update; only if the message stays, do the following. Your browser or app has not loaded Pro’s cards yet. That happens when the page was already open while you added or updated Pro. Restart Home Assistant if you have not done so, reload the page (F5), or close the app completely and open it again. From 1.0.2 the dashboard always opens: the top says what Pro still misses, also without the cards.
+
+## How does Pro find my batteries?
+
+Pro looks inside Home Assistant itself. It goes through the devices and entities that your integrations have already made, and it recognises a battery by the integration it comes from. For every integration it knows, Pro knows which entity is the charge level, which is the power and which one steers the battery. Brand and model come from the device registry of Home Assistant.
+
+At the first start you see the batteries Pro found and you confirm them. Is yours not in the list? Then add it yourself: Pro looks at the entities of that device and makes a proposal, and you confirm it. With **New device** (Report, Report something) the device becomes part of the standard list in a next version.
 
 ## Pro does not find my battery, grid meter or solar panels
 

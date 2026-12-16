@@ -46,7 +46,7 @@ Laden aus dem Netz lohnt nur, wenn Speichern und späteres Nutzen günstiger ist
 
 ## Ich sehe eine rote Meldung
 
-- **Steuern** in Rot: kein Fehler. Pro steuert die Batterien.
+Seit 1.0.9 starten die Karten nach einem Neustart oder Update von selbst; nur wenn die Meldung bleibt, gehe so vor. - **Steuern** in Rot: kein Fehler. Pro steuert die Batterien.
 - **„Ohne Netzmessung bleiben die Batterien im Standby“**: der Sensor deines Stromzählers liefert keinen Wert. Repariere den Sensor oder wähle unter Einstellungen, Sensoren einen anderen.
 - Eine Quelle mit **fehlt**: suche erneut oder wähle einen anderen Sensor.
 - **EMS-Verbindung** in Rot: die Verbindung ist eingeschaltet, wegen Fehlern wird aber nichts geteilt. Prüfe die andere App oder schalte die Verbindung aus.
@@ -57,6 +57,12 @@ Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert o
 ## Ich sehe Fehlerkacheln statt der Karten
 
 Dein Browser oder die App hat die Karten von Pro noch nicht geladen. Das passiert, wenn die Seite schon offen war, als du Pro hinzugefügt oder aktualisiert hast. Starte Home Assistant neu, falls noch nicht geschehen, lade die Seite neu (F5) oder schließe die App ganz und öffne sie wieder. Ab 1.0.2 öffnet sich das Dashboard immer: oben steht, was Pro noch fehlt, auch ohne die Karten.
+
+## Wie findet Pro meine Speicher?
+
+Pro schaut in Home Assistant selbst nach. Es geht die Geräte und Entitäten durch, die deine Integrationen bereits angelegt haben, und erkennt einen Speicher an der Integration, aus der er stammt. Für jede Integration, die Pro kennt, weiß es, welche Entität der Ladestand ist, welche die Leistung und welche den Speicher steuert. Marke und Modell stammen aus dem Geräteregister von Home Assistant.
+
+Beim ersten Start siehst du die gefundenen Speicher und bestätigst sie. Ist deiner nicht dabei? Dann füge ihn selbst hinzu: Pro schaut in die Entitäten dieses Geräts und macht einen Vorschlag, den du bestätigst. Mit **Neues Gerät** (Bericht, Etwas melden) kommt das Gerät in einer nächsten Version standardmäßig in die Liste.
 
 ## Pro findet meinen Speicher, Zähler oder meine Solaranlage nicht
 

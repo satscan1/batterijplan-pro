@@ -126,6 +126,8 @@ For advanced users: battery and plan, balance the wear, minimum reserve, car cha
 
 <p align="center"><img src="screenshots/en/13-capaciteit.webp" width="60%" alt="Capacity (experiment)"></p>
 
+A day counts when at least 80 % of its quarters are there. On screen you look back at most 3 years; about 5 years are kept and exported.
+
 **You see:** how much storage was available and how much was needed, and per period how well your battery fits.
 
 **You do:** use it to help decide whether more or less storage makes sense. The figures get better the more days Pro knows.

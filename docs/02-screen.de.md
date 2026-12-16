@@ -126,6 +126,8 @@ Für Fortgeschrittene: Batterie und Plan, Verschleiß verteilen, Mindestreserve,
 
 <p align="center"><img src="screenshots/de/13-capaciteit.webp" width="60%" alt="Kapazität (Experiment)"></p>
 
+Ein Tag zählt, wenn mindestens 80 % seiner Viertelstunden vorliegen. Auf dem Bildschirm schaust du höchstens 3 Jahre zurück; etwa 5 Jahre werden gespeichert und exportiert.
+
 **Du siehst:** wie viel Speicher verfügbar war und wie viel nötig, und je Zeitraum, wie gut deine Batterie passt.
 
 **Du tust:** nutze es als Hilfe bei der Frage, ob mehr oder weniger Speicher sinnvoll ist. Die Zahlen werden besser, je mehr Tage Pro kennt.

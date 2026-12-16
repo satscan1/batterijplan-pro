@@ -126,6 +126,8 @@ Voor gevorderden: batterij en plan, slijtage verdelen, minimale reserve, auto la
 
 <p align="center"><img src="screenshots/nl/13-capaciteit.webp" width="60%" alt="Capaciteit (experiment)"></p>
 
+Een dag telt mee als minstens 80 % van de kwartieren er is. In beeld kijk je hooguit 3 jaar terug; ongeveer 5 jaar wordt bewaard en geëxporteerd.
+
 **Je ziet:** hoeveel opslag beschikbaar was en hoeveel nodig, en per periode hoe goed je batterij past.
 
 **Je doet:** gebruik het als hulp bij de vraag of meer of minder opslag zin heeft. De cijfers worden beter naarmate Pro meer dagen kent.
