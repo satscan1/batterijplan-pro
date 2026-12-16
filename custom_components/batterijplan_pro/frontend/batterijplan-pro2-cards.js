@@ -983,7 +983,7 @@
   const nl = (v, d) => (Number.isFinite(v) ? v.toLocaleString(NUMLOC, { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
   // money in the house style: more than 0 = "+ € x" green, exactly 0 = "€ 0,00" grey, less than 0 = "– € x" orange
   const geld = (v) => { const r = Math.round((Number(v) || 0) * 100) / 100;
-    return r > 0 ? { txt: "+ € " + nl(r, 2), kleur: "#66bb6a" } : r < 0 ? { txt: "– € " + nl(-r, 2), kleur: "#ff9800" } : { txt: "€ " + nl(0, 2), kleur: "var(--secondary-text-color)" }; };
+    return r > 0 ? { txt: "+ € " + nl(r, 2), kleur: "var(--bp-groen,#66bb6a)" } : r < 0 ? { txt: "– € " + nl(-r, 2), kleur: "var(--bp-oranje,#ff9800)" } : { txt: "€ " + nl(0, 2), kleur: "var(--secondary-text-color)" }; };
   const arr = (v) => { if (Array.isArray(v)) return v; try { return JSON.parse(v); } catch (e) { return []; } };
 
   class BpBase extends HTMLElement {
@@ -1011,7 +1011,7 @@
         ".chips{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}" +
         ".chip{display:flex;flex-direction:column}.chip .v{font-size:24px;line-height:1.2}.chip .u{font-size:15px;margin-left:2px;opacity:.9}" +
         ".chip .n{font-size:12px;color:var(--secondary-text-color)}.chip[title]{cursor:help}.chip[title] .n{text-decoration:underline dotted;text-underline-offset:3px}" +
-        ".i{--mdc-icon-size:20px;color:#8ab4f8;cursor:pointer}.uitleg{display:none}" +
+        ".i{--mdc-icon-size:20px;color:var(--bp-info,#8ab4f8);cursor:pointer}.uitleg{display:none}" +
         ".ui-scherm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}" +
         ".ui-paneel{width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:12px;background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:0 8px 30px rgba(0,0,0,.5);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--primary-text-color)}" +
         ".ui-kop{display:flex;align-items:center;gap:10px;margin-bottom:10px}.ui-kop b{font-size:15px}.terug{cursor:pointer;color:var(--primary-color);font-size:13px;padding:2px 10px;border:1px solid var(--divider-color);border-radius:14px;user-select:none}" +
@@ -1086,7 +1086,7 @@
       const P = this._P, dagen = this._dagen, maanden = this._maanden || [];
       const css = "<style>.pp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:6px 0 10px}" +
         ".pk{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color);color:var(--primary-text-color);padding:8px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-        ".pk.on{background:#66bb6a;border-color:#66bb6a;color:#0b1220}.tot{border:1px solid var(--divider-color);border-radius:10px;padding:10px 12px;margin-bottom:10px}" +
+        ".pk.on{background:var(--bp-groen,#66bb6a);border-color:var(--bp-groen,#66bb6a);color:#0b1220}.tot{border:1px solid var(--divider-color);border-radius:10px;padding:10px 12px;margin-bottom:10px}" +
         ".tot .k{font-size:12px;color:var(--secondary-text-color);margin-bottom:6px}.bxs{display:flex;flex-wrap:wrap;gap:12px}.bx{flex:1;min-width:110px}.bx .l{font-size:11px;color:var(--secondary-text-color)}.bx .w{font-size:20px;font-weight:700}" +
         ".lb{height:8px;border-radius:4px;background:rgba(148,163,184,.15);overflow:hidden;margin:8px 0 4px;display:flex}.vt{font-size:11px;color:var(--secondary-text-color)}" +
         ".kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.wd{text-align:center;font-size:11px;color:var(--secondary-text-color)}.tls{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}" +
@@ -1104,10 +1104,10 @@
       const som = (l) => l.reduce((x, y) => x + y.v, 0);
       const eurK = (v) => { const g = geld(v); return "<span style='color:" + g.kleur + "'>" + esc(g.txt) + "</span>"; };
       const trend = (v, vorig) => { if (vorig == null) return "<span>•</span>"; const d = v - vorig, drempel = Math.max(0.01, Math.abs(vorig) * 0.05);
-        return Math.abs(d) < drempel ? "<span>=</span>" : d > 0 ? "<span style='color:#66bb6a'>▲</span>" : "<span style='color:#ff9800'>▼</span>"; };
+        return Math.abs(d) < drempel ? "<span>=</span>" : d > 0 ? "<span style='color:var(--bp-groen,#66bb6a)'>▲</span>" : "<span style='color:var(--bp-oranje,#ff9800)'>▼</span>"; };
       const vak = (label, v, max, vorig, dim, onder) => { const w = v != null && max > 0 ? Math.max(Math.abs(v) / max * 100, Math.abs(v) >= 0.005 ? 6 : 0) : 0;
         return "<div class='tl" + (dim ? " dim" : "") + "'><div class='h'>" + (dim ? "<span>•</span>" : trend(v, vorig)) + "<span>" + esc(label) + "</span></div>" +
-          "<div class='bar'><i style='width:" + w + "%;background:" + (v < 0 ? "#ff9800" : "#66bb6a") + "'></i></div><div class='w'>" + (v != null && !dim ? eurK(v) : "–") + "</div><div class='s'>" + esc(onder || "") + "</div></div>"; };
+          "<div class='bar'><i style='width:" + w + "%;background:" + (v < 0 ? "var(--bp-oranje,#ff9800)" : "var(--bp-groen,#66bb6a)") + "'></i></div><div class='w'>" + (v != null && !dim ? eurK(v) : "–") + "</div><div class='s'>" + esc(onder || "") + "</div></div>"; };
       const isoWeek = (dt) => { const x = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate())), dn = x.getUTCDay() || 7; x.setUTCDate(x.getUTCDate() + 4 - dn);
         const jr = x.getUTCFullYear(); return { y: jr, w: Math.ceil(((x - Date.UTC(jr, 0, 1)) / 86400000 + 1) / 7) }; };
       let raster = "";
@@ -1148,7 +1148,7 @@
         ((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : bx(t("Schaduw (zou opleveren)"), eurK(schaduw), "var(--secondary-text-color)")) +  // schaduw alleen tonen als Live uit staat
         
         bx(t("Dit contractjaar"), pk.state && !["unknown", "unavailable"].includes(pk.state) ? eurK(Number(pk.state) || 0) + (pk.attributes && pk.attributes.periode_start ? "<div class='vt'>" + esc(t("sinds") + " " + String(pk.attributes.periode_start).split("-").reverse().join("-")) + "</div>" : "") : "–") + "</div>" +
-        ((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : "<div class='lb'><i style='width:" + (totaal ? Math.abs(live) / totaal * 100 : 0) + "%;background:#66bb6a'></i><i style='flex:1;background:#94a3b8'></i></div>") +
+        ((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : "<div class='lb'><i style='width:" + (totaal ? Math.abs(live) / totaal * 100 : 0) + "%;background:var(--bp-groen,#66bb6a)'></i><i style='flex:1;background:#94a3b8'></i></div>") +
         "<div class='vt'>" + esc(((this._hass.states["switch.batterijplan_live"] || {}).state === "on" ? "" : t("Balk: groen = sturen, grijs = schaduw (totaal sinds de start).") + " ") + t("Kwartieren ontladen / vastgehouden / teruggeleverd:") + " " + (a.kwartieren_ontladen || 0) + " / " + (a.kwartieren_vastgehouden || 0) + " / " + (a.kwartieren_teruggeleverd || 0)) + "</div></div>";
       const voet = "<div class='vt' style='margin-top:8px'>" + esc(t("▲ meer opgeleverd dan de periode ervoor · ▼ minder · = ongeveer gelijk. Balk: opbrengst vergeleken met de beste getoonde periode.")) + "</div>";
       const exp = "<div class='exp'><button data-csv='1'>" + esc(t("Exporteren naar spreadsheet (CSV)")) + "</button><span class='vt' data-csvmsg='1'>" + esc(this._csvMsg || t("Eén regel per dag, sinds de start. Wordt gedownload naar dit apparaat.")) + "</span></div>";
@@ -1176,7 +1176,7 @@
     ":host{display:block;--line:var(--divider-color,#30333c);--muted:var(--secondary-text-color,#9aa0aa);--card2:var(--secondary-background-color,#262932)}" +
     "ha-card{padding:16px 18px 8px;container-type:inline-size}" +
     ".title{font-size:20px;font-weight:700;color:var(--primary-text-color);display:flex;align-items:center;gap:8px;margin-bottom:6px}.title ha-icon{--mdc-icon-size:24px}" +
-    ".i{--mdc-icon-size:20px;color:#8ab4f8;cursor:pointer}.title .i{margin-left:auto}" +
+    ".i{--mdc-icon-size:20px;color:var(--bp-info,#8ab4f8);cursor:pointer}.title .i{margin-left:auto}" +
     ".tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card2);border-radius:12px;padding:4px;gap:4px;margin:6px 0 4px}" +
     ".tab{font:inherit;font-size:14px;border:0;border-radius:9px;background:none;color:var(--muted);padding:8px 6px;cursor:pointer}" +
     ".tab.on{background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600}" +
@@ -1204,7 +1204,7 @@
     ".chip.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);font-weight:600}" +
     ".knoppen{display:flex;gap:8px;flex-wrap:wrap}" +
     ".btn{font:inherit;font-size:13px;border-radius:999px;border:1.5px solid var(--primary-color);background:none;color:var(--primary-text-color);padding:7px 16px;cursor:pointer}" +
-    ".btn:hover{background:color-mix(in srgb,var(--primary-color) 22%,transparent)}.btn.zeker{border-color:#ff9800;background:rgba(255,152,0,.18)}" +
+    ".btn:hover{background:color-mix(in srgb,var(--primary-color) 22%,transparent)}.btn.zeker{border-color:var(--bp-oranje,#ff9800);background:rgba(255,152,0,.18)}" +
     ".val{font-size:14px;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}.val small{display:block;color:var(--muted);font-weight:400;font-size:12px}" +
     ".bk{font-size:12px;color:var(--muted);padding:2px 0 10px}" +
     ".txt{font:inherit;font-size:14px;font-weight:600;border-radius:10px;border:1.5px solid var(--line);background:var(--card2);color:var(--primary-text-color);padding:7px 12px;cursor:pointer;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
@@ -1224,7 +1224,7 @@
     ".ui-paneel p{margin:0 0 8px}.ui-paneel p:last-child,.ui-paneel ul:last-child{margin-bottom:0}.ui-paneel ul{margin:0 0 8px;padding-left:18px}" +
   ".btn.danger{border-color:#ef5350}.btn.danger:hover{background:color-mix(in srgb,#ef5350 18%,transparent)}.btn.dim{opacity:.45}.btn[disabled]{cursor:default}" +
   ".ask{border:1.5px solid #ef5350;border-radius:12px;background:color-mix(in srgb,#ef5350 14%,transparent);padding:14px 16px;margin:4px 0 10px;display:grid;gap:10px;font-size:14px;line-height:1.45}" +
-  ".ask.neutraal{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}.ask p{margin:0}.ask .f{border-top:0;padding:0}.ask .okline{color:#66bb6a}" +
+  ".ask.neutraal{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}.ask p{margin:0}.ask .f{border-top:0;padding:0}.ask .okline{color:var(--bp-groen,#66bb6a)}" +
   ".askbtns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.btn.yes{background:#ef5350;border-color:#ef5350;color:#fff;font-weight:600}.btn.yes[disabled]{opacity:.45}" +
   ".btn.ok{background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600}.tg.rood.on{background:#ef5350}";
   // info text: blank line = new paragraph, "- " lines = list, **bold**
@@ -1355,7 +1355,7 @@
         rij(ic(prima ? "vinkje-cirkel" : "zandloper"), esc(t("Verbruik leren")), leren, "leren") +
         rij(ic(nomIc), esc(t("Nul op de Meter")), nomW, "nom") +
         rij(ic("kalender-klok"), esc(t("Komend kwartier")), kw, "kwartier") +
-        (autoW ? rij(ic("auto"), esc(t("Auto")), autoW, "auto") : "") + this._afwRij(S, ic) + (((S["sensor.batterijplan_pro_fasebewaking"] || {}).attributes || {}).ontlast || []).map((x) => "<div class='r fo'>" + ic("zandloper") + "<span class='n'>" + esc({ en: "Main fuse", de: "Hauptsicherung" }[LANG] || "Hoofdzekering") + "</span><span class='w'><b style='color:#ff9800'>" + esc(x.tekst || "") + "</b></span><span></span></div>").join("") +
+        (autoW ? rij(ic("auto"), esc(t("Auto")), autoW, "auto") : "") + this._afwRij(S, ic) + (((S["sensor.batterijplan_pro_fasebewaking"] || {}).attributes || {}).ontlast || []).map((x) => "<div class='r fo'>" + ic("zandloper") + "<span class='n'>" + esc({ en: "Main fuse", de: "Hauptsicherung" }[LANG] || "Hoofdzekering") + "</span><span class='w'><b style='color:var(--bp-oranje,#ff9800)'>" + esc(x.tekst || "") + "</b></span><span></span></div>").join("") +
         "</div></ha-card>";
       this.shadowRoot.querySelectorAll("[data-info]").forEach((b) => b.addEventListener("click", () => {
         const key = b.dataset.info;

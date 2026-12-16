@@ -10,7 +10,7 @@
     en: { loc: 'en-GB', live: 'Live', schaduw: 'Shadow', strat: '', voorsp: 'forecast', kw: 'Quarter', nu: 'Now', dag: 'Day', trend: 'Trend', opl: 'Earned', vandaag: 'Today', verwacht: 'expected', alb: 'saved so far', gem: 'Average per day', beste: 'Best day', leg: '▲ more than the day before · ▼ less · = about the same (±10 %)', titelL: 'Savings today', legL: 'solid = saved so far · dashed = expected', titelV: 'Value of the battery today', legV: 'solid = until now, at your prices', geen: 'No data yet', wacht: 'Waiting for the plan', act: { L: 'charge from grid', O: 'discharge', H: 'hold', V: 'feed in', Z: 'solar / nothing' } },
     de: { loc: 'de-DE', live: 'Live', schaduw: 'Schatten', strat: '', voorsp: 'Prognose', kw: 'Viertelstunde', nu: 'Jetzt', dag: 'Tag', trend: 'Trend', opl: 'Ertrag', vandaag: 'Heute', verwacht: 'erwartet', alb: 'bisher gespart', gem: 'Durchschnitt pro Tag', beste: 'Bester Tag', leg: '▲ mehr als am Vortag · ▼ weniger · = ungefähr gleich (±10 %)', titelL: 'Ersparnis heute', legL: 'durchgezogen = bisher gespart · gestrichelt = erwartet', titelV: 'Wert der Batterie heute', legV: 'durchgezogen = bis jetzt, zu deinen Preisen', geen: 'Noch keine Daten', wacht: 'Warte auf den Plan', act: { L: 'aus dem Netz laden', O: 'entladen', H: 'halten', V: 'einspeisen', Z: 'Solar / nichts' } }
   };
-  var GROEN = '#66bb6a', ORANJE = '#ff9800',  // PRO: Huisstijl: a plus is green, a minus orange
+  var GROEN = 'var(--bp-groen,#66bb6a)', ORANJE = 'var(--bp-oranje,#ff9800)',  // PRO: Huisstijl: a plus is green, a minus orange
      GRIJS = 'var(--secondary-text-color)';
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tx(c) { return TXT[(c && c.taal) || window.__bppLang || 'nl'] || TXT.nl; }
@@ -169,4 +169,18 @@
     if (!customElements.get(x[0])) customElements.define(x[0], x[1]);
     window.customCards = window.customCards || []; window.customCards.push({ type: x[0], name: x[2], description: 'Proefkaart compact hoofdscherm' });
   });
+})();
+
+// (1.0.9) the cards start by themselves: a dashboard opened while this file was still loading shows an error card for each card of Pro, and Home Assistant does not always try again. Ask those cards to rebuild a few times.
+(function () {
+  if (typeof document === 'undefined' || !document.querySelector || !document.querySelector('home-assistant')) return;
+  const rescue = root => {
+    root.querySelectorAll('hui-error-card').forEach(el => {
+      let cfg = '';
+      try { cfg = JSON.stringify(el._config || el.config || {}); } catch (e) { /* not readable: leave it */ }
+      if (/batterijplan(pro|-pro2)-/.test(cfg)) el.dispatchEvent(new Event('ll-rebuild', { bubbles: true, composed: true }));
+    });
+    root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) rescue(el.shadowRoot); });
+  };
+  [300, 1000, 2500, 5000, 10000].forEach(ms => setTimeout(() => rescue(document), ms));
 })();
