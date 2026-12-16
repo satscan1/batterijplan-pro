@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.0.8*
+*Versie 1.0.9*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -49,14 +49,14 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit (experiment)"></p>
 
-## Nieuw in 1.0.8
+## Nieuw in 1.0.9
 
-- Nieuw: meer batterijen worden herkend en gestuurd: EcoFlow STREAM, MyGrid ModuleTwo, Homevolt en GoodWe (beperkt: laden en ontladen op vaste snelheid, vermogen niet instelbaar).
-- Gewijzigd: de tabel met bronnen toont de echte prijsbron; de app die de laadsessie levert heet EV-Control Pro; de schakelaar in het venster Laadpaal / auto heeft een gewone naam; de veiligheidsmarge heeft een (i).
-- Nieuw: het venster Capaciteit heeft een keuze uit dagen, weken, maanden, kwartalen of een jaar, tegels per periode en een export van elke bewaarde dag (CSV). Pro leert ook al voordat de batterij er is.
-- Hersteld: de regel "EMS beschikbaar" blijft binnen het venster Sensoren; na het kiezen van de versie van een Venus E is de vraag weg.
+- Hersteld: na een herstart of update starten de kaarten vanzelf.
+- Hersteld: prijzen: de eigen inkoopprijssensor telt ook voor de komende kwartieren, een verwachting telt nooit als prijs, en zonder prijs voor vandaag meldt Pro dat. Het rapport toont welke prijsbron wordt gelezen.
+- Hersteld: betere besturing voor de integratie voor veel merken (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN); een later toegevoegde batterij wordt opgepakt; een sensor die alleen "aangesloten" betekent wordt niet voorgesteld bij "Auto laadt".
+- Verbeterd: beter leesbaar in het lichte thema, acties in het verleden blijven zichtbaar, een duidelijkere "Nu"-lijn; het venster Capaciteit is breder, een dag telt vanaf 80 %, terugkijken tot 3 jaar.
 
-Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.8.md) (Engels).
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.9.md) (Engels).
 
 ## Installatie
 
