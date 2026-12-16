@@ -290,3 +290,17 @@
   window.customCards = window.customCards || [];
   window.customCards.push({ type: 'batterijplanpro-piek', name: 'Batterijplan Pro piek', description: 'Vlaanderen: piek deze maand en maandpieken' });
 })();
+
+// (1.0.9) the cards start by themselves: a dashboard opened while this file was still loading shows an error card for each card of Pro, and Home Assistant does not always try again. Ask those cards to rebuild a few times.
+(function () {
+  if (typeof document === 'undefined' || !document.querySelector || !document.querySelector('home-assistant')) return;
+  const rescue = root => {
+    root.querySelectorAll('hui-error-card').forEach(el => {
+      let cfg = '';
+      try { cfg = JSON.stringify(el._config || el.config || {}); } catch (e) { /* not readable: leave it */ }
+      if (/batterijplan(pro|-pro2)-/.test(cfg)) el.dispatchEvent(new Event('ll-rebuild', { bubbles: true, composed: true }));
+    });
+    root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) rescue(el.shadowRoot); });
+  };
+  [300, 1000, 2500, 5000, 10000].forEach(ms => setTimeout(() => rescue(document), ms));
+})();

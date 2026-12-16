@@ -14,7 +14,7 @@
   TXT.nl.nKop = 'Aantekening'; TXT.nl.nAuto = 'kwartieren met de auto aan de lader (Nul op de Meter ontlaadt daar niet voor de auto)'; TXT.nl.nGat = 'kwartieren zonder volledige vergelijking (batterij of meting onbekend)';
   TXT.en.nKop = 'Note'; TXT.en.nAuto = 'quarters with the car on the charger (Zero Grid does not discharge for the car)'; TXT.en.nGat = 'quarters without a full comparison (battery or measurement unknown)';
   TXT.de.nKop = 'Hinweis'; TXT.de.nAuto = 'Viertelstunden mit dem Auto an der Ladestation (Null am Zähler entlädt dafür nicht)'; TXT.de.nGat = 'Viertelstunden ohne vollständigen Vergleich (Batterie oder Messung unbekannt)';
-  var GROEN = '#66bb6a', ORANJE = '#ff9800';  // PRO: Huisstijl: a plus is green, a minus orange
+  var GROEN = 'var(--bp-groen,#66bb6a)', ORANJE = 'var(--bp-oranje,#ff9800)';  // PRO: Huisstijl: a plus is green, a minus orange
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   class BatterijplanDagCard extends HTMLElement {
     setConfig(c) {
@@ -118,4 +118,18 @@
   if (!customElements.get('batterijplan-pro2-dag-card')) customElements.define('batterijplan-pro2-dag-card', BatterijplanDagCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: 'batterijplan-pro2-dag-card', name: 'Batterijplan vandaag', description: 'Al bespaard, nog te verwachten en dagtotaal voor de kalenderdag' });
+})();
+
+// (1.0.9) the cards start by themselves: a dashboard opened while this file was still loading shows an error card for each card of Pro, and Home Assistant does not always try again. Ask those cards to rebuild a few times.
+(function () {
+  if (typeof document === 'undefined' || !document.querySelector || !document.querySelector('home-assistant')) return;
+  const rescue = root => {
+    root.querySelectorAll('hui-error-card').forEach(el => {
+      let cfg = '';
+      try { cfg = JSON.stringify(el._config || el.config || {}); } catch (e) { /* not readable: leave it */ }
+      if (/batterijplan(pro|-pro2)-/.test(cfg)) el.dispatchEvent(new Event('ll-rebuild', { bubbles: true, composed: true }));
+    });
+    root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) rescue(el.shadowRoot); });
+  };
+  [300, 1000, 2500, 5000, 10000].forEach(ms => setTimeout(() => rescue(document), ms));
 })();
