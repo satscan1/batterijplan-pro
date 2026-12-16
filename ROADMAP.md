@@ -2,8 +2,6 @@
 
 This list shows what is planned. When a release is out, finished items move to the [CHANGELOG](CHANGELOG.md).
 
-## Next release (1.0.9)
-
 ## Later
 
 - After 1.0.8: the window Capacity (experiment) gets the build of the window Yield (suite rule for the overview of costs and yield). At the top period buttons Days/Weeks/Months/Quarters/Year. Below them the totals of the chosen period (needed, available, earned, possible, used, optimum). Then a calendar with compact tiles per day/week/month (arrow, a small bar of needed against available, "fits easily"/"too small"). At the bottom "Export to spreadsheet (CSV)" over all kept days (KEEP_DAYS, about 5 years). The chart available/needed/ideal stays at the top and follows the chosen period.

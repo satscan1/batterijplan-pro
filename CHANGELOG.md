@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.9 — 16-12-2026
+- Fix: after a restart of Home Assistant or an update the cards start by themselves; the message "Configuration error" no longer stays until you press Ctrl-R.
+- Fix: the own purchase price sensor now also counts for the coming quarters, not only for the past.
+- Fix: a price forecast never counts as a price.
+- Fix: a price source without a price for the current quarter is not used as a reserve. When there is no price for today, Pro says so (briefing, (i) at the price, report and a message) and never shows a later day as now.
+- New: the report and the (i) at the price show which price source is read, with its first and last quarter.
+- Fix: the batteries of the integration that serves many brands (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN) are steered with the signed set point (plus charges, minus discharges), or else with the direction choice and the power slider. A hand-back writes 0 W and puts your work mode back.
+- Fix: a battery that appears after Pro has started is picked up: Pro loads again by itself.
+- Fix: a sensor that only means "connected" is not proposed for "Car charges", and a warning appears when one is set.
+- Improvement: the cards are easier to read on a light theme, actions in the past stay visible in a muted colour and the "Now" line is clearer.
+- Improvement: the window Capacity is as wide as the window Earnings, a day counts from 80 % of its quarters, and on screen you look back at most 3 years (about 5 years are kept and exported).
+- New: the manual answers "How does Pro find my batteries?".
+
 ## 1.0.8 — 15-12-2026
 - New: more batteries are recognised and steered: EcoFlow STREAM (the set point and the control mode), MyGrid ModuleTwo over MQTT (a set point in W, always 0 when Pro hands it back), Homevolt (local mode, battery mode and power) and GoodWe (limited: charging and discharging at a fixed speed, power cannot be set). Anker SOLIX with a signed set point is found too. The brands that sell a Fox ESS inverter under their own name were recognised already.
 - Change: the app that publishes the charging session is called "EV-Control Pro" in every text you see. The table of the sources shows the real price source (the EMS, Nord Pool or the sensor itself) instead of always "Nord Pool".
