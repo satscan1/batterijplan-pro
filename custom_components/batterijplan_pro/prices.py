@@ -350,6 +350,17 @@ def price_divisor(attrs: dict[str, Any]) -> float:
     return 1.0
 
 
+FORECAST_ATTRS = ("forecast", "forecasts")  # (1.0.9) a forecast is never a price; only the price list of Zonneplan carries this name
+
+
+def price_list(attrs: dict[str, Any], a: str) -> list[Any]:
+    """The rows of one list attribute that may count as prices: of a forecast attribute only the rows in the Zonneplan layout."""
+    lst = attrs.get(a)
+    if not isinstance(lst, (list, tuple)):
+        return []
+    return [e for e in lst if a not in FORECAST_ATTRS or (isinstance(e, dict) and _zonneplan_value(e) is not None)]
+
+
 def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
     """Price (EUR/kWh) per quarter start from the price list of any sensor that carries one in an attribute (the Nord Pool layout ``raw_today`` / ``raw_tomorrow`` and the
     other layouts of ``LIST_ATTRS``): entries {start, end, value}. The tomorrow list only counts when ``tomorrow_valid`` is not false. 15-minute and 60-minute data both work:
@@ -357,15 +368,15 @@ def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
     div = price_divisor(attrs)
     pair: tuple[str, ...] = ()
     for cand in LIST_ATTRS:
-        if any(isinstance(attrs.get(a), (list, tuple)) and attrs.get(a) for a in cand):
+        if any(price_list(attrs, a) for a in cand):
             pair = cand
             break
     be = not pair and be_layout(attrs)
     if be:
         pair = ("today", "tomorrow")
-    lists = [attrs.get(pair[0])] if pair else []
+    lists = [price_list(attrs, pair[0])] if pair else []
     if len(pair) > 1 and attrs.get("tomorrow_valid") is not False:
-        lists.append(attrs.get(pair[1]))
+        lists.append(price_list(attrs, pair[1]))
     rows: list[tuple[float, float | None, float]] = []
     for lst in lists:
         for e in lst if isinstance(lst, (list, tuple)) else []:
@@ -394,6 +405,14 @@ def nordpool_prices(attrs: dict[str, Any]) -> dict[int, float]:
     return list_prices(attrs)
 
 
+def own_fill(m: PriceModel, raw: dict[int, float] | None) -> dict[int, float]:
+    """(1.0.9) The listed prices plus, for a quarter the price source does not have, the price of the own purchase price sensor (all-in: worked back to the basis of the price model)."""
+    raw = dict(raw or {})
+    if m.contract == CONTRACT_DYNAMIC and m.own_buy:
+        raw.update(to_basis({t: v for t, v in m.own_buy.items() if t not in raw}, "all-in", m))
+    return raw
+
+
 def price_series(m: PriceModel, now_ts: float, raw: dict[int, float] | None = None,
                  solar_at: Callable[[int], bool] | None = None) -> list[tuple[int, float, float]]:
     """[(t, buy, sell)] for every quarter from now to the end of the known price window.
@@ -410,7 +429,8 @@ def price_series(m: PriceModel, now_ts: float, raw: dict[int, float] | None = No
             out.append((t, b, s))
             t += QUARTER
         return out
-    ts = set(raw or {}) | (set(m.own_buy) & set(m.own_sell) if m.own_buy and m.own_sell else set())  # (1.0.1) with both own sensors a quarter needs no market price
+    raw = own_fill(m, raw)  # (1.0.9) the own purchase price sensor alone is enough for a quarter
+    ts = set(raw) | (set(m.own_buy) & set(m.own_sell) if m.own_buy and m.own_sell else set())  # (1.0.1) with both own sensors a quarter needs no market price
     for t in sorted(ts):
         if t0 <= t < t0 + 36 * 3600:
             b, s = prices_at(m, t, (raw or {}).get(t), sol(t))
@@ -430,7 +450,8 @@ def sell_solar_map(m: PriceModel, now_ts: float, raw: dict[int, float] | None, s
     t0 = quarter_start(now_ts)
     sol = solar_at or (lambda _t: False)
     out: dict[int, float] = {}
-    for t in sorted(raw or {}):
+    raw = own_fill(m, raw)
+    for t in sorted(raw):
         if t0 <= t < t0 + 36 * 3600:
             _, s, f = prices_split(m, t, raw[t], sol(t))
             if f != s:

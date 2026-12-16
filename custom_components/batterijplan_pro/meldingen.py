@@ -335,7 +335,10 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
     ok = actie == "herstel"
     nm = info.get("naam") or key.split(":", 1)[-1].upper()
     nom = NOM[lg]
-    if key == "bron:zon_mist":
+    if key == "bron:prijs":  # (1.0.9) no prices for today
+        titel = {"nl": ("Pro: geen prijzen voor vandaag", "Pro: de prijzen zijn er weer"), "en": ("Pro: no prices for today", "Pro: the prices are back"), "de": ("Pro: keine Preise für heute", "Pro: die Preise sind wieder da")}[lg][ok]
+        tekst = {"nl": "Pro heeft weer prijzen en maakt een plan.", "en": "Pro has prices again and makes a plan.", "de": "Pro hat wieder Preise und macht einen Plan."}[lg] if ok else str((info.get("tekst") or {}).get(lg) or "")
+    elif key == "bron:zon_mist":
         pre = "mist_ok" if ok else "mist"
         titel, tekst = t[pre + "_t"], t[pre]
     elif soort == "bron":

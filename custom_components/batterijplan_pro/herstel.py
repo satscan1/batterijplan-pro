@@ -33,13 +33,18 @@ def _timed(ext: Any) -> bool:
     return ext is not None and ext.schrijfwijze == "dienst" and ext.diensten.get("stop") == profielen.PASSIVE_SERVICE
 
 
+def _hub(ext: Any) -> bool:
+    """(1.0.9) A battery whose every power command switches the work mode by itself: only the work mode is kept (never a set point), and it is always written after the 0 W."""
+    return ext is not None and ext.profiel == profielen.HUB_KEY
+
+
 # the mode the timed command puts the battery in: never kept (Pro cannot tell its own from another one, and it ends by itself)
 TIMED_MODE = "passive"
 
 
 def controls(ctl: dict[str, Any], ext: Any) -> dict[str, str]:
     """entity id -> role of every control of this unit Pro may overwrite (``ext``: a battery of another brand than Marstek, else ``ctl`` of the control map)."""
-    src, roles = (ext.ctl, ("ctl_work_mode",) if _timed(ext) else ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
+    src, roles = (ext.ctl, ("ctl_work_mode",) if _timed(ext) or _hub(ext) else ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
     return {str(src[r]): r for r in roles if src.get(r) and str(src[r]).split(".", 1)[0] in ("number", "select", "switch")}
 
 
@@ -123,7 +128,7 @@ class Book:
                 role = roles.get(eid)
                 if role is None or state(eid) in BAD:
                     continue
-                if not _differs(eid, state(eid), kept) and not _timed(ext.get(u)):  # a timed command: the integration reads the mode only every 5th poll (about 5 minutes), so the mode shown can still be the old one: always written
+                if not _differs(eid, state(eid), kept) and not _timed(ext.get(u)) and not _hub(ext.get(u)):  # a timed command: the integration reads the mode only every 5th poll (about 5 minutes), so the mode shown can still be the old one: always written
                     covered.add(eid)
                     continue
                 a = (attrs(eid) if attrs else None) or {}

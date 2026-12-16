@@ -197,7 +197,8 @@ VICTRON_REG = Reg(("victron_gx", "victron"), "", False, ("soc", "power"), {  # t
 HUB_REG = Reg(("aecc_battery",), "", False, ("soc", "power"), {
     "soc": _k("sensor", "battery_soc"), "power": _k("sensor", "battery_power"), "energy_in": _k("sensor", "energy_charged"), "energy_out": _k("sensor", "energy_discharged"),
     "cutoff": _k("number", "discharge_limit"), "soc_max_batt": _k("number", "charge_limit"),
-    "ctl_setpoint_w": _k("number", "power_setpoint"), "ctl_work_mode": _k("select", "work_mode")})
+    "ctl_setpoint_w": _k("number", "signed_power_setpoint", "power_setpoint"), "ctl_direction": _k("select", "battery_direction"),  # (1.0.9) the signed set point first; without it the direction and the unsigned slider
+    "ctl_work_mode": _k("select", "work_mode")})
 HUB_KEY = "hub_batterij"
 # Profiles round 1: recognised by the platform and the fixed keys of the entities (translation key, end of the unique id or original name), never by a name.
 ECOFLOW_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "ctl_setpoint_w"), {  # the local Modbus integration of EcoFlow (STREAM, PowerOcean): the key is the register
@@ -257,7 +258,7 @@ PROFILES_OTHER: tuple[Profile, ...] = (
             opties={"charge": "eco_charge", "discharge": "eco_discharge", "stop": "general"}, teken_batterijvermogen="onbekend",
             bijzonderheden="Limited: only the select Inverter operation mode (general, eco_charge, eco_discharge): charging and discharging at a fixed speed, the power cannot be set; only per quarter. The sign of the battery power is not given: the power is not read."),
     Profile(key=HUB_KEY, merk="hub", merk_label="Generic", model="battery", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"voltdeer|sunpura|lunergy|solarcube|tsun", registry=HUB_REG, bron=_O,
-            opties={"sturen": "Custom/Manual", "los": "Self-Consumption (AI)"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
+            opties={"sturen": "Custom / Manual", "los": "Self-Consumption (AI)", "charge": "Charge", "discharge": "Discharge"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="Set point number (plus = charging, minus = discharging, 0 = rest) and a work mode that Pro keeps before the first command and puts back exactly."),
     Profile(key="solis", merk="solis", merk_label="Solis", model="Solis", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"solis", ronde=2, bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
             bijzonderheden="No entity keys are known: the user chooses the entities."),

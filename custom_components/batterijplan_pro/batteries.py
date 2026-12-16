@@ -374,6 +374,12 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
                 keys = reg.roles[role][1]
                 cands = [str(e["entity_id"]) for _rank, e in sorted(((_key_rank(keys, e), e) for r, e in items if r == role), key=lambda x: (x[0], str(x[1]["entity_id"])))]  # the first key of the profile first
                 got[role] = next((c for c in cands if usable(c)), cands[0] if cands else None)
+            if reg is profielen.HUB_REG and got.get("ctl_setpoint_w"):  # (1.0.9) the signed set point needs no direction; the unsigned slider only works with one
+                uid = next((str(e.get("unique_id") or "") for _r, e in items if e["entity_id"] == got["ctl_setpoint_w"]), "")
+                if uid.endswith("signed_power_setpoint"):
+                    got["ctl_direction"] = None
+                elif not got.get("ctl_direction"):
+                    got["ctl_setpoint_w"] = None
             if not all(got.get(r) for r in reg.require):
                 continue
             text = " ".join(str(d.get(k) or "") for k in ("model", "name_by_user", "name")) + " " + str(got.get("soc") or "")
