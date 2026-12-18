@@ -1,0 +1,112 @@
+"""Fill the gap after a restart or an update from the history of Home Assistant .
+
+Only what the recorder has: a value that cannot be found stays empty. Nothing here is settled or valued: the money comparison (the shadow book) is not touched. The result is only used to draw the lines
+of the charts: the points of the last 30 minutes (Meters, Batteries) and the stored energy and solar power per quarter of the last 24 hours (the big chart).
+A series is a list of ``(timestamp, value)`` sorted by time, the value held from its moment until the next one.
+"""
+from __future__ import annotations
+
+from bisect import bisect_right
+from typing import Any
+
+QUARTER = 900
+BUCKET_S = 10
+DREMPEL_KWH = 0.03  # a change of the stored energy in a quarter smaller than this is no charging or discharging
+MAX_AGE_S = 6 * 3600  # a held value older than this is no value (the sensor was away)
+IDLE_W = 50.0
+
+
+def waarde(serie: list[tuple[float, float]], t: float) -> float | None:
+    """The value that holds at moment ``t`` (the last one at or before it), None when there is none or it is too old."""
+    if not serie:
+        return None
+    i = bisect_right([x[0] for x in serie], t) - 1
+    if i < 0 or t - serie[i][0] > MAX_AGE_S:
+        return None
+    return serie[i][1]
+
+
+def gemiddeld(serie: list[tuple[float, float]], t0: float, t1: float) -> float | None:
+    """The mean over ``t0`` to ``t1``, weighted by time (a value counts from its moment until the next one); None when nothing is known in that time."""
+    if not serie or t1 <= t0:
+        return None
+    tijden = [x[0] for x in serie]
+    som = secs = 0.0
+    t = t0
+    i = bisect_right(tijden, t0) - 1
+    while t < t1:
+        nxt = tijden[i + 1] if i + 1 < len(tijden) else t1
+        eind = min(max(nxt, t), t1)
+        w = serie[i][1] if i >= 0 and t - serie[i][0] <= MAX_AGE_S else None
+        if w is not None and eind > t:
+            som += w * (eind - t)
+            secs += eind - t
+        t = eind if eind > t else t1
+        i += 1
+    return som / secs if secs > 0 else None
+
+
+def reeks(states: list[Any], factor_kw: bool = True) -> list[tuple[float, float]]:
+    """From the states of the recorder (objects with ``state``, ``last_updated`` and ``attributes``) to a series in W (kW times 1000); unknown values are left out."""
+    out: list[tuple[float, float]] = []
+    for s in states or []:
+        try:
+            v = float(s.state)
+        except (TypeError, ValueError):
+            continue
+        if v != v or v in (float("inf"), float("-inf")):
+            continue
+        unit = str((getattr(s, "attributes", None) or {}).get("unit_of_measurement") or "").lower()
+        out.append((float(s.last_updated.timestamp()), v * 1000.0 if factor_kw and unit == "kw" else v))
+    return sorted(out)
+
+
+def _stand(p: float | None) -> str | None:
+    if p is None:
+        return None
+    return "laden" if p >= IDLE_W else "ontladen" if p <= -IDLE_W else "rust"
+
+
+def live_punten(net: list, zon: list | None, eenheden: list[list], van: float, tot: float) -> list[list[Any]]:
+    """Points like those of ``live.History`` between ``van`` and ``tot``, one per 10 seconds: ``[ts, net, sol, use, bat, doel, [unit power], geen_doel, regel, [stand], bato, [asked], modus]``.
+    ``eenheden``: the power series per unit (+ charging). A point without a grid value is left out. The house use is grid + solar - battery (the car is part of it: not known here)."""
+    out: list[list[Any]] = []
+    t = int(van // BUCKET_S + 1) * BUCKET_S
+    while t <= tot:
+        n = gemiddeld(net, t - BUCKET_S, t)
+        if n is not None:
+            z = gemiddeld(zon, t - BUCKET_S, t) if zon is not None else None
+            ps = [gemiddeld(s, t - BUCKET_S, t) for s in eenheden]
+            bat = sum(ps) if ps and all(p is not None for p in ps) else (0.0 if not ps else None)
+            use = None if bat is None or (zon is not None and z is None) else max(n + max(z or 0.0, 0.0) - bat, 0.0)
+            r = lambda v: None if v is None else round(v)  # noqa: E731
+            out.append([float(t), r(n), r(z), r(use), r(bat), None, [r(p) for p in ps], 0, None, [_stand(p) for p in ps], None, [], None])
+        t += BUCKET_S
+    return out
+
+
+def _niveau(soc: dict[str, list], cap: dict[str, float], t: float) -> float | None:
+    """The stored kWh at moment ``t``: capacity x state of charge of every unit, only when all are known."""
+    socs = {k: waarde(x, t) for k, x in soc.items()}
+    if socs and all(v is not None and 0 <= v <= 100 and cap.get(k, 0) > 0 for k, v in socs.items()):
+        return round(sum(cap[k] * float(v) / 100.0 for k, v in socs.items()), 3)
+    return None
+
+
+def kwartieren(zon: list | None, soc: dict[str, list], cap: dict[str, float], t0: int, t1: int, bestaand: set[int]) -> dict[int, dict[str, float | None]]:
+    """For every quarter from ``t0`` up to ``t1`` that is not in ``bestaand``: ``rl`` (stored kWh at its start: the sum of capacity x state of charge of every unit, only when all are known),
+    ``kw`` (the mean solar power of the quarter in kW) and ``ra`` (what the battery did, from the change of the stored kWh to the next quarter: L charging, O discharging, none when it is about the
+    same or not known). A quarter with neither ``rl`` nor ``kw`` is left out."""
+    out: dict[int, dict[str, float | None]] = {}
+    t = (t0 // QUARTER) * QUARTER
+    while t < t1:
+        if t not in bestaand:
+            rl = _niveau(soc, cap, t)
+            z = gemiddeld(zon, t, t + QUARTER) if zon is not None else None
+            kw = None if z is None else round(max(z, 0.0) / 1000.0, 3)
+            if rl is not None or kw is not None:
+                na = _niveau(soc, cap, t + QUARTER) if rl is not None else None
+                ra = None if na is None else ("L" if na - rl > DREMPEL_KWH else "O" if rl - na > DREMPEL_KWH else None)
+                out[t] = {"rl": rl, "kw": kw, "ra": ra}
+        t += QUARTER
+    return out

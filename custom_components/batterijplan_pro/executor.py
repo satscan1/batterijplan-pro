@@ -52,6 +52,7 @@ class UnitState:
     can_charge_w: float | None = None  # what it takes now when charging (asked W; wear.Edges: measured below what was asked); None = its rated power
     can_discharge_w: float | None = None  # the same for discharging
     ongeldig: bool = False  # (29-11-2026) a value of this unit cannot be used for longer than engine.ONGELDIG_NA_S: it counts as 0 W, is asked to stop and is left out of every limit and total
+    cutoff_piek: float | None = None  # % the lowest level WITHOUT the reserve: only peak shaving (Flanders, rule on) may discharge down to it; None = no reserve or no peak rule
 
 
 @dataclass
@@ -77,6 +78,7 @@ class ExecInput:
     proef: tuple[str, float] | None = None  # (25-11-2026) the test step for the reaction time (reactietijd.py): (unit, W more charge); only while Pro steers
     nom_stil: bool = False  # (25-11-2026) the regulator waits (during a test step and just after it): the set-point stays
     ev_huis_w: float | None = None  # (punt 16) the car charges and the user chose "house from the battery": the most that may be discharged (house without the car, less a margin); None = nothing
+    ev_bat_w: float | None = None  # the car takes part of its energy from the home battery now (experiment on, Pro steers, quarter released): the most that may be discharged (house use now + the released power); None = the rule as before
     ontlast: dict[str, float] | None = None  # units that relieve their phase now (fasegrens.py): W asked (+ charge, - discharge, 0 stop); it goes before the plan and every rule
 
 
@@ -268,7 +270,10 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         # ): like zero on the meter, the battery charges until the grid is near zero, within its charge power and until it is full. Only a full battery (or one that
         # cannot charge) lets the surplus go. Without the regulator (NOM off) the plan decides and a hold stays at rest.
         if mode == "stand_by":
-            u = absorb()
+            if pt.get("terug"):  # (1.1.0, hidden option zon_terug_ochtend) the plan sells the morning surplus on purpose: the battery stays at rest; the engine turns this off at once when the sun disappoints
+                reasons.append("zon_terug")
+            else:
+                u = absorb()
     else:  # zelfverbruik
         u = regulate() if use_nom else plan_w
         reasons.append("nom" if use_nom else "zelfverbruik")
@@ -284,7 +289,14 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
 
     # the car charges: the battery does not discharge into it. Plan: charging from the grid pauses, selling pauses, self-consumption only charges
     # with surplus. Peak shaving below may still step in above the limit.
-    if inp.ev_charging and mode != "laden_zon":
+    auto_bat = False
+    if inp.ev_bat_w is not None and steering and mode in ("verkopen", "stand_by", "zelfverbruik"):  # (1.1.0) the car from the home battery: the house first, then the car, never more than the limit, never feeding in for it
+        cap_w = max(float(inp.ev_bat_w), 0.0)
+        u = regulate() if use_nom else -cap_w
+        u = max(u, -cap_w)
+        mode, auto_bat = "zelfverbruik", True
+        reasons.append("auto_uit_batterij")
+    if inp.ev_charging and mode != "laden_zon" and not auto_bat:
         paused = False
         if mode == "laden_net" and source == "plan":
             mode, u, paused = "stand_by", absorb(), True
@@ -352,10 +364,14 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     if steering and nominfo is not None:
         reg.apply(u)  # (23-11-2026) what the limits left of the set-point goes back to the regulator: it continues from it and its running sum does not wind up behind a limit
     intent = Intent(mode=mode, source=source, setpoint_w=round(u, 1), reasons=reasons, nom=nominfo)
-    _units = spread(u, inp.units, inp.soc_max, floor_for=(lambda x: sell_floor(x, s)) if mode == "verkopen" else None, stage=inp.stage, now=inp.now_ts, since=inp.unit_since, idle=inp.unit_idle,
+    sp_units = inp.units
+    if "afnamegrens" in reasons and any(x.cutoff_piek is not None for x in inp.units):  # peak shaving goes first and may use the reserve: for this moment the units go down to their lowest level without it
+        sp_units = [dataclasses.replace(x, cutoff=x.cutoff_piek) if x.cutoff_piek is not None else x for x in inp.units]
+        reasons.append("piek_reserve")
+    _units = spread(u, sp_units, inp.soc_max, floor_for=(lambda x: sell_floor(x, s)) if mode == "verkopen" else None, stage=inp.stage, now=inp.now_ts, since=inp.unit_since, idle=inp.unit_idle,
                           relay_wait=nominfo is not None and grid is not None and soc is not None and not ({"soc_boven", "soc_onder", "soc_onbekend", "geen_netmeting", "regel_ontladen", "regel_laden", "regel_terugleveren", "afnamegrens", "exportgrens"} & set(reasons)))
     if steering and inp.proef is not None:
-        _units = proefstap(_units, inp.proef, inp.units)
+        _units = proefstap(_units, inp.proef, sp_units)
         if any(uc.why == "proefstap" for uc in _units):
             reasons.append("proefstap")
     intent.units = _units

@@ -9,6 +9,17 @@ afwezig:
       selector:
         date:
 
+afwezig_achteraf:
+  fields:
+    van:
+      required: true
+      selector:
+        date:
+    tot:
+      required: false
+      selector:
+        date:
+
 afwezig_stop:
 
 apparaten:

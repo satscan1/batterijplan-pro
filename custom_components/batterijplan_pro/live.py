@@ -164,6 +164,15 @@ class History:
         self.gevraagd = list(asked or [])
         self._row()
 
+    def voorvullen(self, punten: list[list[Any]], now: float) -> int:
+        """Put points from the history of Home Assistant in front of the points that are there: only the time before the first own point, and not older than the history kept.
+        Returns how many were added."""
+        eerste = self.pts[0][0] if self.pts else now + 1
+        nieuw = [list(p) for p in punten if now - HIST_S <= p[0] < eerste - BUCKET_S / 2]
+        for p in reversed(nieuw):
+            self.pts.appendleft(p)
+        return len(nieuw)
+
     def rows(self) -> list[list[Any]]:
         return [list(p) for p in self.pts]
 

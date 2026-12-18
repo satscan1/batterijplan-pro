@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.0.9"
+VERSION = "1.1.0"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -98,6 +98,8 @@ CONF_SPREAD_AUTO = "prijsverschil_auto"  # on (default): Pro itself sets the lea
 SPREAD_FLOOR_CT = 2.0  # ct per delivered kWh that must be left after the loss of charging and discharging
 SPREAD_LEARNING = False  # the nightly replay that learned the price difference does not run
 CONF_MARGIN = "marge"  # kWh kept in reserve on top of the lowest level
+CONF_RESERVE_MODE = "reserve_modus"  # "vast" (the number is the reserve, as before) or "dynamisch" (every evening at the start of the off-peak hours Pro sets the reserve for the night and the next day from the sun expected tomorrow)
+RESERVE_MODES = ["vast", "dynamisch"]
 CONF_RESERVE_KWH = "minimale_reserve_kwh"  # kWh that the batteries together always keep available (0 = off); Pro spreads it over the batteries (battery.apply_reserve)
 # contract
 CONF_CONTRACT = "contract_soort"
@@ -216,7 +218,7 @@ CONF_FIRST_DONE = "eerste_klaar"  # (12-12-2026, punt 15) False = a new installa
 CONF_LAYOUT = "opzet_naar_behoefte"  # (12-12-2026, punt 15) True = a new installation: settings and sensors only for the batteries that are there (no empty second battery). Missing = as before
 CONF_SETUP_DONE = "setup_done"  # the first start in the panel is finished (a missing value counts as finished: entries made before the first start existed)
 CONF_WEAR_ROTATION = "slijtage_wissel"  # how often the unit that leads changes: "dag" (default) or "week" 
-CONF_EXP_CAPACITY = "experiment_capaciteit"  # show the experiment Capaciteit (button in the menu); the feature itself keeps working 
+CONF_EXP_AUTO = "experiment_auto_thuisbatterij"  # the experiment Auto uit thuisbatterij: the button in the menu, and on + Pro on Steer = the home battery really discharges for the car 
 CONF_EXP_WEAR = "experiment_slijtage"  # show the experiment Slijtage verdelen (tile in Instellingen)
 CONF_NOM_HIST = "nom_uurgeschiedenis"  # hour history of Nul op de Meter quality 
 CONF_WEAR_CT = "slijtage_ct"  # wear in ct per kWh as the user fills it in (0 = none): added to the floor with "Slijtage meerekenen" on and no measured values of Marstek Capacity Monitor
@@ -295,7 +297,7 @@ DEFAULTS: dict[str, object] = {
     **{unit_opt(u, f): 0 for u in UNIT_KEYS for f in UNIT_FIELDS if f != "standby_w"},  # (rendement: 0 = automatic)
     **{k: "weet_niet" for k in PHASE_UNIT_KEYS.values()},
     **{unit_opt(u, "standby_w"): STANDBY_W_MARSTEK for u in UNIT_KEYS},  # standby use of a unit (W): what a resting battery draws is filtered out of the measured power (0 = no filter); 25 W for the Marstek units
-    CONF_DEFAULT_POWER: 2500, CONF_ROUND_TRIP: 85, CONF_MIN_SPREAD: 10, CONF_SPREAD_AUTO: True, CONF_MARGIN: 0.3, CONF_RESERVE_KWH: 0.0,
+    CONF_DEFAULT_POWER: 2500, CONF_ROUND_TRIP: 85, CONF_MIN_SPREAD: 10, CONF_SPREAD_AUTO: True, CONF_MARGIN: 0.3, CONF_RESERVE_KWH: 0.0, CONF_RESERVE_MODE: "vast",
     CONF_CONTRACT: CONTRACT_DYNAMIC, CONF_TARIFF: TARIFF_SINGLE, CONF_PRICE_FIXED: 0.30, CONF_PRICE_DAY: 0.35, CONF_PRICE_NIGHT: 0.25,
     CONF_FEED_IN_PRICE: 0.0,
     CONF_VAT: 21.0, CONF_PRICE_FACTOR: 1.0, CONF_PRICE_FACTOR_FEED: 1.0, CONF_STORAGE_FEE: 0.0, CONF_FEED_IN_FEE: 0.02, CONF_FEED_IN_BONUS: 10.0, CONF_BONUS_FROM: 8, CONF_BONUS_TO: 17, CONF_BONUS_AUTO: False,
@@ -307,7 +309,7 @@ DEFAULTS: dict[str, object] = {
     CONF_RULE_CHARGE: True, CONF_RULE_DISCHARGE: True, CONF_RULE_HOLD: True, CONF_RULE_FEED_IN: True,
     CONF_RULE_PEAK: True, CONF_RULE_EV: True, CONF_EV_HOUSE: "niet_ontladen", CONF_AWAY_FROM: "", CONF_AWAY_TO: "", CONF_EV_ON_W: 1000, CONF_EV_ON_S: 60, CONF_EV_OFF_W: 500, CONF_EV_OFF_MIN: 3,
     CONF_NOM_REGELAAR: "meter", CONF_NOM_ON: True, CONF_NOM_TARGET: 0, CONF_NOM_HYST: 30, CONF_NOM_IDLE: 5, CONF_NOM_KP: 0.3, CONF_NOM_KI: 0.3, CONF_NOM_KD: 0.1,
-    CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_EXP_CAPACITY: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
+    CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_EXP_AUTO: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
     **{k: "" for k in CONFIRM_UNIT_KEYS.values()},
 }
 
@@ -323,7 +325,7 @@ STEP_FIELDS: dict[str, list[str]] = {
                   CONF_BONUS_TO, CONF_FEED_IN_FIXED],
     "vlaanderen": [CONF_CAP_TARIFF, CONF_OWN_LIMIT, CONF_SENSOR_PEAK],
 }
-SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_DAL_FROM: DAL_OPTIONS, CONF_DAL_TO: DAL_OPTIONS, CONF_WEAR_ROTATION: ["dag", "week"]}
+SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_RESERVE_MODE: RESERVE_MODES, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_DAL_FROM: DAL_OPTIONS, CONF_DAL_TO: DAL_OPTIONS, CONF_WEAR_ROTATION: ["dag", "week"]}
 
 # the cautious start of a NEW installation: this power per battery until the user raises it, and no feeding in until the user switches it on
 VOORZICHTIG_W = 800

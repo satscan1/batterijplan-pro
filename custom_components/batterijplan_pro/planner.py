@@ -54,6 +54,7 @@ class Quarter:
     limit: float | None = None  # Flanders: import limit in kWh per quarter (None = none)
     offpeak: bool = False  # fixed contract with dual rate: this quarter is off-peak (night, weekend, holiday)
     sell_sol: float | None = None  # EUR/kWh for the solar SURPLUS when that differs from ``sell`` (the bonus does not count for battery power); None = one price for all export
+    terug_ok: bool = False  # (hidden option zon_terug_ochtend, zonterug.py) the surplus of this quarter MAY be sold instead of stored: the plan chooses; False = the basic rule, a surplus is stored
 
     @property
     def need(self) -> float:
@@ -398,7 +399,7 @@ def plan(quarters: list[Quarter], spec: BatterySpec, level0: float, params: Plan
         there is a solar surplus."""
         klo, khi = bounds(t, i)
         kab = absorb(t, i)
-        must = kab >= 1 and khi >= kab  # the surplus has to go in
+        must = kab >= 1 and khi >= kab and not qs[t].terug_ok  # the surplus has to go in (except in a quarter where selling it was allowed: zonterug.py)
         if surplus[t]:
             low = kab if must else 0
             return [(low, max(khi, low))]
@@ -502,6 +503,8 @@ def plan(quarters: list[Quarter], spec: BatterySpec, level0: float, params: Plan
             extra["vraag_uit"] = round(max(min(full, max(q.need, 0.0)), ac_out) if act == "O" else full, 4)
         x += best_dk / g
         level = spec.low + x * g
+        if q.terug_ok and -q.need > EPS_SURPLUS and act == "H":
+            extra["terug"] = True  # the plan sells the solar surplus of this quarter instead of storing it; the executor lets it go (and stores again at once when the sun disappoints)
         points.append({**extra,
             "t": q.t, "buy": round(q.buy, 5), "sell": round(q.sell, 5), "use": round(q.use, 4), "solar": round(q.solar, 4),
             "dk": round(best_dk, 4), "ac_in": round(ac_in, 4), "ac_out": round(ac_out, 4), "net": round(net, 4),

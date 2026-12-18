@@ -33,7 +33,9 @@ EQUAL_W = 10.0  # discharge powers closer than this are "equal power"
 # per week (setting), by the calendar. No half-hour rotation (it cost efficiency without a measurable gain), no calibration or temperature rule, no 75 / 25 share.
 ROTATIONS = ("dag", "week")
 MIN_SWITCH_S = 600.0  # at least 10 minutes between two switches of the working units (a shortage of power goes before it)
-LEAVE_FRACTION = 0.7  # a second unit leaves again below this fraction of the limit at which it joined
+LEAVE_FRACTION = 0.7  # a second unit leaves again below this fraction of the limit at which it joined (units of REF_W and up: unchanged)
+LEAVE_FRACTION_LOW = 0.8  # (17-12-2026, simulation) for a unit with a set limit below REF_W: its margin is smaller, so after a peak the extra units go sooner (the headroom of the others is large)
+LEAVE_WAIT_S = 180.0  # ... and only when the demand stayed below that for this long without a break (a peak ends: the extra units go; a short dip changes nothing)
 HANDOVER_S = 60.0  # (23-11-2026) a unit near its edge that only stayed for the handover leaves after this long (the new one is running by then), not after 10 minutes
 MAX_CARRY = 0.96  # a unit carries at most this part of its rated power before the next one joins
 
@@ -50,12 +52,18 @@ def parse_rotation(text: Any) -> str:
     return t if t in ROTATIONS else "dag"
 
 
+def leave_fraction(max_w: float) -> float:
+    """The fraction of the joining limit below which a unit leaves again: 0.7 for a unit of REF_W and up, 0.8 for a lower set limit."""
+    return LEAVE_FRACTION_LOW if max_w < REF_W else LEAVE_FRACTION
+
+
 def carry_w(max_w: float, charge: bool) -> float:
     """The power (W) a unit carries alone before the next unit joins: sqrt(2 x fixed loss / c), at most 96 % of its rated power. 2000 W discharging and 2400 W charging for a 2500 W unit."""
     if max_w <= 0:
         return 0.0
     d = "charge" if charge else "discharge"
-    fixed, c = LOSS_FIXED[d] * max_w / REF_W, LOSS_C[d] * REF_W / max_w
+    ref = max(max_w, REF_W)  # (17-12-2026) the fixed loss of the inverter does not shrink with a low SET limit: a small limit on a big inverter is counted like a unit of REF_W
+    fixed, c = LOSS_FIXED[d] * ref / REF_W, LOSS_C[d] * REF_W / ref
     return min(MAX_CARRY * max_w, (2 * fixed / c) ** 0.5)
 
 
@@ -91,6 +99,7 @@ class Stager:
 
     def __init__(self) -> None:
         self.mem: dict[bool, tuple[list[str], float | None]] = {True: ([], None), False: ([], None)}
+        self.low_since: dict[bool, float | None] = {True: None, False: None}  # since when the demand is below the leave level of the last unit that joined, without a break
 
     def choose(self, now: float, charge: bool, demand_w: float, items: list[tuple], edge: set[str] | None = None) -> list[str]:
         """``items``: (key, rated power W) or (key, rated power W, what the unit can take now W): the third value is the power a unit near full (or near empty) really still takes (``Edges``);
@@ -122,18 +131,36 @@ class Stager:
             target = len(prev)
             while target < len(keys) and demand_w > join[target]:
                 target += 1
+            leave_ok, by_demand = False, False
             if target == len(prev):
-                while target > 1 and demand_w < LEAVE_FRACTION * join[target - 1]:
-                    target -= 1
+                lower = target
+                while lower > 1 and demand_w < leave_fraction(items[lower - 1][1]) * join[lower - 1]:
+                    lower -= 1
+                if lower < target:  # the demand is below the leave level: count how long it stays there
+                    if self.low_since[charge] is None:
+                        self.low_since[charge] = now
+                    leave_ok = now - self.low_since[charge] >= LEAVE_WAIT_S
+                    target, by_demand = lower, True
+                else:
+                    self.low_since[charge] = None
+            else:
+                self.low_since[charge] = None
             desired = spare(keys[:target])
             handover = set(desired) < set(prev) and all(k in edge for k in prev if k not in desired) and now - t >= HANDOVER_S
-            chosen = list(prev) if set(desired) == set(prev) or (now - t < MIN_SWITCH_S and not handover) else desired
+            if set(desired) == set(prev):
+                chosen = list(prev)
+            elif by_demand and set(desired) < set(prev) and not handover:  # a peak is over: the extra units go after LEAVE_WAIT_S below the leave level, whatever the last change was
+                chosen = desired if leave_ok else list(prev)
+            else:
+                chosen = list(prev) if (now - t < MIN_SWITCH_S and not handover) else desired
         for k in keys:  # a shortage of power goes before the 10 minutes
             if sum(mx[x] for x in chosen) >= demand_w:
                 break
             if k not in chosen:
                 chosen.append(k)
         chosen = [k for k in keys if k in chosen]
+        if not prev or set(chosen) != set(prev) or t is None:
+            self.low_since[charge] = None  # a change of the working units starts the counting again
         self.mem[charge] = (chosen, now if (not prev or set(chosen) != set(prev) or t is None) else t)
         return chosen
 

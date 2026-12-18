@@ -211,6 +211,10 @@ HOMEVOLT_REG = Reg(("homevolt",), "", False, ("soc", "ctl_work_mode", "ctl_actio
 GOODWE_REG = Reg(("goodwe",), "", False, ("soc", "ctl_work_mode"), {  # the inverter with a battery: sensors are named by the original name, the select by its translation key
     "soc": _k("sensor", "battery_state_of_charge"), "power": _k("sensor", "battery_power"), "ctl_work_mode": _k("select", "operation_mode")})
 # the set point of the inverter and the ESS mode sit on other devices than the battery values; they are added when there is exactly one of each (batteries._victron_control)
+# (17-12-2026, punt 9 and 10) read only until a practical test. Plug-in battery: the level and the active power of the battery device itself (the P1 meter has the power key but no level, so it never counts).
+HOMEWIZARD_REG = Reg(("homewizard",), "", False, ("soc", "power"), {"soc": _k("sensor", "state_of_charge_pct"), "power": _k("sensor", "active_power_w")})
+# MS-A2 over MQTT discovery: the object ids soc and bat_p; the select ems_mode and the number power_ctrl are not read (no control roles: nothing to steer with).
+HOYMILES_MSA2_REG = Reg(("mqtt",), "", False, ("soc", "power"), {"soc": _k("sensor", "soc"), "power": _k("sensor", "bat_p")})
 _Z = dict(merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=None,
           opties={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
           bijzonderheden="HEMS in the Zendure app must be OFF, otherwise two systems steer at once. Charge power = output_pack_power, discharge power = pack_input_power. The sign of the set point manual_power is not given: unknown until the user chooses it.")
@@ -260,6 +264,13 @@ PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key=HUB_KEY, merk="hub", merk_label="Generic", model="battery", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"voltdeer|sunpura|lunergy|solarcube|tsun", registry=HUB_REG, bron=_O,
             opties={"sturen": "Custom / Manual", "los": "Self-Consumption (AI)", "charge": "Charge", "discharge": "Discharge"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="Set point number (plus = charging, minus = discharging, 0 = rest) and a work mode that Pro keeps before the first command and puts back exactly."),
+    Profile(key="homewizard_plugin_battery", merk="homewizard", merk_label="HomeWizard", model="Plug-In Battery", soort=KIND_READONLY, schrijfwijze="geen", naam_hint=r"homewizard", registry=HOMEWIZARD_REG, bron=_O,
+            teken_batterijvermogen=SIGN_CHARGE_PLUS, bijzonderheden="Read only until a practical test. Reads the level and the active power per battery (plus = charging, minus = delivering). Steering is later possible only through the group on the P1 or kWh meter: "
+            "the select Battery group charging strategy (Net zero, Net zero charge only, Net zero discharge only, One-time full charge, Standby, Smart charging); there is no watt set point and discharging cannot go above the own consumption. "
+            "Plan for later: Pro picks the mode per quarter hour (charge = One-time full charge, hold = Standby or Net zero charge only, Nul op de Meter = Net zero)."),
+    Profile(key="hoymiles_msa2", merk="hoymiles", merk_label="Hoymiles", model="MS-A2", soort=KIND_READONLY, schrijfwijze="geen", naam_hint=r"hoymiles|ms-?a2", registry=HOYMILES_MSA2_REG, bron=_O,
+            teken_batterijvermogen="onbekend", bijzonderheden="Read only until a practical test. Reads the level (soc) and the battery power (bat_p) over MQTT discovery. Only the master or a stand-alone device counts. "
+            "The sign of bat_p is not given: unknown, the power is not used until the user chooses it. The select ems_mode (general, mqtt_ctrl) and the number power_ctrl (-1000 to 1000 W) are not used; the sign of power_ctrl is unknown."),
     Profile(key="solis", merk="solis", merk_label="Solis", model="Solis", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"solis", ronde=2, bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
             bijzonderheden="No entity keys are known: the user chooses the entities."),
 )
