@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.0.9*
+*Version 1.1.0*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -47,16 +47,16 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 **Other screens**
 
-<p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity (experiment)"></p>
+<p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
 
-## New in 1.0.9
+## New in 1.1.0
 
-- Fix: the cards start by themselves after a restart or an update.
-- Fix: prices: the own purchase price sensor counts for the coming quarters too, a forecast never counts as a price, and without a price for today Pro says so. The report shows which price source is read.
-- Fix: better steering for the integration that serves many brands (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN); a battery added later is picked up; a sensor that only means "connected" is not proposed for "Car charges".
-- Improvement: better to read on a light theme, past actions stay visible, a clearer "Now" line; the window Capacity is wider, a day counts from 80 %, looking back at most 3 years.
+- New: the window Batteries, with a strip per battery over 5 or 30 minutes.
+- New, experiment: Car from home battery (with the experiment on and Pro on Steer, the home battery discharges for the car at night, in the quarters EV-Control Pro plans it).
+- New: the solar forecast learns from the day; a check of the feed-in price; profiles for the HomeWizard Plug-In Battery and the Hoymiles MS-A2.
+- Change: the window Capacity is a plain button.
 
-All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.0.9.md).
+All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.1.0.md).
 
 ## Installation
 

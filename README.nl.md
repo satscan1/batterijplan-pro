@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.0.9*
+*Versie 1.1.0*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -47,16 +47,16 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 **Andere schermen**
 
-<p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit (experiment)"></p>
+<p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
 
-## Nieuw in 1.0.9
+## Nieuw in 1.1.0
 
-- Hersteld: na een herstart of update starten de kaarten vanzelf.
-- Hersteld: prijzen: de eigen inkoopprijssensor telt ook voor de komende kwartieren, een verwachting telt nooit als prijs, en zonder prijs voor vandaag meldt Pro dat. Het rapport toont welke prijsbron wordt gelezen.
-- Hersteld: betere besturing voor de integratie voor veel merken (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN); een later toegevoegde batterij wordt opgepakt; een sensor die alleen "aangesloten" betekent wordt niet voorgesteld bij "Auto laadt".
-- Verbeterd: beter leesbaar in het lichte thema, acties in het verleden blijven zichtbaar, een duidelijkere "Nu"-lijn; het venster Capaciteit is breder, een dag telt vanaf 80 %, terugkijken tot 3 jaar.
+- Nieuw: het venster Batterijen, met per batterij een strook over 5 of 30 minuten.
+- Nieuw, experiment: Auto uit thuisbatterij (met het experiment aan en Pro op Sturen ontlaadt de thuisbatterij 's nachts voor de auto, in de kwartieren die EV-Control Pro plant).
+- Nieuw: de zonvoorspelling leert van de dag; een controle van de terugleverprijs; profielen voor de HomeWizard Plug-In Battery en de Hoymiles MS-A2.
+- Anders: het venster Capaciteit is een gewone knop.
 
-Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.0.9.md) (Engels).
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.1.0.md) (Engels).
 
 ## Installatie
 
