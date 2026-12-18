@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.0.9*
+*Version 1.1.0*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -47,16 +47,16 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 **Weitere Ansichten**
 
-<p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität (Experiment)"></p>
+<p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
 
-## Neu in 1.0.9
+## Neu in 1.1.0
 
-- Behoben: nach einem Neustart oder Update starten die Karten von selbst.
-- Behoben: Preise: der eigene Einkaufspreis-Sensor zählt auch für die kommenden Viertelstunden, eine Prognose zählt nie als Preis, und ohne Preis für heute meldet Pro das. Der Bericht zeigt, welche Preisquelle gelesen wird.
-- Behoben: bessere Steuerung für die Integration für viele Marken (Voltdeer, Sunpura, Lunergy, AEG Solarcube, TSUN); ein später hinzugefügter Speicher wird übernommen; ein Sensor, der nur "angeschlossen" bedeutet, wird bei "Auto lädt" nicht vorgeschlagen.
-- Verbessert: im hellen Design besser lesbar, vergangene Aktionen bleiben sichtbar, eine deutlichere "Jetzt"-Linie; das Fenster Kapazität ist breiter, ein Tag zählt ab 80 %, Rückblick höchstens 3 Jahre.
+- Neu: das Fenster Batterien, mit einem Streifen pro Batterie über 5 oder 30 Minuten.
+- Neu, Experiment: Auto aus Heimspeicher (mit dem Experiment an und Pro auf Steuern entlädt der Heimspeicher nachts für das Auto, in den Vierteln, die EV-Control Pro plant).
+- Neu: die Solarprognose lernt vom Tag; eine Kontrolle des Einspeisepreises; Profile für die HomeWizard Plug-In Battery und die Hoymiles MS-A2.
+- Geändert: das Fenster Kapazität ist eine gewöhnliche Schaltfläche.
 
-Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.0.9.md) (Englisch).
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.1.0.md) (Englisch).
 
 ## Installation
 
