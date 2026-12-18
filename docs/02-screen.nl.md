@@ -10,7 +10,7 @@ De bedragen en waarden in de plaatjes zijn voorbeeldcijfers.
 
 1. **Sturen**: de schakelaar tussen Schaduw en Sturen. In Schaduw rekent Pro mee en stuurt niets. Oranje met "wacht op batterijen" betekent dat Sturen aan staat, maar dat een batterij even geen waarden geeft. Pro wacht op die batterij; eventuele andere batterijen stuurt hij door.
 2. **Aansluiten op EMS**: de koppeling met andere SatScan-apps, aan of uit. De stip toont de toestand; tik erop voor uitleg.
-3. **Knoppen**: Meters, Opbrengst, Rapport, Advies, Instellingen en, rechts, Capaciteit. Elke knop opent een venster.
+3. **Knoppen**: Meters, Batterijen, Opbrengst, Rapport, Advies, Instellingen en Capaciteit. Elke knop opent een venster. Rechts staat de proefknop Auto uit thuisbatterij (met een blauwe rand).
 4. **Statuskaart**: haalt Pro meer uit de batterij dan Nul op de Meter? Met wat hij aan het leren is, wat hij het komende kwartier doet, of de auto laadt en of je afwezig bent. De (i) achter een regel legt hem uit.
 5. **Briefing en plan**: wat er in de batterij zit, wat Pro dit kwartier doet, wat dat oplevert ten opzichte van Nul op de Meter en waarom.
 6. **Regels**: laden van het net, vasthouden, ontladen, terugleveren, de auto en Afwezig.
@@ -18,7 +18,7 @@ De bedragen en waarden in de plaatjes zijn voorbeeldcijfers.
 8. **Prijs nu**: wat je nu per kWh betaalt, de energieprijs met belasting en opslag van je contract. Vaste kosten, zoals netbeheer en het vaste maandbedrag, tellen niet mee; die betaal je toch. Daaronder de stroomkosten tot het einde van het venster van het plan.
 9. **Nog te besparen** ten opzichte van Nul op de Meter, tot het einde van het venster.
 10. **In de batterij nu**: de lading, het laadniveau en wat het plan voor dit moment verwachtte.
-11. **Grafiek**: links van de lijn Nu de afgelopen 24 uur (gemeten lading doorgetrokken, verwachte lading gestippeld, de zonopbrengst gedempt paars), rechts het plan. Wijs of tik voor de details.
+11. **Grafiek**: links van de lijn Nu de afgelopen 24 uur (gemeten lading doorgetrokken, verwachte lading gestippeld, de gemeten zon oranje, de verwachte zon paars), rechts het plan. Wijs of tik voor de details.
 12. **Balk per kwartier**: wat Pro in dat kwartier doet.
 
 De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen.
@@ -35,6 +35,14 @@ De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groe
 
 **Je doet:** controleer of de waarden kloppen met je huis. Klopt een meting niet, kies dan bij Instellingen, Sensoren de juiste sensor. Plus bij het net is afname, min is teruglevering.
 
+## Batterijen
+
+<p align="center"><img src="screenshots/nl/16-batterijen.webp" width="95%" alt="Batterijen"></p>
+
+**Je ziet:** per batterij de laadstand, het vermogen nu (plus is laden, min is ontladen), het maximale laden en ontladen en of Pro de batterij stuurt of alleen meekijkt. Onder elke batterij staat een dunne strook met wat de batterij deed: laden, ontladen, rust of stop. Staat de minimale reserve op Dynamisch, dan staat bovenaan de reserve van vannacht.
+
+**Je doet:** controleer of elke batterij de waarden geeft die je verwacht. Wijkt er een af, kijk dan bij Instellingen, Batterij.
+
 ## Opbrengst
 
 <p align="center"><img src="screenshots/nl/11-opbrengst.webp" width="95%" alt="Opbrengst"></p>
@@ -47,7 +55,7 @@ De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groe
 
 <p align="center"><img src="screenshots/nl/10-rapport.webp" width="70%" alt="Rapport"></p>
 
-**Je ziet:** de knop om het rapport te openen, de knop om iets te melden en een knop naar de SatScan Discord. Het rapport toont onder meer of Pro zijn kernwerk doet, het plan, de batterijen, wat Pro leest en wat hij deed.
+**Je ziet:** de knop om het rapport te openen, de knop om iets te melden en een knop naar de SatScan Discord. Het rapport begint met een status: "Alles werkt", of per probleem één regel met een link naar dat onderdeel. De knoppen bovenaan worden oranje (kijk even) of rood (een fout) met een korte reden als je erop wijst; geen kleur is in orde. Eronder heeft elk onderdeel één zin in gewone taal. De technische delen (het logboek van de regeling, wat Pro leest, de acties) staan ingeklapt onder "Voor ondersteuning". Het rapport toont ook of Pro zijn kernwerk doet, het plan en de batterijen.
 
 **Je doet:** open het rapport als iets niet klopt. Het bevat sensornamen: lees het na voordat je het deelt.
 
@@ -108,7 +116,7 @@ Per batterij het merk en wat Pro van het model weet. Wat niet bekend is, staat e
 
 <p align="center"><img src="screenshots/nl/09-regels.webp" width="50%" alt="Regels"></p>
 
-Laden van het net, vasthouden voor later, ontladen, terugleveren en (in Vlaanderen) piekafvlakking. **Afwezig**: kies 1 tot 21 dagen. In die dagen leert Pro je gewone verbruik niet bij, die dagen tellen niet mee voor het advies en het prijsverschil, en na afloop gaat de schakelaar vanzelf uit.
+Laden van het net, vasthouden voor later, ontladen, terugleveren en (in Vlaanderen) piekafvlakking. **Afwezig**: kies 1 tot 21 dagen. In die dagen leert Pro je gewone verbruik niet bij, die dagen tellen niet mee voor het advies en het prijsverschil, en na afloop gaat de schakelaar vanzelf uit. Vergeten aan te zetten? Onder de schakelaar neemt "Achteraf opgeven" een eerste en laatste dag (hoogstens 35 dagen terug): die dagen blijven buiten alles wat Pro leert en Pro bouwt het huisprofiel opnieuw op zonder die dagen.
 
 ### Expert
 
@@ -116,15 +124,19 @@ Laden van het net, vasthouden voor later, ontladen, terugleveren en (in Vlaander
 
 Voor gevorderden: batterij en plan, slijtage verdelen, minimale reserve, auto laadt, Nul op de Meter en experimenten. Verander deze alleen als je weet waarom.
 
+<p align="center"><img src="screenshots/nl/17-reserve.webp" width="60%" alt="Minimale reserve"></p>
+
+**Minimale reserve: vast of dynamisch.** Vast (de standaard) houdt het getal dat je invult, elke dag. Dynamisch: elke avond aan het begin van de daltijd zet Pro de reserve voor die nacht en de volgende dag, uit de zon die morgen wordt verwacht. Genoeg zon om de batterij helemaal te vullen: 0,3 keer je getal. Bijna geen zon: 1,2 keer je getal. Daartussen loopt het mee. Nooit boven 100 % en nooit onder de eigen ondergrens van de batterij. Het venster Batterijen en het rapport zeggen "Reserve vannacht x % (morgen y kWh zon verwacht)". Zonder piekregel gaat Pro niet onder de reserve. Met de piekregel (Vlaanderen) gaat de piekafvlakking altijd voor en mag zij de reserve gebruiken: de reserve is dan er voor de piek en voor niets anders (niet voor het huis, Nul op de Meter, terugleveren of de auto).
+
 ## Piek (Vlaanderen)
 
 **Je ziet:** het kwartiervermogen, de maandpiek en de grens waar Pro onder probeert te blijven. De knop is er alleen als Vlaanderen aan staat.
 
 **Je doet:** stel bij Instellingen het capaciteitstarief en je eigen grens in.
 
-## Capaciteit (experiment)
+## Capaciteit
 
-<p align="center"><img src="screenshots/nl/13-capaciteit.webp" width="60%" alt="Capaciteit (experiment)"></p>
+<p align="center"><img src="screenshots/nl/13-capaciteit.webp" width="60%" alt="Capaciteit"></p>
 
 Een dag telt mee als minstens 80 % van de kwartieren er is. In beeld kijk je hooguit 3 jaar terug; ongeveer 5 jaar wordt bewaard en geëxporteerd.
 

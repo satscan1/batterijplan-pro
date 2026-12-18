@@ -12,6 +12,12 @@
 
 Nein. Schalte sie aus, sodass sie nichts mehr an die Batterie schreibt, warte 10 Minuten und beginne im **Schatten**.
 
+## Was mache ich mit der Marstek-App, wenn Pro steuert?
+
+Stelle die Marstek-App nicht auf manuell: Diese Einstellung steht über allem, auch über Pro, und dann tut der Speicher nichts mehr.
+
+Du musst sonst nichts in der App ändern. Stellst du Pro auf **Steuern**, übernimmt Pro den Speicher und in der App ist kein Modus mehr angehakt: das ist normal. Schaltest du Steuern wieder aus, stellt Pro deinen alten Stand wieder her.
+
 ## Es gibt keinen Plan
 
 Ohne Preise macht Pro bei einem dynamischen Vertrag keinen Plan. Briefing und Bericht sagen, warum und was du tun kannst. Prüfe den Preissensor unter Einstellungen, Sensoren.

@@ -12,6 +12,12 @@
 
 No. Switch it off so it writes nothing to the battery any more, wait 10 minutes and start in **Shadow**.
 
+## What do I do with the Marstek app when Pro steers?
+
+Do not set the Marstek app to manual: that setting overrules everything, Pro included, and the battery then does nothing any more.
+
+You do not have to change anything else in the app. When you set Pro to **Steer**, Pro takes over the battery and no mode is ticked in the app any more: that is normal. When you switch Steer off again, Pro puts your old setting back.
+
 ## There is no plan
 
 Without prices Pro makes no plan for a dynamic contract. The briefing and the report say why and what you can do. Check the price sensor under Settings, Sensors.

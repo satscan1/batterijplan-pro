@@ -10,7 +10,7 @@ The amounts and values in the pictures are sample figures.
 
 1. **Steer**: the switch between Shadow and Steer. In Shadow Pro calculates along and controls nothing. Orange with "waiting for batteries" means Steer is on but a battery gives no values for a moment. Pro waits for that battery and keeps steering any others.
 2. **Connect to EMS**: the coupling with other SatScan apps, on or off. The dot shows its state; tap it for an explanation.
-3. **Buttons**: Meters, Earnings, Report, Advice, Settings and, on the right, Capacity. Each opens a window.
+3. **Buttons**: Meters, Batteries, Earnings, Report, Advice, Settings and Capacity. Each opens a window. On the right is the trial button Car from home battery (with a blue edge).
 4. **Status card**: does Pro get more out of the battery than Zero Grid? With what it is learning, what it does the next quarter, whether the car is charging and whether you are away. The (i) behind a line explains it.
 5. **Briefing and plan**: what is in the battery, what Pro does this quarter, what that brings compared with Zero Grid and why.
 6. **Rules**: charge from the grid, hold, discharge, feed in, the car and Away.
@@ -18,7 +18,7 @@ The amounts and values in the pictures are sample figures.
 8. **Price now**: what you pay per kWh now, the energy price with the tax and mark-up of your contract. Fixed costs, such as grid fees and the fixed monthly amount, are not counted; you pay those anyway. Below it the electricity cost until the end of the plan window.
 9. **Still to save** compared with Zero Grid, until the end of the window.
 10. **In the battery now**: the charge, the charge level and what the plan expected for this moment.
-11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted, the solar yield dimmed in purple), right of it the plan. Point or tap for details.
+11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted, the measured sun in orange, the expected sun in purple), right of it the plan. Point or tap for details.
 12. **Bar per quarter**: what Pro does in that quarter.
 
 The colours of the actions: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge.
@@ -35,6 +35,14 @@ The colours of the actions: blue = charge from the grid, purple = charging with 
 
 **You do:** check that the values match your house. If a measurement is wrong, choose the right sensor in Settings, Sensors. Plus at the grid is import, minus is feed-in.
 
+## Batteries
+
+<p align="center"><img src="screenshots/en/16-batterijen.webp" width="95%" alt="Batteries"></p>
+
+**You see:** per battery the charge level, the power now (plus is charging, minus is discharging), the maximum charge and discharge power and whether Pro steers the battery or only watches. Under each battery is a thin strip with what the battery did: charging, discharging, rest or stop. When the minimum reserve is on Dynamic, the reserve of tonight is shown at the top.
+
+**You do:** check that every battery gives the values you expect. If one is off, look under Settings, Battery.
+
 ## Earnings
 
 <p align="center"><img src="screenshots/en/11-opbrengst.webp" width="95%" alt="Earnings"></p>
@@ -47,7 +55,7 @@ The colours of the actions: blue = charge from the grid, purple = charging with 
 
 <p align="center"><img src="screenshots/en/10-rapport.webp" width="70%" alt="Report"></p>
 
-**You see:** the button to open the report, the button to report something and a button to the SatScan Discord. The report shows, among other things, whether Pro does its core job, the plan, the batteries, what Pro reads and what it did.
+**You see:** the button to open the report, the button to report something and a button to the SatScan Discord. The report starts with a status: "Everything works", or one line per problem with a link to that part. The buttons at the top turn orange (have a look) or red (a fault) with a short reason when you point at them; no colour means in order. Below that every part has one plain sentence. The technical parts (the log of the regulation, what Pro reads, the actions) are folded under "For support". The report also shows whether Pro does its core job, the plan and the batteries.
 
 **You do:** open the report when something is wrong. It holds sensor names: read it before you share it.
 
@@ -108,7 +116,7 @@ Per battery the brand and what Pro knows about the model. What is not known show
 
 <p align="center"><img src="screenshots/en/09-regels.webp" width="50%" alt="Rules"></p>
 
-Charge from the grid, hold charge for later, discharge, feed in and (in Flanders) peak shaving. **Away**: choose 1 to 21 days. In those days Pro does not learn your ordinary use, those days do not count for the advice and the price difference, and afterwards the switch goes off by itself.
+Charge from the grid, hold charge for later, discharge, feed in and (in Flanders) peak shaving. **Away**: choose 1 to 21 days. In those days Pro does not learn your ordinary use, those days do not count for the advice and the price difference, and afterwards the switch goes off by itself. Forgot to switch it on? Under the switch, "Add days that are over" takes a first and last day (at most 35 days back): those days stay out of everything Pro learns and Pro builds the house profile again without them.
 
 ### Expert
 
@@ -116,15 +124,19 @@ Charge from the grid, hold charge for later, discharge, feed in and (in Flanders
 
 For advanced users: battery and plan, balance the wear, minimum reserve, car charges, Zero Grid and experiments. Change these only when you know why.
 
+<p align="center"><img src="screenshots/en/17-reserve.webp" width="60%" alt="Minimum reserve"></p>
+
+**Minimum reserve: fixed or dynamic.** Fixed (the standard) keeps the number you fill in, every day. Dynamic: every evening at the start of the off-peak hours Pro sets the reserve for that night and the next day from the sun expected tomorrow. Enough sun to fill the battery completely: 0.3 times your number. Almost no sun: 1.2 times your number. In between it follows. Never above 100 % and never below the lowest level of the battery itself. Window Batteries and the report say "Reserve tonight x % (tomorrow y kWh of sun expected)". Without the peak rule Pro does not go under the reserve. With the peak rule (Flanders) peak shaving always goes first and may use the reserve: the reserve is then there for the peak and for nothing else (not for the house, Zero Grid, feeding in or the car).
+
 ## Peak (Flanders)
 
 **You see:** the quarter-hour power, the monthly peak and the limit Pro tries to stay under. The button is only there when Flanders is on.
 
 **You do:** set the capacity tariff and your own limit in Settings.
 
-## Capacity (experiment)
+## Capacity
 
-<p align="center"><img src="screenshots/en/13-capaciteit.webp" width="60%" alt="Capacity (experiment)"></p>
+<p align="center"><img src="screenshots/en/13-capaciteit.webp" width="60%" alt="Capacity"></p>
 
 A day counts when at least 80 % of its quarters are there. On screen you look back at most 3 years; about 5 years are kept and exported.
 
