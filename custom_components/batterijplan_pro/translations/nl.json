@@ -579,6 +579,12 @@
         "4": "4 weken"
       }
     },
+    "reserve_modus": {
+      "options": {
+        "vast": "Vast",
+        "dynamisch": "Dynamisch"
+      }
+    },
     "bonus_jaar": {
       "options": {
         "kalender": "Kalenderjaar",
@@ -675,6 +681,9 @@
       "ems_waarde_opslaan_nu": {
         "name": "EMS: waarde opslaan nu"
       },
+      "ems_vrij_voor_auto": {
+        "name": "EMS: vrij voor de auto"
+      },
       "ems_plan_health": {
         "name": "EMS: plan nu (gezondheid)"
       },
@@ -689,6 +698,9 @@
       },
       "ems_waarde_opslaan_nu_health": {
         "name": "EMS: waarde opslaan nu (gezondheid)"
+      },
+      "ems_vrij_voor_auto_health": {
+        "name": "EMS: vrij voor de auto (gezondheid)"
       },
       "laatste_backup": {
         "name": "Laatste back-up"
@@ -1091,6 +1103,13 @@
           "4": "4 weken"
         }
       },
+      "reserve_modus": {
+        "name": "Reserve: vast of dynamisch",
+        "state": {
+          "vast": "Vast",
+          "dynamisch": "Dynamisch"
+        }
+      },
       "bij_auto_laden": {
         "name": "Als de auto laadt",
         "state": {
@@ -1101,13 +1120,13 @@
     },
     "switch": {
       "slijtage_aan": {
-        "name": "Slijtage gelijk verdelen tussen batterij-eenheden"
+        "name": "Batterijen afwisselen (welke voorgaat)"
       },
       "slijtage_meerekenen": {
         "name": "Slijtage meerekenen"
       },
-      "experiment_capaciteit": {
-        "name": "Experiment Capaciteit: toon in het menu"
+      "experiment_auto_thuisbatterij": {
+        "name": "Experiment Auto uit thuisbatterij: aan (menu en sturen)"
       },
       "experiment_slijtage": {
         "name": "Experiment Slijtage verdelen: toon in Instellingen"

@@ -579,6 +579,12 @@
         "4": "4 Wochen"
       }
     },
+    "reserve_modus": {
+      "options": {
+        "vast": "Fest",
+        "dynamisch": "Dynamisch"
+      }
+    },
     "bonus_jaar": {
       "options": {
         "kalender": "Kalenderjahr",
@@ -675,6 +681,9 @@
       "ems_waarde_opslaan_nu": {
         "name": "EMS: Wert des Speicherns jetzt"
       },
+      "ems_vrij_voor_auto": {
+        "name": "EMS: frei für das Auto"
+      },
       "ems_plan_health": {
         "name": "EMS: Plan jetzt (Zustand)"
       },
@@ -689,6 +698,9 @@
       },
       "ems_waarde_opslaan_nu_health": {
         "name": "EMS: Wert des Speicherns jetzt (Zustand)"
+      },
+      "ems_vrij_voor_auto_health": {
+        "name": "EMS: frei für das Auto (Zustand)"
       },
       "laatste_backup": {
         "name": "Letzte Sicherung"
@@ -1091,6 +1103,13 @@
           "4": "4 Wochen"
         }
       },
+      "reserve_modus": {
+        "name": "Reserve: fest oder dynamisch",
+        "state": {
+          "vast": "Fest",
+          "dynamisch": "Dynamisch"
+        }
+      },
       "bij_auto_laden": {
         "name": "Während das Auto lädt",
         "state": {
@@ -1101,13 +1120,13 @@
     },
     "switch": {
       "slijtage_aan": {
-        "name": "Verschleiß zwischen Batterie-Einheiten ausgleichen"
+        "name": "Batterien abwechseln (welche vorangeht)"
       },
       "slijtage_meerekenen": {
         "name": "Verschleiß einrechnen"
       },
-      "experiment_capaciteit": {
-        "name": "Experiment Kapazität: im Menü zeigen"
+      "experiment_auto_thuisbatterij": {
+        "name": "Experiment Auto aus Heimspeicher: an (Menü und Steuern)"
       },
       "experiment_slijtage": {
         "name": "Experiment Verschleiß verteilen: in den Einstellungen zeigen"
