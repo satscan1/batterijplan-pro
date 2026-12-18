@@ -63,14 +63,27 @@ class NomRegeling:
         self._rm(key).meting(ts, w)
         self.proef.meting(key, ts, w)
 
+    @staticmethod
+    def firmware_nummer(versie: str | None) -> str:
+        """Only the version number counts: the text after it (a build time, as ESPHome adds it at every compilation) is not another firmware."""
+        return str(versie or "").split(" (", 1)[0].strip()
+
     def firmware_gezien(self, now: float, key: str, versie: str | None) -> None:
-        if not versie:
-            return
-        oud = self.firmware.get(key)
-        self.firmware[key] = versie
-        if oud is not None and oud != versie:
-            self._rm(key).herzien(now)
-            self.fijn.melding(now, "firmware", f"{key}: nieuwe firmware ({oud} -> {versie}), reactietijd opnieuw meten")
+        self.firmware_ronde(now, {key: versie})
+
+    def firmware_ronde(self, now: float, gezien: dict[str, str | None]) -> None:
+        """One look at the firmware of all units. Another version number: measure the reaction time again. Two or more units that swap their versions at the same moment are the lookup of
+        the device, not new firmware: nothing is measured again then."""
+        nieuw = {k: self.firmware_nummer(v) for k, v in gezien.items() if self.firmware_nummer(v)}
+        wissel = {k: (self.firmware[k], v) for k, v in nieuw.items() if k in self.firmware and self.firmware[k] != v}
+        if len(wissel) >= 2 and sorted(o for o, _ in wissel.values()) == sorted(n for _, n in wissel.values()):
+            wissel = {}
+        for k, v in nieuw.items():
+            oud = self.firmware.get(k)
+            self.firmware[k] = v
+            if k in wissel:
+                self._rm(k).herzien(now)
+                self.fijn.melding(now, "firmware", f"{k}: nieuwe firmware ({oud} -> {v}), reactietijd opnieuw meten")
 
     # ---- the regulation
     def reactie_s(self, now: float, keys: list[str]) -> float | None:
@@ -195,5 +208,5 @@ class NomRegeling:
         r.keuze = nomprofiel.Keuze.from_dict(d.get("keuze"))
         r.reactie = {str(k): reactietijd.ReactieMeter.from_dict(v) for k, v in (d.get("reactie") or {}).items() if isinstance(v, dict)}
         r.proef = reactietijd.Proefstap.from_dict(d.get("proef"))
-        r.firmware = {str(k): str(v) for k, v in (d.get("firmware") or {}).items()}
+        r.firmware = {str(k): cls.firmware_nummer(str(v)) for k, v in (d.get("firmware") or {}).items()}
         return r

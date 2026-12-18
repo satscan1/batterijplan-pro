@@ -56,6 +56,8 @@ def ems_status(*, aan: bool, eenheden: list[dict[str, Any]], apps: list[str], ge
         st = e.get("status", "")
         if st in ("gezond", "overgeslagen"):
             gezond_n += 1
+        elif e.get("experiment"):  # an experiment that only looks along does not count for the colour; the fault stays visible behind the (i)
+            continue
         elif st == "gefaald":
             gefaald_n += 1
             problemen.append(_probleem(e))
@@ -95,6 +97,8 @@ APP_NAMEN = {"hesc_v4": "EV-Control Pro", "marstek_capacity_monitor": "Marstek C
 VOOR_GROEN = ("hesc_v4", "marstek_capacity_monitor")  # the other SatScan apps of the suite rule "at least one for green"; the coordination app is found and named, never a condition
 _GEEN_APP = {"nl": "geen andere SatScan-app gevonden", "en": "no other SatScan app found", "de": "keine andere SatScan-App gefunden"}
 _GEVONDEN = {"nl": "Gevonden", "en": "Found", "de": "Gefunden"}
+_EXPERIMENT = {"nl": "experiment, telt niet mee voor de kleur", "en": "experiment, does not count for the colour", "de": "Experiment, zählt nicht für die Farbe"}
+_LAATSTE = {"nl": "laatste fout", "en": "last fault", "de": "letzter Fehler"}
 
 
 def andere(apps: list[str]) -> list[str]:
@@ -111,7 +115,11 @@ def _build_detail(eenheden: list[dict[str, Any]], apps: list[str], gelezen: list
         key = e.get("key", "?")
         for lang in ("nl", "en", "de"):
             suffix = f" — {fout}" if fout and st not in ("gezond", "overgeslagen") else ""
-            lines[lang].append(f"• {key}: {lab[lang]}{suffix}")
+            exp = f" ({_EXPERIMENT[lang]})" if e.get("experiment") else ""
+            lines[lang].append(f"• {key}: {lab[lang]}{suffix}{exp}")
+            lf = e.get("laatste_fout")
+            if isinstance(lf, dict) and lf.get("tekst"):  # (1.1.0) kept after it is healthy again and over a restart
+                lines[lang].append(f"   {_LAATSTE[lang]}: {lf['tekst']} ({str(lf.get('tijd') or '')[:16].replace('T', ' ')})")
 
     namen = andere(apps)
     for lang in ("nl", "en", "de"):

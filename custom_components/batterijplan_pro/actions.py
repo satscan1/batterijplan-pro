@@ -9,7 +9,7 @@ from typing import Any
 
 KEEP_S = 24 * 3600  # a whole day is kept 
 MAX_ROWS = 3000  # safety only: a set-point that flaps all day must not make the file grow without end (a normal day is a few hundred lines)
-KINDS = ("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling")  # instelling: a change of the contract or a rule, with who did it 
+KINDS = ("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf")  # instelling: a change of the contract or a rule, with who did it 
 
 
 class ActionLog:
@@ -17,6 +17,7 @@ class ActionLog:
         self.rows: list[dict[str, Any]] = []  # newest last
         self._last: dict[str, Any] = {}  # entity -> last value written to the log
         self.stand: dict[str, Any] = {}  # (besluit G) the last known value of every logged setting: a difference at the start was made outside Pro
+        self.teller: dict[str, Any] = {}  # (1.1.0) the counter of the car from the home battery per night window (engine.auto_nacht); kept here so it survives a restart
 
     def add(self, now: float, kind: str, text: str, entity: str = "", value: Any = None, why: str = "", unit: str = "") -> None:
         row = {"t": int(now), "soort": kind, "tekst": text, "entiteit": entity, "waarde": value, "waarom": why, "eenheid": unit}
@@ -62,7 +63,7 @@ class ActionLog:
         return changed
 
     def to_dict(self) -> dict[str, Any]:
-        return {"rows": self.rows, "stand": self.stand}
+        return {"rows": self.rows, "stand": self.stand, "teller": self.teller}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> "ActionLog":
@@ -73,6 +74,9 @@ class ActionLog:
         stand = (d or {}).get("stand")
         if isinstance(stand, dict):
             log.stand = dict(stand)
+        teller = (d or {}).get("teller")
+        if isinstance(teller, dict):
+            log.teller = dict(teller)
         return log
 
 

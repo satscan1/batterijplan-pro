@@ -188,6 +188,18 @@ def _register_services(hass: HomeAssistant) -> None:
             if coord is not None:
                 await coord.async_afwezig("", "")
 
+        async def _handle_afwezig_achteraf(call: Any) -> None:
+            coord = _runtime()
+            if coord is None:
+                return
+            try:
+                await coord.async_afwezig_achteraf(str(call.data["van"]), str(call.data.get("tot") or ""))
+            except ValueError as err:
+                from homeassistant.exceptions import ServiceValidationError
+
+                raise ServiceValidationError(str(err)) from err
+
+        async_register_admin_service(hass, DOMAIN, "afwezig_achteraf", _handle_afwezig_achteraf, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig", _handle_afwezig, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig_stop", _handle_afwezig_stop, schema=vol.Schema({}))
     if not hass.services.has_service(DOMAIN, "apparaten"):

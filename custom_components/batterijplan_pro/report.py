@@ -39,6 +39,9 @@ CSS = (
     ".kv td{white-space:normal}.kv td:first-child{color:var(--mut)}.kv td:last-child{font-weight:600}"
     ".ok{color:var(--ok)}.wr{color:var(--wr)}.bad{color:var(--bad)}.mut{color:var(--mut)}"
     ".chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chips a{border:1px solid var(--ln);border-radius:14px;padding:4px 10px;color:var(--tx);text-decoration:none;font-size:12px;background:var(--card)}"
+    ".chips a.wr{border-color:var(--wr);color:var(--wr)}.chips a.bad{border-color:var(--bad);color:var(--bad)}.st{margin:0 0 10px;font-size:14px}.st.ok{color:var(--ok)}.st.wr{color:var(--wr)}.st.bad{color:var(--bad)}"
+    ".stl{list-style:none;margin:0;padding:0}.stl li{margin:6px 0}.stl a.go{margin-left:8px;color:var(--ac)}"
+    ".supp{margin-top:18px}.supp>summary{cursor:pointer;font-weight:600;font-size:16px;padding:8px 0}.supp>summary.wr{color:var(--wr)}.supp>summary.bad{color:var(--bad)}"
     ".top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}"
     "button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}.btns{display:flex;gap:8px;flex-wrap:wrap}"
     "button.sec{background:transparent;color:var(--tx);border:1px solid var(--ln)}.note{border-left:3px solid var(--ac);padding:10px 12px}"
@@ -480,12 +483,93 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
         rows.insert(0, (t("Geen plan", "No plan", "Kein Plan"), escape(str(gp.get(p.lang) or gp.get("en") or ""))))
     sections.append(("summary", t("Samenvatting", "Summary", "Zusammenfassung"), _kv(rows)))
 
+    # ---- (1.1.0) the solar forecast adjusted with the measurement, the check of the feed-in price, the hidden options that are on, the experiment "car from the home battery"
+    zb = _dct(plan.get("zon_bijstelling"))
+    if zb and zb.get("voorspeld_kwh") is not None:
+        gem_d, voor_d = _f(zb.get("tot_nu_kwh")), _f(zb.get("voorspeld_tot_nu_kwh"))
+        if gem_d is None or voor_d is None:  # an older plan without the numbers of the main card
+            gem_d, voor_d = _f(zb.get("gemeten_kwh")), _f(zb.get("voorspeld_kwh"))
+        tot_nu = t(f"Vandaag tot nu toe {p.n(gem_d, 1)} kWh gemeten, {p.n(voor_d, 1)} kWh voorspeld. ", f"Today so far {p.n(gem_d, 1)} kWh measured, {p.n(voor_d, 1)} kWh forecast. ",
+                   f"Heute bisher {p.n(gem_d, 1)} kWh gemessen, {p.n(voor_d, 1)} kWh prognostiziert. ")
+        if zb.get("actief"):
+            zb_txt = tot_nu + t(f"Bijgesteld: de rest van vandaag telt met ×{p.n(zb.get('factor'), 2)}.", f"Adjusted: the rest of today counts ×{p.n(zb.get('factor'), 2)}.", f"Angepasst: der Rest des Tages zählt ×{p.n(zb.get('factor'), 2)}.")
+        elif zb.get("verhouding") is None:
+            zb_txt = tot_nu + t("Nog te weinig zon om te vergelijken; Pro past pas aan als er genoeg gemeten is.", "Too little sun yet to compare; Pro only adjusts when enough has been measured.",
+                                "Noch zu wenig Sonne zum Vergleichen; Pro passt erst an, wenn genug gemessen wurde.")
+        else:
+            zb_txt = tot_nu + t("Niet bijgesteld: Pro past pas aan bij meer dan 25 % verschil.", "Not adjusted: Pro only adjusts from 25 % difference.", "Nicht angepasst: Pro passt erst ab 25 % Abweichung an.")
+        sections.append(("zonbijstelling", t("Zonvoorspelling bijgesteld met de meting", "Solar forecast adjusted with the measurement", "Solarprognose mit der Messung angepasst"), f"<p>{escape(zb_txt)}</p>"))
+    tp = _dct(plan.get("terugprijs"))
+    if tp.get("sensor"):
+        tp_zonder = (_f(tp.get("eigen_ct")) or 0.0) - (_f(tp.get("saldering_ct")) or 0.0)  # Pro's own price without the saldering: what the supplier shows
+        if tp.get("blijvend"):
+            tp_txt = t(f"De terugleverprijs van je leverancier ({p.n(tp.get('leverancier_ct'), 1)} ct) wijkt blijvend af van wat Pro uitrekent ({p.n(tp_zonder, 1)} ct): gemiddeld {p.n(tp.get('gem_verschil_ct'), 1)} ct per kWh. Controleer de contractinstellingen. Pro blijft met zijn eigen prijs rekenen.",
+                       f"The feed-in price of your supplier ({p.n(tp.get('leverancier_ct'), 1)} ct) keeps differing from what Pro calculates ({p.n(tp_zonder, 1)} ct): {p.n(tp.get('gem_verschil_ct'), 1)} ct per kWh on average. Check the contract settings. Pro keeps using its own price.",
+                       f"Der Einspeisepreis deines Anbieters ({p.n(tp.get('leverancier_ct'), 1)} ct) weicht dauerhaft von Pros Berechnung ({p.n(tp_zonder, 1)} ct) ab: durchschnittlich {p.n(tp.get('gem_verschil_ct'), 1)} ct pro kWh. Prüfe die Vertragseinstellungen. Pro rechnet weiter mit dem eigenen Preis.")
+        elif tp.get("door_saldering"):
+            tp_txt = t(f"Verschil door saldering, geen fout: je leverancier toont {p.n(tp.get('leverancier_ct'), 1)} ct zonder de teruggave van energiebelasting; Pro rekent die wel mee ({p.n(tp.get('eigen_ct'), 1)} ct, tot en met 31-12-2026).",
+                       f"Difference because of saldering, not a fault: your supplier shows {p.n(tp.get('leverancier_ct'), 1)} ct without the energy tax given back; Pro does count it ({p.n(tp.get('eigen_ct'), 1)} ct, up to and including 31-12-2026).",
+                       f"Unterschied durch Saldierung, kein Fehler: dein Anbieter zeigt {p.n(tp.get('leverancier_ct'), 1)} ct ohne die Rückerstattung der Energiesteuer; Pro rechnet sie mit ({p.n(tp.get('eigen_ct'), 1)} ct, bis einschließlich 31.12.2026).")
+        else:
+            tp_txt = t(f"Leverancier {p.n(tp.get('leverancier_ct'), 1)} ct, Pro {p.n(tp_zonder, 1)} ct (nu). Geen blijvend verschil.", f"Supplier {p.n(tp.get('leverancier_ct'), 1)} ct, Pro {p.n(tp_zonder, 1)} ct (now). No lasting difference.",
+                       f"Anbieter {p.n(tp.get('leverancier_ct'), 1)} ct, Pro {p.n(tp_zonder, 1)} ct (jetzt). Kein dauerhafter Unterschied.")
+        sections.append(("terugprijs", t("Controle terugleverprijs", "Check of the feed-in price", "Kontrolle des Einspeisepreises"), f"<p>{escape(tp_txt)}</p>"))
+    lb = _dct(plan.get("lab"))
+    if lb.get("aan"):
+        sections.append(("lab", t("Verborgen opties die aan staan", "Hidden options that are on", "Aktive versteckte Optionen"), "<p>" + escape(", ".join(str(x) for x in _lst(lb.get("aan")))) + (f" · {int(lb.get('terug_kwartieren') or 0)} " + t("kwartieren mogen terugleveren", "quarters may sell", "Viertelstunden dürfen einspeisen") if lb.get("terug_kwartieren") is not None else "") + "</p>"))
+    vv = _dct(plan.get("vrij_voor_auto"))
+    if vv:
+        redenen = {"vrij": t("er is iets vrij", "there is something free", "es ist etwas frei"), "te_weinig": t("te weinig over voor het huis", "too little left for the house", "zu wenig übrig für das Haus"),
+                   "niet_voordelig": t("bewaren is voordeliger", "keeping it is cheaper", "Behalten ist günstiger"), "geen_zonverwachting": t("geen zonverwachting", "no solar forecast", "keine Solarprognose"),
+                   "zon_morgen_te_laag": t(f"zon morgen te laag ({p.n(vv.get('zon_morgen_kwh'), 1)} kWh verwacht)", f"sun tomorrow too low ({p.n(vv.get('zon_morgen_kwh'), 1)} kWh expected)", f"Sonne morgen zu niedrig ({p.n(vv.get('zon_morgen_kwh'), 1)} kWh erwartet)"),
+                   "verkopen_gaat_voor": t("later verkopen levert meer op", "selling later earns more", "späteres Verkaufen bringt mehr"), "wacht_op_prijzen": t("wacht op de prijzen van morgen", "waiting for tomorrow's prices", "wartet auf die Preise von morgen"),
+                   "prijs_onvolledig": t("de prijs is niet volledig ingevuld", "the price is not filled in completely", "der Preis ist nicht vollständig angegeben"),
+                   "geen_dal": t("geen daltijd ingesteld", "no off-peak hours set", "keine Talzeit eingestellt")}
+        if vv.get("waarde") is None:
+            vrows = [(t("Stand", "State", "Stand"), escape(str(vv.get("geblokkeerd") or "–")))]
+        else:
+            vrows = [(t("Vrij voor de auto", "Free for the car", "Frei für das Auto"), f"{p.n(vv.get('waarde'), 2)} kWh"),
+                     (t("Tijd", "Time", "Zeit"), f"{escape(str(vv.get('van') or '')[11:16])} – {escape(str(vv.get('tot') or '')[11:16])}"),
+                     (t("Hoogste vermogen", "Highest power", "Höchste Leistung"), f"{p.n(vv.get('vermogen_w'), 0)} W"),
+                     (t("Loont vanaf", "Pays off from", "Lohnt sich ab"), f"{p.n(vv.get('prijs_grens'), 1)} ct" if vv.get("prijs_grens") is not None else "–"),
+                     (t("Inhoud boven de ondergrens", "Energy above the minimum", "Energie über dem Minimum"), f"{p.n(vv.get('boven_kwh'), 2)} kWh" if vv.get("boven_kwh") is not None else "–"),
+                     (t("Huis tot de zon", "House until the sun", "Haus bis zur Sonne"), f"{p.n(vv.get('huis_tot_zon_kwh'), 2)} kWh" if vv.get("huis_tot_zon_kwh") is not None else "–"),
+                     (t("Zon vult morgen aan", "Sun refills tomorrow", "Sonne füllt morgen nach"), f"{p.n(vv.get('zon_vult_kwh'), 2)} kWh" if vv.get("zon_vult_kwh") is not None else "–"),
+                     (t("Waarom", "Why", "Warum"), escape(str(redenen.get(str(vv.get("reden")), vv.get("reden") or "–"))))]
+        pk = [x for x in _lst(vv.get("per_kwartier")) if isinstance(x, dict)]
+        tab = ""
+        if pk:
+            tab = _table([t("tijd", "time", "Zeit"), "kWh", "W"], [[escape(str(x.get("from") or "")[11:16]), p.n(x.get("kwh"), 2), p.n(x.get("w"), 0)] for x in pk], p)
+        stuurt = vv.get("stand") == "sturen"
+        wr = vv.get("stand_reden")
+        nietr = {"experiment_uit": t("het experiment staat uit", "the experiment is off", "das Experiment ist aus"), "schaduw": t("Pro staat niet op Sturen (Schaduw)", "Pro is not on Steer (Shadow)", "Pro steht nicht auf Steuern (Schatten)"),
+                 "buiten_venster": t("buiten de nacht (daltijd)", "outside the night (off-peak hours)", "außerhalb der Nacht (Talzeit)"), "auto_laadt_niet": t("de auto laadt nu niet", "the car is not charging now", "das Auto lädt gerade nicht"),
+                 "geen_meting": t("geen bruikbare meting van het huis of de auto", "no usable measurement of the house or the car", "keine brauchbare Messung von Haus oder Auto"), "geen_vrijgave": t("er is niets vrijgegeven", "nothing is released", "es ist nichts freigegeben"),
+                 "vrijgave_oud": t("de vrijgave is ouder dan 30 minuten", "the release is older than 30 minutes", "die Freigabe ist älter als 30 Minuten"), "vrijgave_niet_gezond": t("de gedeelde waarde is niet gezond", "the shared value is not healthy", "der geteilte Wert ist nicht gesund"),
+                 "geen_kwartier": t("dit kwartier staat niet in het laadplan van de auto", "this quarter is not in the charge plan of the car", "dieses Viertel steht nicht im Ladeplan des Autos"), "op": t("de vrijgegeven kWh zijn op", "the released kWh are used up", "die freigegebenen kWh sind aufgebraucht"),
+                 "fout": t("een fout bij het beslissen", "a fault while deciding", "ein Fehler beim Entscheiden")}
+        au = _dct(vv.get("auto"))
+        vrows.insert(0, (t("Werking", "Mode", "Betrieb"), escape(t("sturen: Pro laat de batterij echt ontladen voor huis en auto", "steering: Pro really lets the battery discharge for the house and the car", "steuern: Pro lässt die Batterie wirklich für Haus und Auto entladen") if stuurt
+                                                              else t("kijken: Pro rekent en deelt alleen", "watching: Pro only calculates and shares", "beobachten: Pro rechnet und teilt nur") + (f" ({nietr.get(str(wr), wr)})" if wr else ""))))
+        tl = _dct(vv.get("teller"))
+        if stuurt and tl:
+            vrows.insert(1, (t("Uit de batterij voor de auto vannacht", "From the battery for the car tonight", "Aus der Batterie für das Auto heute Nacht"), f"{p.n(tl.get('gebruikt_kwh'), 2)} / {p.n(tl.get('budget_kwh'), 2)} kWh"))
+        if stuurt and au:
+            vrows.insert(2, (t("Nu", "Now", "Jetzt"), escape(t("de batterij ontlaadt mede voor de auto", "the battery discharges for the car too", "die Batterie entlädt auch für das Auto") if au.get("bezig") else nietr.get(str(au.get("reden_niet")), str(au.get("reden_niet") or "–")))))
+        kop = t("Auto uit de thuisbatterij (experiment, stuurt)", "Car from the home battery (experiment, steering)", "Auto aus dem Heimspeicher (Experiment, steuert)") if stuurt else t("Auto uit de thuisbatterij (experiment, meekijken)", "Car from the home battery (experiment, watching only)", "Auto aus dem Heimspeicher (Experiment, nur Beobachtung)")
+        nota = t("Het huis gaat voor. In de vrijgegeven kwartieren, als EV-Control Pro de auto uit de thuisbatterij plant, ontlaadt de batterij ook voor de auto, tot het vrijgegeven vermogen en de vrijgegeven kWh.", "The house goes first. In the released quarters, when EV-Control Pro plans the car from the home battery, the battery also discharges for the car, up to the released power and the released kWh.", "Das Haus geht vor. In den freigegebenen Vierteln, wenn EV-Control Pro das Auto aus dem Heimspeicher plant, entlädt die Batterie auch für das Auto, bis zur freigegebenen Leistung und den freigegebenen kWh.") if stuurt else t("Pro rekent alleen. De auto krijgt nu niets uit de batterij.", "Pro only calculates. The car gets nothing from the battery now.", "Pro rechnet nur. Das Auto bekommt jetzt nichts aus dem Speicher.")
+        sections.append(("auto_batterij", kop, f'<p class="mut">{nota}</p>' + _kv(vrows) + tab))
+
     # ---- per month and per day (newest first, trend straight after the label)
     if days:
         mrows = _group(days, lambda d: d[:7])
         sections.append(("months", t("Per maand", "Per month", "Pro Monat"), _periods_table(p, mrows, t("maand", "month", "Monat"), lambda k: escape(k), t("dagen", "days", "Tage"))))
+        wk = sorted(days, key=lambda x: x["d"])[-7:]
+        wk_html = (f'<p><b>{t("Laatste 7 dagen", "Last 7 days", "Letzte 7 Tage")}: {p.eur(sum(float(x["total"]) for x in wk))}</b> '
+                   f'<span class="mut">({t("netverschil", "grid", "Netz")} {p.eur(sum(float(x["cash"]) for x in wk))}, {t("opslag", "storage", "Speicher")} {p.eur(sum(float(x["stock"]) for x in wk))})</span></p>'
+                   f'<p class="mut">{t("Laden en gebruiken kunnen over twee dagen lopen: Pro laadt vaak in de nacht of op een zonnige dag en gebruikt de energie pas de dag erna. Een enkele dag kan daardoor laag of negatief zijn; het totaal over meerdere dagen zegt meer.", "Charging and using can run over two days: Pro often charges at night or on a sunny day and only uses the energy the day after. A single day can therefore be low or negative; the total over several days says more.", "Laden und Verbrauchen können über zwei Tage laufen: Pro lädt oft nachts oder an einem sonnigen Tag und nutzt die Energie erst am Tag danach. Ein einzelner Tag kann deshalb niedrig oder negativ sein; die Summe über mehrere Tage sagt mehr.")}</p>')
         sections.append(("days", t("Per dag (nieuwste eerst)", "Per day (newest first)", "Pro Tag (neueste zuerst)"),
-                         _periods_table(p, [{"k": x["d"], "n": x["q"], "cash": x["cash"], "stock": x["stock"], "total": x["total"]} for x in days], t("dag", "day", "Tag"), p.d, t("kwartieren", "quarters", "Viertelst."))))
+                         wk_html + _periods_table(p, [{"k": x["d"], "n": x["q"], "cash": x["cash"], "stock": x["stock"], "total": x["total"]} for x in days], t("dag", "day", "Tag"), p.d, t("kwartieren", "quarters", "Viertelst."))))
     else:
         sections.append(("months", t("Per maand", "Per month", "Pro Monat"), f'<p class="mut">{t("Nog geen data: de eerste dag verschijnt na de eerste vergelijking.", "No data yet: the first day appears after the first comparison.", "Noch keine Daten: der erste Tag erscheint nach dem ersten Vergleich.")}</p>'))
 
@@ -622,6 +706,12 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
                       + mut(t("Wat er aan het eind van de planperiode nog in zit, telt mee tegen de laagste inkoopprijs, zodat leegmaken niet als winst telt.",
                               "What is still in the battery at the end of the plan period counts at the lowest purchase price, so emptying it does not count as profit.",
                               "Was am Ende des Planzeitraums noch in der Batterie ist, zählt zum niedrigsten Einkaufspreis, damit Leeren nicht als Gewinn zählt."))))
+    rs = _dct(live.get("reserve"))
+    if rs.get("modus") == "dynamisch":  # (18-12-2026) the dynamic reserve of tonight
+        think.insert(1 if think else 0, (t("Reserve vannacht", "Reserve tonight", "Reserve heute Nacht"), t(f"{p.n(rs.get('pct'), 0)} % ({p.n(rs.get('kwh'), 1)} kWh) (morgen {p.n(rs.get('zon_morgen_kwh'), 1)} kWh zon verwacht)", f"{p.n(rs.get('pct'), 0)} % ({p.n(rs.get('kwh'), 1)} kWh) (tomorrow {p.n(rs.get('zon_morgen_kwh'), 1)} kWh of sun expected)", f"{p.n(rs.get('pct'), 0)} % ({p.n(rs.get('kwh'), 1)} kWh) (morgen {p.n(rs.get('zon_morgen_kwh'), 1)} kWh Sonne erwartet)")
+                      + mut(t(f"Dynamisch: je instelling van {p.n(rs.get('basis_kwh'), 1)} kWh maal {p.n(rs.get('factor'), 2)}, vastgezet aan het begin van de daltijd. " + ("Pro gaat er niet onder, behalve met de piekafvlakking, die de reserve mag gebruiken." if rs.get("piek") else "Pro gaat er niet onder."),
+                              f"Dynamic: your setting of {p.n(rs.get('basis_kwh'), 1)} kWh times {p.n(rs.get('factor'), 2)}, fixed at the start of the off-peak hours. " + ("Pro does not go under it, except peak shaving, which may use the reserve." if rs.get("piek") else "Pro does not go under it."),
+                              f"Dynamisch: deine Einstellung von {p.n(rs.get('basis_kwh'), 1)} kWh mal {p.n(rs.get('factor'), 2)}, festgelegt zu Beginn der Talzeit. " + ("Pro geht nicht darunter, außer mit der Spitzenkappung, die die Reserve nutzen darf." if rs.get("piek") else "Pro geht nicht darunter.")))))
     prices = [float(x[1]) * 100 for x in pts if _f(x[1]) is not None]
     if prices:
         rt = (_f(inst.get("rendement")) or 85.0) / 100 or 0.85  # round trip; charging and discharging each lose the square root of it
@@ -689,8 +779,109 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
               "Er enthält Sensornamen (unter Was Pro liest): lies ihn durch, bevor du ihn teilst. Er wird beim Öffnen erstellt; es wird nichts gespeichert. Die Kapazitätsempfehlung steht unter dem Knopf Kapazität.")
     sections.append(("about", t("Over dit rapport", "About this report", "Über diesen Bericht"), f'<div class="note">{escape(about)}</div>'))
 
-    chips = "".join(f'<a href="#{k}">{h}</a>' for k, h, _ in sections)
-    body_html = "".join(f'<h2 id="{k}">{h}</h2><div class="box">{explain(p, k)}{html}</div>' for k, h, html in sections)
+    # ---- status per section: none = in order, "wr" = look (orange), "bad" = a fault (red); one plain sentence per section, the technical parts folded away
+    status: dict[str, tuple[str, str]] = {}
+
+    def _st(k: str, niveau: str, zin: str) -> None:
+        status[k] = (niveau, zin)
+
+    try:
+        if gp:
+            _st("summary", "bad", t("Er is geen plan: " + str(gp.get("nl") or ""), "There is no plan: " + str(gp.get("en") or ""), "Es gibt keinen Plan: " + str(gp.get("de") or gp.get("en") or "")))
+        else:
+            vergeleken = int(shadow.get("vergeleken") or 0)
+            if gaps > 0 and gaps / max(gaps + vergeleken, 1) > 0.10:
+                _st("summary", "wr", t(f"{gaps} kwartieren zonder volledige vergelijking (meer dan 10 %)", f"{gaps} quarters without a full comparison (more than 10 %)", f"{gaps} Viertelstunden ohne vollständigen Vergleich (mehr als 10 %)"))
+        if zb and zb.get("actief") and not 0.7 <= float(zb.get("factor") or 1.0) <= 1.3:
+            _st("zonbijstelling", "wr", t(f"De zon valt veel anders uit dan voorspeld (×{p.n(zb.get('factor'), 2)})", f"The sun is very different from the forecast (×{p.n(zb.get('factor'), 2)})", f"Die Sonne weicht stark von der Prognose ab (×{p.n(zb.get('factor'), 2)})"))
+        if tp.get("sensor") and tp.get("blijvend"):
+            _st("terugprijs", "wr", t("De terugleverprijs van je leverancier wijkt blijvend af van Pro", "The feed-in price of your supplier keeps differing from Pro", "Der Einspeisepreis deines Anbieters weicht dauerhaft von Pro ab"))
+        if vv and vv.get("waarde") is None:
+            _st("auto_batterij", "wr", t("De vrijgave voor de auto kan nu niet worden gelezen of berekend", "The release for the car cannot be read or calculated now", "Die Freigabe für das Auto kann jetzt nicht gelesen oder berechnet werden"))
+        zeven = sorted(days, key=lambda x: x["d"])[-7:]
+        if len(zeven) >= 3 and sum(float(x["total"]) for x in zeven) < 0:
+            _st("days", "wr", t(f"De laatste {len(zeven)} dagen leverde Pro {p.eur(-sum(float(x['total']) for x in zeven))} minder op dan Nul op de Meter", f"In the last {len(zeven)} days Pro earned {p.eur(-sum(float(x['total']) for x in zeven))} less than Zero Grid", f"In den letzten {len(zeven)} Tagen brachte Pro {p.eur(-sum(float(x['total']) for x in zeven))} weniger als Null am Zähler"))
+        meet = [float(x["p50"]) for x in sorted((d for d in _lst(uitv.get("nom_dagen")) if isinstance(d, dict) and _f(d.get("p50")) is not None), key=lambda d: str(d.get("dag"))) ]
+        if len(meet) >= 4 and meet[-1] < sum(meet[-8:-1]) / len(meet[-8:-1]) - 10.0:
+            _st("core", "wr", t(f"Nul op de Meter hield gisteren minder strak ({p.n(meet[-1], 0)} % binnen ±50 W)", f"Zero Grid held less tightly lately ({p.n(meet[-1], 0)} % within ±50 W)", f"Null am Zähler hielt zuletzt weniger genau ({p.n(meet[-1], 0)} % innerhalb ±50 W)"))
+        if units:
+            kapot = [str(u.get("naam") or u.get("id") or "–") for u in units if u.get("soc") is None or u.get("vermogen_w") is None]
+            if kapot:
+                _st("batteries", "bad", t("Geen meting van: " + ", ".join(kapot), "No measurement of: " + ", ".join(kapot), "Keine Messung von: " + ", ".join(kapot)))
+        if srcs:
+            weg = [x for x in srcs if x.get("kwaliteit") == "ontbreekt"]
+            oud = [x for x in srcs if x.get("kwaliteit") == "niet_actueel"]
+            if weg:
+                _st("sources", "bad", t(f"{len(weg)} bron(nen) ontbreken (net, zon of batterij)", f"{len(weg)} source(s) missing (grid, solar or battery)", f"{len(weg)} Quelle(n) fehlen (Netz, Solar oder Batterie)"))
+            elif oud:
+                _st("sources", "wr", t(f"{len(oud)} bron(nen) niet actueel", f"{len(oud)} source(s) not current", f"{len(oud)} Quelle(n) nicht aktuell"))
+        if blk and str(uitv.get("stuurmodus") or "") == "sturen":
+            _st("actions", "wr", t("Pro mag nu niet sturen (zie de blokkades)", "Pro may not steer now (see the blockades)", "Pro darf jetzt nicht steuern (siehe Sperren)"))
+        if not inst:
+            _st("settings", "wr", t("De instellingen zijn niet beschikbaar", "The settings are not available", "Die Einstellungen sind nicht verfügbar"))
+        fouten = [k.replace("_", " ") for k, h in health if str(h.get("state") or "") in ("gefaald", "fout", "error")]
+        fouten += [k for k, st_, *_ in ([r[0], r[1]] for r in units_h) if str(st_) in ("gefaald", "fout", "error")]
+        trager = [k.replace("_", " ") for k, h in health if str(h.get("state") or "") in ("geblokkeerd", "niet-actueel", "niet_actueel")]
+        if fouten:
+            _st("runtime", "bad", t("Een rekeneenheid geeft een fout: " + ", ".join(fouten), "A calculation unit gives a fault: " + ", ".join(fouten), "Eine Recheneinheit meldet einen Fehler: " + ", ".join(fouten)))
+        elif trager:
+            _st("runtime", "wr", t("Een rekeneenheid is niet actueel: " + ", ".join(trager), "A calculation unit is not current: " + ", ".join(trager), "Eine Recheneinheit ist nicht aktuell: " + ", ".join(trager)))
+        if "plan" in {k for k, _, _ in sections} and str(_dct(data.get("plan_health")).get("state") or "") in ("gefaald", "fout", "error"):
+            _st("plan", "bad", t("De planning geeft een fout", "The planning gives a fault", "Die Planung meldet einen Fehler"))
+    except Exception:  # noqa: BLE001 - a status that cannot be worked out is no colour, never a broken report
+        status = {}
+    OK_ZIN = {
+        "summary": ("Pro werkt en vergelijkt zichzelf elk kwartier met Nul op de Meter.", "Pro works and compares itself with Zero Grid every quarter.", "Pro arbeitet und vergleicht sich jede Viertelstunde mit Null am Zähler."),
+        "zonbijstelling": ("De zonvoorspelling klopt met wat de panelen leveren.", "The solar forecast matches what the panels deliver.", "Die Solarprognose passt zu dem, was die Module liefern."),
+        "terugprijs": ("De terugleverprijs van je leverancier past bij wat Pro uitrekent.", "The feed-in price of your supplier fits what Pro calculates.", "Der Einspeisepreis deines Anbieters passt zu Pros Berechnung."),
+        "auto_batterij": ("Pro rekent uit hoeveel de auto uit de thuisbatterij mag nemen.", "Pro works out how much the car may take from the home battery.", "Pro berechnet, wie viel das Auto aus dem Heimspeicher nehmen darf."),
+        "months": ("Wat Pro per maand meer of minder opbrengt dan Nul op de Meter.", "What Pro earns more or less than Zero Grid per month.", "Was Pro pro Monat mehr oder weniger bringt als Null am Zähler."),
+        "days": ("Wat Pro per dag meer of minder opbrengt dan Nul op de Meter.", "What Pro earns more or less than Zero Grid per day.", "Was Pro pro Tag mehr oder weniger bringt als Null am Zähler."),
+        "core": ("Nul op de Meter houdt het net strak en het plan levert extra op.", "Zero Grid keeps the grid tight and the plan earns extra.", "Null am Zähler hält das Netz eng und der Plan bringt Extra."),
+        "nomhist": ("Hoe strak Nul op de Meter per uur hield.", "How tightly Zero Grid held per hour.", "Wie genau Null am Zähler pro Stunde hielt."),
+        "plan": ("Wat Pro de komende kwartieren met de batterij gaat doen.", "What Pro is going to do with the battery in the coming quarters.", "Was Pro in den kommenden Viertelstunden mit der Batterie tut."),
+        "batteries": ("Alle batterijen worden gemeten.", "All batteries are measured.", "Alle Batterien werden gemessen."),
+        "sources": ("Alle bronnen zijn actueel.", "All sources are current.", "Alle Quellen sind aktuell."),
+        "actions": ("Pro kan sturen; hieronder staat wat hij deed.", "Pro can steer; below is what it did.", "Pro kann steuern; unten steht, was er tat."),
+        "settings": ("De instellingen waar Pro mee rekent.", "The settings Pro calculates with.", "Die Einstellungen, mit denen Pro rechnet."),
+        "runtime": ("Alle onderdelen draaien.", "All parts are running.", "Alle Teile laufen."),
+    }
+    NIVEAU_TEKEN = {"wr": "⚠ ", "bad": "✖ "}
+    SUPPORT = ("tuner", "lab", "actions", "sources", "onbekend", "runtime")  # the technical parts: folded away under "For support"
+    # a section that holds only a technical log has no sentence of its own in the overview
+    def _kop(k: str, h: str) -> str:
+        n, _z = status.get(k, ("", ""))
+        return f'<a href="#{k}" class="{n}" title="{escape(_z)}">{NIVEAU_TEKEN.get(n, "")}{h}</a>' if n else f'<a href="#{k}">{h}</a>'
+
+    hoofd = [x for x in sections if x[0] not in SUPPORT and x[0] != "about"]
+    steun = [x for x in sections if x[0] in SUPPORT]
+    chips = "".join(_kop(k, h) for k, h, _ in [("status", t("Status", "Status", "Status"), ""), *hoofd, *steun, *[x for x in sections if x[0] == "about"]])  # in the order of the page
+    problemen = [(k, h) for k, h, _ in sections if k in status]
+    if problemen:
+        regels = "".join(f'<li><span class="{status[k][0]}">{NIVEAU_TEKEN[status[k][0]]}</span>{escape(status[k][1])} <a class="go" href="#{k}">{t("Naar", "To", "Zu")}: {h} →</a></li>' for k, h in problemen)
+        overzicht = f'<ul class="stl">{regels}</ul>'
+    else:
+        overzicht = f'<p class="ok"><b>{t("Alles werkt.", "Everything works.", "Alles funktioniert.")}</b></p>'
+    overzicht_html = f'<h2 id="status">{t("Status", "Status", "Status")}</h2><div class="box">{overzicht}</div>'
+
+    def _blok(k: str, h: str, html: str) -> str:
+        n, zin = status.get(k, ("", ""))
+        ok = OK_ZIN.get(k)
+        if n:
+            regel = f'<p class="st {n}">{NIVEAU_TEKEN[n]}{escape(zin)}</p>'
+        elif ok:
+            regel = f'<p class="st ok">{escape(t(*ok))}</p>'
+        else:
+            regel = ""
+        return f'<h2 id="{k}">{h}</h2><div class="box">{regel}{explain(p, k)}{html}</div>'
+
+    body_html = overzicht_html + "".join(_blok(*x) for x in hoofd)
+    if steun:
+        slechtst = "bad" if any(status.get(k, ("",))[0] == "bad" for k, _, _ in steun) else "wr" if any(k in status for k, _, _ in steun) else ""
+        body_html += (f'<details class="supp" id="ondersteuning"><summary class="{slechtst}">{NIVEAU_TEKEN.get(slechtst, "")}{t("Voor ondersteuning", "For support", "Für den Support")}</summary>'
+                      f'<p class="mut">{t("Technische onderdelen: het logboek van de regeling, de acties, de bronnen met sensornamen en de interne namen. Handig als je hulp vraagt.", "Technical parts: the log of the regulation, the actions, the sources with sensor names and the internal names. Useful when you ask for help.", "Technische Teile: das Protokoll der Regelung, die Aktionen, die Quellen mit Sensornamen und die internen Namen. Nützlich, wenn du Hilfe suchst.")}</p>'
+                      + "".join(_blok(*x) for x in steun) + "</details>")
+    body_html += "".join(_blok(*x) for x in sections if x[0] == "about")
     title = t("Batterijplan Pro-rapport", "Batterijplan Pro report", "Batterijplan Pro-Bericht")
     created = escape(str(meta.get("created") or ""))[:16].replace("T", " ")
     name = escape(str(meta.get("name") or "Batterijplan Pro"))
@@ -701,6 +892,7 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
         "k.addEventListener('click',function(){if(window.opener&&!window.opener.closed){window.close();}"
         "var r=document.referrer;location.href=(r&&r.indexOf(location.origin)===0)?r:'/';});})();"
         "Array.prototype.forEach.call(document.querySelectorAll('button.more'),function(b){b.addEventListener('click',function(){var l=b.previousElementSibling,c=l.classList.toggle('collapsed');b.textContent=c?b.getAttribute('data-all'):b.getAttribute('data-less');});});"
+        "document.addEventListener('click',function(e){var a=e.target.closest?e.target.closest('a[href^=\\'#\\']'):null;if(!a)return;var el=document.getElementById(a.getAttribute('href').slice(1));var d=el&&el.closest?el.closest('details.supp'):null;if(d){d.open=true;}});"
         "document.getElementById('dl').addEventListener('click',function(){var b=new Blob(['<!doctype html>'"
         "+document.documentElement.outerHTML],{type:'text/html'});var a=document.createElement('a');"
         f"a.href=URL.createObjectURL(b);a.download='{fname}';document.body.appendChild(a);a.click();a.remove();}});"

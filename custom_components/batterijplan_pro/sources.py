@@ -77,6 +77,8 @@ class SourceLayer:
         self.ems_lees: "Callable[[str], tuple[float | None, str]] | None" = None  # koppeling v1.1 (21-11-2026): ems_naam -> (number, entity id) of another app; None = not connected: nothing is read from other apps
         self.ems_tekst: "Callable[[str], tuple[str | None, str, dict[str, Any]]] | None" = None  # ems_naam -> (text, entity id, attributes); None = not connected
         self.ems_voorrang: "Callable[[], dict[str, Any]] | None" = None  # the answer of the coordination (``ems_koppeling.lees_voorrang``); None = not connected: Pro uses its own rule
+        self.ems_laadplan: "Callable[[float], dict[str, Any]] | None" = None  # (1.1.0) the charge plan of EV-Control Pro (``ems_koppeling.lees_laadplan``); None = not connected: nothing is read
+        self.ems_eigen_gezond: "Callable[[], bool] | None" = None  # (1.1.0) does Pro's own shared value car-from-home-battery say "gezond"
         self._unit_found: dict[str, dict[str, str]] = {}
         self.zon = zonwacht.ZonWacht()  # the solar measurement when it drops out or misses a source (stepped by the engine, punt 19)
         self.ems_gebruikt: dict[str, str] = {}  # ems_naam -> the entity id that served it just now (for ``bronnen`` of the shared units)

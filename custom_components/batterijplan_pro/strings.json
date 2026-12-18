@@ -579,6 +579,12 @@
         "4": "4 weeks"
       }
     },
+    "reserve_modus": {
+      "options": {
+        "vast": "Fixed",
+        "dynamisch": "Dynamic"
+      }
+    },
     "bonus_jaar": {
       "options": {
         "kalender": "Calendar year",
@@ -675,6 +681,9 @@
       "ems_waarde_opslaan_nu": {
         "name": "EMS: value of storing now"
       },
+      "ems_vrij_voor_auto": {
+        "name": "EMS: free for the car"
+      },
       "ems_plan_health": {
         "name": "EMS: plan now (health)"
       },
@@ -689,6 +698,9 @@
       },
       "ems_waarde_opslaan_nu_health": {
         "name": "EMS: value of storing now (health)"
+      },
+      "ems_vrij_voor_auto_health": {
+        "name": "EMS: free for the car (health)"
       },
       "laatste_backup": {
         "name": "Last back-up"
@@ -1091,6 +1103,13 @@
           "4": "4 weeks"
         }
       },
+      "reserve_modus": {
+        "name": "Reserve: fixed or dynamic",
+        "state": {
+          "vast": "Fixed",
+          "dynamisch": "Dynamic"
+        }
+      },
       "bij_auto_laden": {
         "name": "While the car charges",
         "state": {
@@ -1101,13 +1120,13 @@
     },
     "switch": {
       "slijtage_aan": {
-        "name": "Balance wear between battery units"
+        "name": "Alternate batteries (which one leads)"
       },
       "slijtage_meerekenen": {
         "name": "Include wear"
       },
-      "experiment_capaciteit": {
-        "name": "Experiment Capacity: show in the menu"
+      "experiment_auto_thuisbatterij": {
+        "name": "Experiment Car from home battery: on (menu and steering)"
       },
       "experiment_slijtage": {
         "name": "Experiment Balance the wear: show in Settings"

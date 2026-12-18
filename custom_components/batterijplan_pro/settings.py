@@ -48,7 +48,7 @@ EUR = "EUR/kWh"
 SETTING_DEFS: tuple[SettingDef, ...] = (
     # the main switch: Shadow (default) / Steer; not an option: the coordinator keeps the choice in Pro's own storage and applies it after a restart
     SettingDef(C.CONF_STEER_MODE, "select", "mdi:steering", runtime=True),
-    SettingDef(C.CONF_WEAR_ON, "switch", "mdi:battery-sync"), SettingDef(C.CONF_WEAR_COUNT, "switch", "mdi:battery-clock"), SettingDef(C.CONF_EXP_CAPACITY, "switch", "mdi:flask-outline"), SettingDef(C.CONF_EXP_WEAR, "switch", "mdi:flask-outline"), SettingDef(C.CONF_SPREAD_AUTO, "switch", "mdi:auto-fix"), SettingDef(C.CONF_BONUS_AUTO, "switch", "mdi:weather-sunset-up"), SettingDef(C.CONF_WEAR_ROTATION, "select", "mdi:calendar-sync"), SettingDef(C.CONF_SETUP_DONE, "switch", "mdi:flag-checkered"),
+    SettingDef(C.CONF_WEAR_ON, "switch", "mdi:battery-sync"), SettingDef(C.CONF_WEAR_COUNT, "switch", "mdi:battery-clock"), SettingDef(C.CONF_EXP_AUTO, "switch", "mdi:flask-outline"), SettingDef(C.CONF_EXP_WEAR, "switch", "mdi:flask-outline"), SettingDef(C.CONF_SPREAD_AUTO, "switch", "mdi:auto-fix"), SettingDef(C.CONF_BONUS_AUTO, "switch", "mdi:weather-sunset-up"), SettingDef(C.CONF_WEAR_ROTATION, "select", "mdi:calendar-sync"), SettingDef(C.CONF_SETUP_DONE, "switch", "mdi:flag-checkered"),
     *(SettingDef(C.PHASE_UNIT_KEYS[u], "select", "mdi:sine-wave") for u in C.UNIT_KEYS),
     *(SettingDef(C.STEER_UNIT_KEYS[u], "switch", "mdi:battery-check" if u == "MT1" else "mdi:battery-check-outline") for u in C.UNIT_KEYS),
     *(SettingDef(C.CONFIRM_UNIT_KEYS[u], "text", "mdi:shield-check" if u == "MT1" else "mdi:shield-check-outline", text_kind="vrij") for u in C.UNIT_KEYS),
@@ -92,7 +92,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_FIXED_KIND, "select", "mdi:calendar-sync-outline"), SettingDef(C.CONF_FEED_BASIS, "select", "mdi:transmission-tower-export"), SettingDef(C.CONF_BONUS_YEAR, "select", "mdi:calendar-range"),
     _n(C.CONF_FEED_MONTHLY, "mdi:calendar-month", EUR, 0, 1, 0.0001), _n(C.CONF_FEE_TIER_KWH, "mdi:stairs", "kWh", 0, 100000, 10), _n(C.CONF_FEE_ABOVE, "mdi:stairs-up", EUR, -0.5, 0.5, 0.00001),
     SettingDef(C.CONF_FEED_FOLLOWS, "switch", "mdi:chart-line"), _n(C.CONF_FEED_FACTOR, "mdi:close", "", 0, 3, 0.01), _n(C.CONF_FEED_ADD_CT, "mdi:plus-minus-variant", "ct", -50, 50, 0.001),
-    SettingDef(C.CONF_MAINT, "select", "mdi:battery-heart-variant"),
+    SettingDef(C.CONF_MAINT, "select", "mdi:battery-heart-variant"), SettingDef(C.CONF_RESERVE_MODE, "select", "mdi:battery-heart-outline"),
     SettingDef(C.CONF_BONUS_ON, "switch", "mdi:percent-circle-outline"), SettingDef(C.CONF_BONUS_POSITIVE, "switch", "mdi:plus-circle-outline"), SettingDef(C.CONF_BONUS_BATTERY, "switch", "mdi:battery-arrow-down-outline"),
     _n(C.CONF_BONUS_CAP_KWH, "mdi:counter", "kWh", 0, 100000, 10), _n(C.CONF_BONUS_CAP_PRICE, "mdi:cash-lock", EUR, 0, 1, 0.001),
     SettingDef(C.CONF_FLOOR_ON, "switch", "mdi:arrow-collapse-down"), _n(C.CONF_FLOOR, "mdi:arrow-collapse-down", EUR, -0.5, 0.5, 0.00001),
@@ -177,7 +177,7 @@ def validate(d: SettingDef, value: Any) -> Any:
 CONTRACT_LOG_KEYS: tuple[str, ...] = (
     C.CONF_CONTRACT, C.CONF_FIXED_KIND, C.CONF_CONTRACT_START, C.CONF_SUPPLIER, C.CONF_TARIFF, C.CONF_PRICE_FIXED, C.CONF_PRICE_DAY, C.CONF_PRICE_NIGHT, C.CONF_DAL_FROM, C.CONF_DAL_TO, C.CONF_FEED_IN_PRICE,
     C.CONF_PRICE_BASIS, C.CONF_COUNTRY, C.CONF_VAT, C.CONF_PRICE_FACTOR, C.CONF_PRICE_FACTOR_FEED, C.CONF_STORAGE_FEE, C.CONF_ENERGY_TAX, C.CONF_FEED_BASIS, C.CONF_FEED_IN_FEE, C.CONF_FEE_TIER_KWH, C.CONF_FEE_ABOVE,
-    C.CONF_FEED_IN_MARKUP, C.CONF_FEED_MONTHLY, C.CONF_FEED_IN_FIXED, C.CONF_FEED_FOLLOWS, C.CONF_FEED_FACTOR, C.CONF_FEED_ADD_CT, C.CONF_OWN_BUY, C.CONF_OWN_SELL, C.CONF_MAINT, C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO,
+    C.CONF_FEED_IN_MARKUP, C.CONF_FEED_MONTHLY, C.CONF_FEED_IN_FIXED, C.CONF_FEED_FOLLOWS, C.CONF_FEED_FACTOR, C.CONF_FEED_ADD_CT, C.CONF_OWN_BUY, C.CONF_OWN_SELL, C.CONF_MAINT, C.CONF_RESERVE_MODE, C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO,
     C.CONF_BONUS_POSITIVE, C.CONF_BONUS_CAP_KWH, C.CONF_BONUS_YEAR, C.CONF_BONUS_CAP_PRICE, C.CONF_BONUS_BATTERY, C.CONF_FEED_START_KWH, C.CONF_FLOOR_ON, C.CONF_FLOOR,
     C.CONF_EEG_NO_NEGATIVE, C.CONF_FEED_LIMIT_PCT, C.CONF_SOLAR_KWP, C.CONF_NET_ON, C.CONF_NET_HIGH, C.CONF_NET_LOW, C.CONF_NET_FROM, C.CONF_NET_TO, C.CONF_FIXED_FEE,
     C.CONF_FLANDERS, C.CONF_CAP_TARIFF,

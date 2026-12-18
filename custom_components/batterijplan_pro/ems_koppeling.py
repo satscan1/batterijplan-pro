@@ -48,10 +48,19 @@ DEFS: dict[str, dict[str, Any]] = {
     "prijs_nu": {"ems_naam": "ems.batterij.prijs_nu", "eenheid": "ct/kWh", "uit": ("ems_naam", "eenheid", "prijsbasis", "prijs_volgende_kwartieren"),
                  "tekst": "De prijs die je nu echt betaalt voor een kWh van het net, all-in (marktprijs, opslag, energiebelasting en btw), in cent per kWh, met de prijzen van de komende kwartieren. "
                           "Beantwoordt: wat kost een kWh uit het net nu en straks?"},
+    "vrij_voor_auto": {"experiment": True, "ems_naam": "ems.batterij.vrij_voor_auto", "eenheid": "kWh", "uit": ("ems_naam", "eenheid", "stand", "vermogen_w", "van", "tot", "per_kwartier", "prijs_grens", "prijsbasis", "reden", "reden_tekst", "zon_morgen_kwh", "bijgewerkt"),
+                       "tekst": "Hoeveel kWh (wisselstroom) de auto vannacht uit de thuisbatterij mag halen, in de daltijd van de nacht (0 = niets), met de verdeling per kwartier. Experiment: 'stand' is kijken (experiment uit of Pro in Schaduw): "
+                                "Pro rekent en deelt alleen. Bij 'sturen' (experiment aan en Pro stuurt) laat Pro de thuisbatterij in de vrijgegeven kwartieren echt ontladen voor het huis en de auto. Beantwoordt: mag de auto vannacht uit de thuisbatterij laden, en hoeveel?"},
 }
 PRIJSBASIS = "all-in (incl. energiebelasting, opslag, btw)"  # Koppelstandaard 4a : every shared price or amount is based on what the user really pays per kWh imported
 PRIJS_KEYS = ("voordeel_vandaag", "voordeel_totaal", "waarde_opslaan_nu", "prijs_nu")  # the shared data that carry a price or an amount: they all say ``prijsbasis``
 KEYS = tuple(DEFS)
+
+
+def kijkstand(key: str, extra: dict[str, Any] | None) -> bool:
+    """A shared datum that is an experiment and only looks along (``stand`` kijken): its health does not count for the colour of the main line, the fault stays
+    visible behind the (i). Once the experiment really steers (``stand`` is anything else) it counts like every other datum."""
+    return bool(DEFS.get(key, {}).get("experiment")) and str((extra or {}).get("stand") or "kijken") == "kijken"
 
 
 def sensor_key(k: str) -> str:
@@ -161,6 +170,68 @@ def lees_voorrang(ems_map: dict[str, str], get: Callable[[str], tuple[str | None
             pass
     out["waarde"] = v
     return out
+
+
+# ---- the charge plan of EV-Control Pro (``ems.ev.laadplan``): only the quarters with source ``thuisbatterij`` count for the experiment "Auto uit thuisbatterij"
+NAAM_LAADPLAN = "ems.ev.laadplan"
+LAADPLAN_MAX_LEEFTIJD_S = 30 * 60  # older than this: not used (Afspraak gedeelde waarden, section 3)
+
+
+def _iso_ts(x: Any) -> float | None:
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(str(x)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def lees_laadplan(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], nu: float, bijgewerkt: Callable[[str], float | None] | None = None) -> dict[str, Any]:
+    """What EV-Control Pro shares as the charge plan and whether Pro may use it. ``bruikbaar`` only when the value exists, is a number, has ``kwaliteit`` "actueel", contract 1.1, its health sensor says
+    "gezond" and it is not older than 30 minutes; otherwise ``reden_niet`` says why (and Pro behaves as before). ``kwartieren``: [{t0, t1, kw}] of the quarters with ``bron`` ``thuisbatterij`` only
+    (the attribute ``per_kwartier`` of the agreement, or ``kwartieren`` as EV-Control Pro publishes it); the kW of one quarter are added. ``bijgewerkt``: seconds of the last update of the sensor, a fallback."""
+    eid = ems_map.get(NAAM_LAADPLAN)
+    uit: dict[str, Any] = {"aanwezig": bool(eid), "bruikbaar": False, "reden_niet": "geen_laadplan", "entiteit": eid or "", "gezondheid": None, "kwaliteit": None, "leeftijd_s": None, "kwartieren": [], "kwh": None}
+    if not eid:
+        return uit
+    state, a = get(eid)
+    a = dict(a or {})
+    _hs, ha = get(eid + "_health")
+    uit["gezondheid"] = _hs
+    uit["kwaliteit"] = a.get("kwaliteit")
+    if not valid(state):
+        uit["reden_niet"] = "geen_waarde"
+        return uit
+    if a.get("kwaliteit") != "actueel" or not contract_ok(a.get("contract_versie")):
+        uit["reden_niet"] = "niet_actueel"
+        return uit
+    if str(_hs or "").strip().lower() != "gezond":
+        uit["reden_niet"] = "niet_gezond"
+        return uit
+    bij = _iso_ts(a.get("bijgewerkt")) or _iso_ts(a.get("laatst_berekend")) or (bijgewerkt(eid) if bijgewerkt else None)
+    if bij is None:
+        uit["reden_niet"] = "te_oud"
+        return uit
+    uit["leeftijd_s"] = int(max(nu - bij, 0))
+    if nu - bij > LAADPLAN_MAX_LEEFTIJD_S:
+        uit["reden_niet"] = "te_oud"
+        return uit
+    per: dict[float, dict[str, float]] = {}
+    for q in (a.get("per_kwartier") if isinstance(a.get("per_kwartier"), list) else a.get("kwartieren")) or []:
+        if not isinstance(q, dict) or str(q.get("bron") or "").lower() != "thuisbatterij":
+            continue
+        t0, t1 = _iso_ts(q.get("from")), _iso_ts(q.get("till"))
+        try:
+            kw = float(q.get("kw"))
+        except (TypeError, ValueError):
+            continue
+        if t0 is None or t1 is None or t1 <= t0 or kw <= 0:
+            continue
+        r = per.setdefault(t0, {"t0": t0, "t1": t1, "kw": 0.0})
+        r["kw"] += kw
+    uit["kwartieren"] = sorted(per.values(), key=lambda r: r["t0"])
+    uit["kwh"] = round(sum(r["kw"] * (r["t1"] - r["t0"]) / 3600.0 for r in uit["kwartieren"]), 3)
+    uit["bruikbaar"], uit["reden_niet"] = True, ""
+    return uit
 
 
 def gelezen(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], unit_keys: Iterable[str] = (), apps: Iterable[str] = (), nu_iso: str | None = None) -> list[dict[str, Any]]:
@@ -381,6 +452,13 @@ class Eenheid:
         self.duur: float | str = "n.v.t."
         self.aantal = 0
         self.ooit = False  # a valid value was there once
+        self.laatste_fout: dict[str, str] | None = None  # (1.1.0) the last reason this datum was not healthy, with the moment it started; kept when it is healthy again and over a restart
+        self._fout_open = False  # the datum is in a fault now (a new moment is only written when a new fault starts or the reason changes)
+
+    def _noteer_fout(self, tekst: str, nu: str) -> None:
+        if not self._fout_open or not self.laatste_fout or self.laatste_fout.get("tekst") != tekst:
+            self.laatste_fout = {"tijd": nu, "tekst": tekst}
+        self._fout_open = True
 
     @property
     def ems_naam(self) -> str:
@@ -392,17 +470,23 @@ class Eenheid:
         self.laatst_berekend = self.uitvoering = self.succes = nu
         self.bron_tot, self.kwaliteit, self.gebeurtenis = bron_tot, "actueel", ("bootstrap" if eerste and gebeurtenis == "regulier" else gebeurtenis)
         self.status, self.fout, self.duur, self.aantal = "gezond", "geen", round(duur, 3), 1
+        self._fout_open = False
 
     def blokkeer(self, reden: str, nu: str) -> None:
         self.uitvoering, self.kwaliteit, self.status, self.fout, self.aantal = nu, "niet-actueel", "geblokkeerd", reden, 0
+        self._noteer_fout(reden, nu)
         if self.gebeurtenis in ("herstel", "bootstrap"):
             self.gebeurtenis = "regulier" if self.ooit else self.gebeurtenis
 
     def faal(self, fout: str, nu: str) -> None:
         self.uitvoering, self.bron_tot, self.kwaliteit, self.status, self.fout, self.aantal = nu, "onbekend", "niet-actueel", "gefaald", fout, 0
+        self._noteer_fout(fout, nu)
 
     def herstel(self, d: dict[str, Any] | None, nu: str) -> None:
         """After a restart: the stored value is passed on unchanged (``gebeurtenis herstel``, health ``overgeslagen``); without one nothing changes."""
+        lf = (d or {}).get("laatste_fout")
+        if isinstance(lf, dict) and lf.get("tekst"):
+            self.laatste_fout = {"tijd": str(lf.get("tijd") or ""), "tekst": str(lf["tekst"])}
         if not d or d.get("waarde") is None:
             return
         self.waarde, self.extra, self.ooit = d["waarde"], dict(d.get("extra") or {}), True
@@ -410,7 +494,7 @@ class Eenheid:
         self.kwaliteit, self.gebeurtenis, self.status, self.fout, self.uitvoering, self.aantal, self.duur = "niet-actueel", "herstel", "overgeslagen", "geen", nu, 0, "n.v.t."
 
     def to_dict(self) -> dict[str, Any]:
-        return {"waarde": self.waarde, "extra": self.extra, "laatst_berekend": self.laatst_berekend, "bron_tot": self.bron_tot, "succes": self.succes}
+        return {"waarde": self.waarde, "extra": self.extra, "laatst_berekend": self.laatst_berekend, "bron_tot": self.bron_tot, "succes": self.succes, "laatste_fout": self.laatste_fout}
 
     @property
     def beschikbaar(self) -> bool:

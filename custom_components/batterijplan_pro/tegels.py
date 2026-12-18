@@ -54,11 +54,11 @@ FEITEN = {  # per blok: de belangrijkste waarden op de tegel (entiteit, korte na
 
 
 PLAN = "sensor.batterijplan_pro_plan"
-EXP_CAP, EXP_SLIJT = "switch.batterijplan_pro_experiment_capaciteit", "switch.batterijplan_pro_experiment_slijtage"
+EXP_AUTO, EXP_SLIJT = "switch.batterijplan_pro_experiment_auto_thuisbatterij", "switch.batterijplan_pro_experiment_slijtage"
 EXPERIMENTEN_TEGEL = {"type": "tegel", "naam": "Experimenten", "som": "regels", "rows": [
-    {"entity": EXP_CAP, "name": "Capaciteit (knop in het menu)", "hint": "Het capaciteitsadvies leert pas na een tijd en is nog een experiment."},
+    {"entity": EXP_AUTO, "name": "Auto uit thuisbatterij (knop in het menu)", "hint": "Aan en Pro op Sturen: de thuisbatterij ontlaadt 's nachts echt voor het huis en de auto, als EV-Control Pro de auto zo plant. Uit of in Schaduw: Pro rekent alleen."},
     {"entity": EXP_SLIJT, "name": "Slijtage verdelen (tegel in Instellingen)", "hint": "De verdeling over de batterijen is nieuw (20-11-2026)."}],
-    "info": "Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Experimenten nu: de knop Capaciteit en de tegel Slijtage verdelen."}
+    "info": "Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Uitzondering: bij Auto uit thuisbatterij zet de schakelaar ook het sturen aan. Experimenten nu: de knop Auto uit thuisbatterij en de tegel Slijtage verdelen."}
 WISSEL_TEGEL = {"type": "tegel", "naam": "Slijtage verdelen", "som": "wissel", "element": "wissel", "experiment": EXP_SLIJT,
                 "info": "Bij weinig vraag werkt één batterij; bij meer vraag komen er batterijen bij. Welke batterij voorgaat, wisselt per dag of per week (jouw keuze). Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop."}
 
@@ -543,8 +543,8 @@ def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, v
     kn_inst["breed"] = 1100
     kn_inst["melding"] = kn_sens.get("melding") or kn_inst.get("melding") or "text.batterijplan_pro_sensor_net"
     for b in knoppen:
-        if b["naam"] == "capaciteit":
-            b["experiment"] = EXP_CAP
+        if b["naam"] == "auto_thuisbatterij":
+            b["experiment"] = EXP_AUTO
     knoppen[:] = [b for b in knoppen if b["naam"] != "sensoren"]
 
 
