@@ -16,16 +16,22 @@ Pro steht für sich. Er nutzt seine eigenen Messungen und Einstellungen und die 
 
 Pro lädt sich neu und arbeitet dann so:
 
-**Pro teilt** (als Sensoren, die mit `sensor.batterijplan_pro_ems_` beginnen): den Plan, den Vorteil heute und gesamt, den freien Platz in den Batterien, den Wert des Speicherns jetzt und den aktuellen Preis.
+**Pro teilt** (als Sensoren, die mit `sensor.batterijplan_pro_ems_` beginnen): den Plan, den Vorteil heute und gesamt, den freien Platz in den Batterien, den Wert des Speicherns jetzt und den aktuellen Preis. Als Experiment auch: wie viel das Auto nachts aus dem Heimspeicher nehmen darf (siehe unten).
 
 **Pro liest:**
 
 - von **Marstek Capacity Monitor**: die gemessene Kapazität je Batterie (der Plan rechnet damit) und die Zahl der Zyklen (für Verschleiß und Garantie);
-- von **EV-Control Pro**: ob das Auto lädt. Ein Ein/Aus-Sensor des Autos, den du selbst gewählt hast, geht vor.
+- von **EV-Control Pro**: ob das Auto lädt, und für das Experiment den Ladeplan mit der Quelle je Viertelstunde (Netz oder Heimspeicher). Ein Ein/Aus-Sensor des Autos, den du selbst gewählt hast, geht vor.
 
 **Vertrag mit EV-Control Pro:** ist der EMS-Schalter in beiden Apps eingeschaltet, gibst du den Vertrag an einer Stelle ein, in Pro. EV-Control Pro übernimmt ihn. Änderst du den Vertrag in EV-Control Pro, geht die Änderung an Pro; der Bericht von Pro nennt EV-Control Pro dann unter Aktionen.
 
 Fehlt ein gemeinsamer Wert oder ist er nicht aktuell, nutzt Pro seinen eigenen Wert.
+
+## Experiment: Auto aus dem Heimspeicher
+
+Ist das Experiment **Auto aus Heimspeicher** an (Einstellungen, Experimente) und steht Pro auf **Steuern**, lässt Pro den Heimspeicher nachts wirklich für das Auto entladen. Pro rechnet aus, wie viel das Auto in der Talzeit der Nacht nehmen darf (die Zeiten deines Landes oder die, die du selbst eingestellt hast; für jeden Vertrag gleich, Wochenenden zählen nicht): zuerst das Haus, dann das Auto, dann der Verkauf, und nur das, was die Sonne am nächsten Tag zurückbringt und was mehr einbringt, als es kostet. EV-Control Pro plant das Auto in diesen Vierteln und meldet das Pro in seinem Ladeplan. In so einem Viertel entlädt die Batterie für Haus und Auto, auch wenn „Während das Auto lädt“ auf „Nicht entladen“ steht, bis zur freigegebenen Leistung und den freigegebenen kWh. Das Haus geht immer vor, innerhalb der Phasenüberwachung und der anderen Grenzen, und Pro speist für das Auto nie ein. Es hört auf, wenn die freigegebenen kWh aufgebraucht sind oder bei der Untergrenze der Batterie.
+
+Ist das Experiment aus oder steht Pro im Schatten, rechnet Pro nur und teilt die Zahl; das Fenster und der Bericht sagen, welcher der beiden Fälle es ist. Ohne aktuellen, gesunden Ladeplan (nicht älter als 30 Minuten) oder ohne Freigabe, oder außerhalb dieser Zeiten, verhält sich Pro wie bisher. Unter Aktionen im Bericht steht je Viertel eine Zeile mit den kWh, die das Auto bekam.
 
 ## Marstek Capacity Monitor und deine Speicher
 

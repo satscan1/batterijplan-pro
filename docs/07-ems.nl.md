@@ -16,16 +16,22 @@ Pro staat los. Hij gebruikt zijn eigen metingen en instellingen en de sensoren d
 
 Pro laadt zichzelf opnieuw en werkt dan zo:
 
-**Pro deelt** (als sensoren die beginnen met `sensor.batterijplan_pro_ems_`): het plan, het voordeel vandaag en totaal, de ruimte in de batterijen, wat opslaan nu waard is en de prijs van nu.
+**Pro deelt** (als sensoren die beginnen met `sensor.batterijplan_pro_ems_`): het plan, het voordeel vandaag en totaal, de ruimte in de batterijen, wat opslaan nu waard is en de prijs van nu. Als experiment ook: hoeveel de auto 's nachts uit de thuisbatterij mag halen (zie hieronder).
 
 **Pro leest:**
 
 - van **Marstek Capacity Monitor**: de gemeten capaciteit per batterij (het plan rekent daarmee) en het aantal cycli (voor slijtage en garantie);
-- van **EV-Control Pro**: of de auto laadt. Een aan/uit-sensor van de auto die je zelf koos, gaat voor.
+- van **EV-Control Pro**: of de auto laadt, en voor het experiment het laadplan met per kwartier de bron (net of thuisbatterij). Een aan/uit-sensor van de auto die je zelf koos, gaat voor.
 
 **Contract met EV-Control Pro:** staat de EMS-schakelaar in beide apps aan, dan vul je het contract op één plek in, in Pro. EV-Control Pro neemt het over. Wijzig je het contract in EV-Control Pro, dan komt die wijziging in Pro terecht; het rapport van Pro noemt EV-Control Pro dan bij Acties.
 
 Ontbreekt een gedeeld gegeven of is het niet actueel, dan gebruikt Pro zijn eigen waarde.
+
+## Experiment: auto uit de thuisbatterij
+
+Staat het experiment **Auto uit thuisbatterij** aan (Instellingen, Experimenten) en staat Pro op **Sturen**, dan laat Pro de thuisbatterij 's nachts echt ontladen voor de auto. Pro rekent uit hoeveel de auto in de daltijd van de nacht mag halen (de uren van je land of die je zelf hebt ingesteld; voor elk contract hetzelfde, weekenden tellen niet mee): eerst het huis, dan de auto, dan verkopen, en alleen wat de zon de volgende dag terugbrengt en wat meer oplevert dan het kost. EV-Control Pro plant de auto in die kwartieren en meldt dat aan Pro in zijn laadplan. In zo'n kwartier ontlaadt de batterij voor het huis en de auto, ook als "Als de auto laadt" op "Niet ontladen" staat, tot het vrijgegeven vermogen en de vrijgegeven kWh. Het huis gaat altijd voor, binnen de fasebewaking en de andere grenzen, en Pro levert nooit terug voor de auto. Het stopt als de vrijgegeven kWh op zijn of bij de ondergrens van de batterij.
+
+Staat het experiment uit of staat Pro in Schaduw, dan rekent Pro alleen en deelt hij het getal; het venster en het rapport zeggen welk van de twee het is. Zonder actueel, gezond laadplan (niet ouder dan 30 minuten) of zonder vrijgave, of buiten die uren, doet Pro wat hij deed. Bij Acties in het rapport staat per kwartier één regel met de kWh die de auto kreeg.
 
 ## Marstek Capacity Monitor en je batterijen
 
