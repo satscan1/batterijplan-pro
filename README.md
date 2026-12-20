@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.1.0*
+*Version 1.1.1*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -36,27 +36,27 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 - **Zero Grid.** Keeps the meter as close to zero as possible: store solar and feed your house from the battery.
 - **Smart charging and discharging.** Makes a plan as far ahead as the energy prices are known, adjusts it per quarter of an hour when needed, and leaves Zero Grid when that brings more, after the loss of the battery.
 - **Learns your use.** Per hour of the day, and then keeps learning.
-- **Include wear.** With the measured values of Marstek Capacity Monitor, or with an amount per kWh you fill in yourself.
+- **Include wear.** With the measured values of Battery Capacity Pro, or with an amount per kWh you fill in yourself.
 - **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro keeps your monthly peak low (peak shaving) for the capacity tariff.
 - **Shows what it earns.** Per day, week, month, quarter and year, on top of Zero Grid.
 - **Report and notifications.** A report page and messages on your phone when something is wrong.
 - **Guards your fuse.** Per phase, and relieves a phase that threatens to get too full.
 - **Several brands side by side.**
 - **Starts safely.** Shadow first; Pro steers only after your choice, and per battery after your confirmation.
-- **Together with other SatScan apps.** Via the EMS with EV-Control Pro and Marstek Capacity Monitor. Without those apps Pro works entirely on its own.
+- **Together with other SatScan apps.** Via the EMS with EV-Control Pro and Battery Capacity Pro. Without those apps Pro works entirely on its own.
 
 **Other screens**
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
 
-## New in 1.1.0
+## New in 1.1.1
 
-- New: the window Batteries, with a strip per battery over 5 or 30 minutes.
-- New, experiment: Car from home battery (with the experiment on and Pro on Steer, the home battery discharges for the car at night, in the quarters EV-Control Pro plans it).
-- New: the solar forecast learns from the day; a check of the feed-in price; profiles for the HomeWizard Plug-In Battery and the Hoymiles MS-A2.
-- Change: the window Capacity is a plain button.
+- New: alternate batteries on temperature ("Too warm from"), the cell temperature in the window Batteries.
+- New: Pro shares the profile and the cell temperature of each battery with the other apps of the suite (Connect to EMS), and reads capacity and cycles of Battery Capacity Pro through the device.
+- New: the message "Battery does not follow Pro"; the control mode of a steered battery now also stays on at rest.
+- Fix: the message "more expensive than Zero Grid" counts the value of stored charge (threshold 0.25 euro for two days).
 
-All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.1.0.md).
+All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.1.1.md).
 
 ## Installation
 
@@ -75,7 +75,7 @@ Details and what you need: [01 · Installation](docs/01-installation.md).
 | [04 · Maintenance and updating](docs/04-maintenance.md) | Updating, restarting, back-up, removing |
 | [05 · Troubleshooting](docs/05-troubleshooting.md) | Why Pro does not do something, red messages, reporting |
 | [06 · Contracts](docs/06-contracts.md) | Dynamic, fixed, countries and Flanders |
-| [07 · Working with other SatScan apps via the EMS](docs/07-ems.md) | The EMS switch, EV-Control Pro and Marstek Capacity Monitor |
+| [07 · Working with other SatScan apps via the EMS](docs/07-ems.md) | The EMS switch, EV-Control Pro and Battery Capacity Pro |
 | [Roadmap](ROADMAP.md) | What is planned |
 
 ## Status

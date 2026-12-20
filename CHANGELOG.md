@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.1 — 20-12-2026
+- New: alternate batteries on temperature. When a battery with a temperature sensor gets warmer than "Too warm from" (30 to 45 °C, standard 35), the other steered batteries take over its work, also a battery without a sensor. It comes back below that limit minus 5 degrees (standard 30 °C), and there are at least 30 minutes between two changes. A battery without a sensor is never sent away because of temperature. If all batteries with a sensor are too warm, a battery without a sensor leads first, else the coolest. Pro never delivers less because of it: when the demand is too large the batteries keep working together.
+- New: you set "Too warm from" in the tile "Alternate batteries" (Expert); it shows with at least two batteries that Pro may steer, one of them with a temperature. The window Batteries shows the cell temperature per battery (or "no sensor") and "relieved: too warm".
+- Change: the tile "Balance the wear" is called "Alternate batteries".
+- New: with "Connect to EMS" on, Pro shares the profile of each battery (what it is, which entities it uses, what can be measured, capacity, warranty, whether Pro steers it and how) and its cell temperature with the other apps of the suite, and it reads the capacity and the cycles of Battery Capacity Pro through the device instead of through the short name.
+- Change: the text of the tile "Connect to EMS" says what Pro shares and reads (also the profile and the cell temperature per battery, and that it reads the capacity and the cycles of Battery Capacity Pro), and the list "Found" shows the names of the apps of the suite.
+- Fix: the message "Pro is more expensive than Zero Grid" now counts the value of the charge you stored. A day on which Pro kept charge in the battery no longer looks more expensive. The threshold is 0.25 euro for the past two days together (was 5 cent).
+- Fix: Pro keeps the control mode of a steered battery on also when it rests or holds (Marstek RS485 control, the manual switch, the work mode of other brands). Before, the mode was only set while charging or discharging, so a battery with its control mode off followed its own mode or its CT while Pro showed "steered, rest". Handing a battery back is unchanged.
+- New: the message "Battery does not follow Pro" (own switch under Notifications). When a steered battery charges or discharges more than 150 W differently from what Pro asks, also at rest, and this lasts 5 minutes, you get a message in NL/EN/DE: "Is a CT, the maker's app or another regulation switched on?" and a message when it is over. The report shows it in the actions.
+- Fix: charge limits are shown in whole percents (the line "In use" of the tile Batteries showed values such as 16.0586 %). Only the display changed.
+
 ## 1.1.0 — 18-12-2026
 - New: the window Batteries (next to Meters): per battery the charge level, the power now, the maximum charge and discharge power, whether Pro steers it or only watches (Shadow), and a thin strip of charging, discharging, resting and stopping over 5 or 30 minutes, with what was asked and what was delivered per moment. An (i) explains it in Dutch, English and German.
 - New, experiment: "Car from home battery". Pro works out how much the car may take from the home battery during the off-peak hours of the night (the standard of your country or the hours you set; for every contract): the house first, then the car, then selling; only what the sun brings back the next day and what earns more than it costs. Pro shares the number (also as a shared value for other apps) and shows it in the report and in its own window. When the experiment is on and Pro is on Steer, Pro really lets the home battery discharge for the house and the car in the quarters in which EV-Control Pro plans the car from the home battery (it reads its charge plan: only current, healthy values of at most 30 minutes old count), also when "While the car charges" is set to "Do not discharge". It goes up to the released power and the released kWh of the night; the house always goes first, within the phase guard and the other limits, and Pro never feeds in for the car; it stops when the kWh are used up or at the lower limit of the battery. When the experiment is off or Pro is in Shadow, Pro only calculates and the window and the report say so. Without a usable plan or release, or outside the off-peak hours of the night, nothing changes. The Actions in the report show one line per quarter with the kWh. It is the experiment in the menu now, with the blue edge.
@@ -158,7 +169,7 @@
 First public release.
 
 - A plan 24 to 48 hours ahead, adjusted every quarter of an hour when needed, with Zero Grid as its base; dynamic and fixed contracts.
-- Include wear: the measured values of Marstek Capacity Monitor, or your own amount per kWh.
-- The switch Connect to EMS in the button row: optional, with HESC and Marstek Capacity Monitor.
+- Include wear: the measured values of Battery Capacity Pro, or your own amount per kWh.
+- The switch Connect to EMS in the button row: optional, with EV-Control Pro and Battery Capacity Pro.
 - English, Dutch and German.
 - A new issue gets its label by the title the report button makes.

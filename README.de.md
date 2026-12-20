@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.1.0*
+*Version 1.1.1*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -36,27 +36,27 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 - **Null am Zähler.** Hält den Zähler so nah wie möglich bei null: Sonne speichern und das Haus aus dem Speicher versorgen.
 - **Klug laden und entladen.** Macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, passt ihn bei Bedarf je Viertelstunde an und weicht von Null am Zähler ab, wenn das nach dem Verlust des Speichers mehr bringt.
 - **Lernt deinen Verbrauch.** Je Tagesstunde, und danach laufend weiter.
-- **Verschleiß einrechnen.** Mit den gemessenen Werten von Marstek Capacity Monitor oder mit einem Betrag je kWh, den du selbst einträgst.
+- **Verschleiß einrechnen.** Mit den gemessenen Werten von Battery Capacity Pro oder mit einem Betrag je kWh, den du selbst einträgst.
 - **Auto und Spitze.** Der Speicher entlädt nicht in dein Auto, solange es lädt; in Flandern hält Pro deine Monatsspitze niedrig (Peak Shaving) für den Kapazitätstarif.
 - **Zeigt, was es bringt.** Je Tag, Woche, Monat, Quartal und Jahr, zusätzlich zu Null am Zähler.
 - **Bericht und Meldungen.** Eine Berichtsseite und Meldungen auf dein Telefon, wenn etwas nicht stimmt.
 - **Überwacht deine Sicherung.** Je Phase, und entlastet eine Phase, die zu voll zu werden droht.
 - **Mehrere Marken gemeinsam.**
 - **Beginnt sicher.** Zuerst Schatten; steuern tut Pro erst nach deiner Wahl und je Speicher nach deiner Bestätigung.
-- **Mit anderen SatScan-Apps.** Über das EMS mit EV-Control Pro und Marstek Capacity Monitor. Ohne diese Apps arbeitet Pro völlig selbstständig.
+- **Mit anderen SatScan-Apps.** Über das EMS mit EV-Control Pro und Battery Capacity Pro. Ohne diese Apps arbeitet Pro völlig selbstständig.
 
 **Weitere Ansichten**
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Batterieprofile"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
 
-## Neu in 1.1.0
+## Neu in 1.1.1
 
-- Neu: das Fenster Batterien, mit einem Streifen pro Batterie über 5 oder 30 Minuten.
-- Neu, Experiment: Auto aus Heimspeicher (mit dem Experiment an und Pro auf Steuern entlädt der Heimspeicher nachts für das Auto, in den Vierteln, die EV-Control Pro plant).
-- Neu: die Solarprognose lernt vom Tag; eine Kontrolle des Einspeisepreises; Profile für die HomeWizard Plug-In Battery und die Hoymiles MS-A2.
-- Geändert: das Fenster Kapazität ist eine gewöhnliche Schaltfläche.
+- Neu: Batterien abwechseln nach Temperatur ("Zu warm ab"), die Zelltemperatur im Fenster Batterien.
+- Neu: Pro teilt das Profil und die Zelltemperatur jeder Batterie mit den anderen Apps der Suite (Mit EMS verbinden) und liest Kapazität und Zyklen von Battery Capacity Pro über das Gerät.
+- Neu: die Meldung "Batterie folgt Pro nicht"; der Steuermodus einer gesteuerten Batterie bleibt jetzt auch in Ruhe an.
+- Behoben: die Meldung "teurer als Null am Zähler" zählt den Wert gespeicherter Ladung mit (Schwelle 0,25 Euro für zwei Tage).
 
-Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.1.0.md) (Englisch).
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.1.1.md) (Englisch).
 
 ## Installation
 
@@ -75,7 +75,7 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 | [04 · Wartung und Aktualisieren](docs/04-maintenance.de.md) | Aktualisieren, neu starten, Sicherung, entfernen |
 | [05 · Probleme lösen](docs/05-troubleshooting.de.md) | Warum Pro etwas nicht tut, rote Meldungen, melden |
 | [06 · Verträge](docs/06-contracts.de.md) | Dynamisch, fest, Länder und Flandern |
-| [07 · Zusammenarbeit mit anderen SatScan-Apps über das EMS](docs/07-ems.de.md) | Der EMS-Schalter, EV-Control Pro und Marstek Capacity Monitor |
+| [07 · Zusammenarbeit mit anderen SatScan-Apps über das EMS](docs/07-ems.de.md) | Der EMS-Schalter, EV-Control Pro und Battery Capacity Pro |
 | [Roadmap](ROADMAP.md) | Was geplant ist (Englisch) |
 
 ## Status

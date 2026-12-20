@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.1.0*
+*Versie 1.1.1*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -36,27 +36,27 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 - **Nul op de Meter.** Houdt de meter zo dicht mogelijk bij nul: zon opslaan en je huis voeden uit de batterij.
 - **Slim laden en ontladen.** Maakt een plan zo ver vooruit als de energieprijzen bekend zijn, stuurt dat zo nodig per kwartier bij, en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
 - **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
-- **Slijtage meerekenen.** Met de gemeten waarden van Marstek Capacity Monitor, of met een bedrag per kWh dat je zelf invult.
+- **Slijtage meerekenen.** Met de gemeten waarden van Battery Capacity Pro, of met een bedrag per kWh dat je zelf invult.
 - **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen houdt Pro je maandpiek laag (peak shaving) voor het capaciteitstarief.
 - **Laat zien wat het oplevert.** Per dag, week, maand, kwartaal en jaar, bovenop Nul op de Meter.
 - **Rapport en meldingen.** Een rapportpagina en meldingen op je telefoon als iets niet klopt.
 - **Bewaakt je zekering.** Per fase, en ontlast een fase die te vol dreigt te raken.
 - **Meer merken door elkaar.**
 - **Begint veilig.** Eerst Schaduw; sturen doet Pro pas na jouw keuze en per batterij na jouw bevestiging.
-- **Samen met andere SatScan-apps.** Via EMS met EV-Control Pro en Marstek Capacity Monitor. Zonder die apps werkt Pro volledig zelfstandig.
+- **Samen met andere SatScan-apps.** Via EMS met EV-Control Pro en Battery Capacity Pro. Zonder die apps werkt Pro volledig zelfstandig.
 
 **Andere schermen**
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Batterijprofielen"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
 
-## Nieuw in 1.1.0
+## Nieuw in 1.1.1
 
-- Nieuw: het venster Batterijen, met per batterij een strook over 5 of 30 minuten.
-- Nieuw, experiment: Auto uit thuisbatterij (met het experiment aan en Pro op Sturen ontlaadt de thuisbatterij 's nachts voor de auto, in de kwartieren die EV-Control Pro plant).
-- Nieuw: de zonvoorspelling leert van de dag; een controle van de terugleverprijs; profielen voor de HomeWizard Plug-In Battery en de Hoymiles MS-A2.
-- Anders: het venster Capaciteit is een gewone knop.
+- Nieuw: batterijen afwisselen op temperatuur ("Te warm vanaf"), de celtemperatuur in het venster Batterijen.
+- Nieuw: Pro deelt het profiel en de celtemperatuur van elke batterij met de andere apps van de suite (Aansluiten op EMS) en leest capaciteit en cycli van Battery Capacity Pro via het apparaat.
+- Nieuw: de melding "Batterij volgt Pro niet"; de besturingsstand van een gestuurde batterij blijft nu ook bij rust aan.
+- Opgelost: de melding "duurder dan Nul op de Meter" telt de waarde van bewaarde lading mee (drempel 0,25 euro voor twee dagen).
 
-Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.1.0.md) (Engels).
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.1.1.md) (Engels).
 
 ## Installatie
 
@@ -75,7 +75,7 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 | [04 · Onderhoud en bijwerken](docs/04-maintenance.nl.md) | Bijwerken, herstarten, back-up, verwijderen |
 | [05 · Problemen oplossen](docs/05-troubleshooting.nl.md) | Waarom Pro iets niet doet, rode meldingen, melden |
 | [06 · Contracten](docs/06-contracts.nl.md) | Dynamisch, vast, landen en Vlaanderen |
-| [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, EV-Control Pro en Marstek Capacity Monitor |
+| [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, EV-Control Pro en Battery Capacity Pro |
 | [Roadmap](ROADMAP.md) | Wat er op de planning staat (Engels) |
 
 ## Status
