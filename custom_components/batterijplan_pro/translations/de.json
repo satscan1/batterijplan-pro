@@ -666,6 +666,18 @@
       "dag": {
         "name": "Tagesübersicht: Autarkie"
       },
+      "ems_profiel": {
+        "name": "EMS: Profil von {batterij}"
+      },
+      "ems_profiel_health": {
+        "name": "EMS: Profil von {batterij} (Zustand)"
+      },
+      "ems_celtemperatuur": {
+        "name": "EMS: Zelltemperatur von {batterij}"
+      },
+      "ems_celtemperatuur_health": {
+        "name": "EMS: Zelltemperatur von {batterij} (Zustand)"
+      },
       "ems_plan": {
         "name": "EMS: Plan jetzt"
       },
@@ -683,6 +695,12 @@
       },
       "ems_vrij_voor_auto": {
         "name": "EMS: frei für das Auto"
+      },
+      "ems_profiel_health_health": {
+        "name": "EMS: Profil von {batterij} (Gesundheit) (Zustand)"
+      },
+      "ems_celtemperatuur_health_health": {
+        "name": "EMS: Zelltemperatur von {batterij} (Gesundheit) (Zustand)"
       },
       "ems_plan_health": {
         "name": "EMS: Plan jetzt (Zustand)"
@@ -720,6 +738,9 @@
       "fase_mt1": {
         "name": "Batterie 1 – Phase"
       },
+      "temperatuur_mt1": {
+        "name": "Batterie 1 – Zelltemperatur"
+      },
       "eenheid_mt2": {
         "name": "Batterie 2 – Pro lässt ihn jetzt tun"
       },
@@ -734,6 +755,9 @@
       },
       "fase_mt2": {
         "name": "Batterie 2 – Phase"
+      },
+      "temperatuur_mt2": {
+        "name": "Batterie 2 – Zelltemperatur"
       },
       "eenheid_mt3": {
         "name": "Batterie 3 – Pro lässt ihn jetzt tun"
@@ -750,6 +774,9 @@
       "fase_mt3": {
         "name": "Batterie 3 – Phase"
       },
+      "temperatuur_mt3": {
+        "name": "Batterie 3 – Zelltemperatur"
+      },
       "eenheid_mt4": {
         "name": "Batterie 4 – Pro lässt ihn jetzt tun"
       },
@@ -764,6 +791,9 @@
       },
       "fase_mt4": {
         "name": "Batterie 4 – Phase"
+      },
+      "temperatuur_mt4": {
+        "name": "Batterie 4 – Zelltemperatur"
       },
       "eenheid_mt5": {
         "name": "Batterie 5 – Pro lässt ihn jetzt tun"
@@ -780,6 +810,9 @@
       "fase_mt5": {
         "name": "Batterie 5 – Phase"
       },
+      "temperatuur_mt5": {
+        "name": "Batterie 5 – Zelltemperatur"
+      },
       "eenheid_mt6": {
         "name": "Batterie 6 – Pro lässt ihn jetzt tun"
       },
@@ -794,6 +827,9 @@
       },
       "fase_mt6": {
         "name": "Batterie 6 – Phase"
+      },
+      "temperatuur_mt6": {
+        "name": "Batterie 6 – Zelltemperatur"
       },
       "eenheid_mt7": {
         "name": "Batterie 7 – Pro lässt ihn jetzt tun"
@@ -810,6 +846,9 @@
       "fase_mt7": {
         "name": "Batterie 7 – Phase"
       },
+      "temperatuur_mt7": {
+        "name": "Batterie 7 – Zelltemperatur"
+      },
       "eenheid_mt8": {
         "name": "Batterie 8 – Pro lässt ihn jetzt tun"
       },
@@ -825,6 +864,9 @@
       "fase_mt8": {
         "name": "Batterie 8 – Phase"
       },
+      "temperatuur_mt8": {
+        "name": "Batterie 8 – Zelltemperatur"
+      },
       "eenheid_mt9": {
         "name": "Batterie 9 – Pro lässt ihn jetzt tun"
       },
@@ -839,6 +881,9 @@
       },
       "fase_mt9": {
         "name": "Batterie 9 – Phase"
+      },
+      "temperatuur_mt9": {
+        "name": "Batterie 9 – Zelltemperatur"
       }
     },
     "button": {
@@ -864,7 +909,7 @@
         }
       },
       "slijtage_wissel": {
-        "name": "Verschleiß verteilen: welche Batterie vorangeht, wechselt pro Tag oder pro Woche",
+        "name": "Batterien abwechseln: welche Batterie vorangeht, wechselt pro Tag oder pro Woche",
         "state": {
           "dag": "Pro Tag",
           "week": "Pro Woche"
@@ -1129,7 +1174,7 @@
         "name": "Experiment Auto aus Heimspeicher: an (Menü und Steuern)"
       },
       "experiment_slijtage": {
-        "name": "Experiment Verschleiß verteilen: in den Einstellungen zeigen"
+        "name": "Experiment Batterien abwechseln: in den Einstellungen zeigen"
       },
       "prijsverschil_auto": {
         "name": "Preisunterschied selbst anpassen"
@@ -1329,6 +1374,9 @@
       },
       "slijtage_ct": {
         "name": "Verschleiß je kWh (ct)"
+      },
+      "te_warm_vanaf": {
+        "name": "Zu warm ab (°C)"
       },
       "mt1_capaciteit_kwh": {
         "name": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)"

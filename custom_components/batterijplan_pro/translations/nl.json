@@ -666,6 +666,18 @@
       "dag": {
         "name": "Dagoverzicht: zelfvoorziening"
       },
+      "ems_profiel": {
+        "name": "EMS: profiel van {batterij}"
+      },
+      "ems_profiel_health": {
+        "name": "EMS: profiel van {batterij} (gezondheid)"
+      },
+      "ems_celtemperatuur": {
+        "name": "EMS: celtemperatuur van {batterij}"
+      },
+      "ems_celtemperatuur_health": {
+        "name": "EMS: celtemperatuur van {batterij} (gezondheid)"
+      },
       "ems_plan": {
         "name": "EMS: plan nu"
       },
@@ -683,6 +695,12 @@
       },
       "ems_vrij_voor_auto": {
         "name": "EMS: vrij voor de auto"
+      },
+      "ems_profiel_health_health": {
+        "name": "EMS: profiel van {batterij} (gezondheid) (gezondheid)"
+      },
+      "ems_celtemperatuur_health_health": {
+        "name": "EMS: celtemperatuur van {batterij} (gezondheid) (gezondheid)"
       },
       "ems_plan_health": {
         "name": "EMS: plan nu (gezondheid)"
@@ -720,6 +738,9 @@
       "fase_mt1": {
         "name": "Batterij 1 – Fase"
       },
+      "temperatuur_mt1": {
+        "name": "Batterij 1 – Celtemperatuur"
+      },
       "eenheid_mt2": {
         "name": "Batterij 2 – Pro laat hem nu doen"
       },
@@ -734,6 +755,9 @@
       },
       "fase_mt2": {
         "name": "Batterij 2 – Fase"
+      },
+      "temperatuur_mt2": {
+        "name": "Batterij 2 – Celtemperatuur"
       },
       "eenheid_mt3": {
         "name": "Batterij 3 – Pro laat hem nu doen"
@@ -750,6 +774,9 @@
       "fase_mt3": {
         "name": "Batterij 3 – Fase"
       },
+      "temperatuur_mt3": {
+        "name": "Batterij 3 – Celtemperatuur"
+      },
       "eenheid_mt4": {
         "name": "Batterij 4 – Pro laat hem nu doen"
       },
@@ -764,6 +791,9 @@
       },
       "fase_mt4": {
         "name": "Batterij 4 – Fase"
+      },
+      "temperatuur_mt4": {
+        "name": "Batterij 4 – Celtemperatuur"
       },
       "eenheid_mt5": {
         "name": "Batterij 5 – Pro laat hem nu doen"
@@ -780,6 +810,9 @@
       "fase_mt5": {
         "name": "Batterij 5 – Fase"
       },
+      "temperatuur_mt5": {
+        "name": "Batterij 5 – Celtemperatuur"
+      },
       "eenheid_mt6": {
         "name": "Batterij 6 – Pro laat hem nu doen"
       },
@@ -794,6 +827,9 @@
       },
       "fase_mt6": {
         "name": "Batterij 6 – Fase"
+      },
+      "temperatuur_mt6": {
+        "name": "Batterij 6 – Celtemperatuur"
       },
       "eenheid_mt7": {
         "name": "Batterij 7 – Pro laat hem nu doen"
@@ -810,6 +846,9 @@
       "fase_mt7": {
         "name": "Batterij 7 – Fase"
       },
+      "temperatuur_mt7": {
+        "name": "Batterij 7 – Celtemperatuur"
+      },
       "eenheid_mt8": {
         "name": "Batterij 8 – Pro laat hem nu doen"
       },
@@ -825,6 +864,9 @@
       "fase_mt8": {
         "name": "Batterij 8 – Fase"
       },
+      "temperatuur_mt8": {
+        "name": "Batterij 8 – Celtemperatuur"
+      },
       "eenheid_mt9": {
         "name": "Batterij 9 – Pro laat hem nu doen"
       },
@@ -839,6 +881,9 @@
       },
       "fase_mt9": {
         "name": "Batterij 9 – Fase"
+      },
+      "temperatuur_mt9": {
+        "name": "Batterij 9 – Celtemperatuur"
       }
     },
     "button": {
@@ -864,7 +909,7 @@
         }
       },
       "slijtage_wissel": {
-        "name": "Slijtage verdelen: welke batterij voorgaat, wisselt per dag of per week",
+        "name": "Batterijen afwisselen: welke batterij voorgaat, wisselt per dag of per week",
         "state": {
           "dag": "Per dag",
           "week": "Per week"
@@ -1129,7 +1174,7 @@
         "name": "Experiment Auto uit thuisbatterij: aan (menu en sturen)"
       },
       "experiment_slijtage": {
-        "name": "Experiment Slijtage verdelen: toon in Instellingen"
+        "name": "Experiment Batterijen afwisselen: toon in Instellingen"
       },
       "prijsverschil_auto": {
         "name": "Prijsverschil zelf aanpassen"
@@ -1329,6 +1374,9 @@
       },
       "slijtage_ct": {
         "name": "Slijtage per kWh (ct)"
+      },
+      "te_warm_vanaf": {
+        "name": "Te warm vanaf (°C)"
       },
       "mt1_capaciteit_kwh": {
         "name": "Batterij 1 – nominale capaciteit (kWh, 0 = uit de eenheid)"
