@@ -25,7 +25,7 @@ MAX_CT = 6.0
 WINDOW_DAYS = 30  # complete days of own cycle data needed, and the window of the pace
 NAME_TOL_KWH = 0.03  # nominal capacities closer than this are the same model
 
-# nominal kWh, model, warranty cycles, warranty years (checked against the data of Marstek Capacity Monitor, 20-10-2026; the new 314 Ah generation: more than 10,000 cycles)
+# nominal kWh, model, warranty cycles, warranty years (checked against the data of Battery Capacity Pro, 20-10-2026; the new 314 Ah generation: more than 10,000 cycles)
 MODELS: tuple[tuple[float, str, float, float], ...] = (
     (5.12, "Venus E", 6000.0, 10.0),
     (2.56, "Venus C / D", 6000.0, 10.0),
@@ -73,7 +73,7 @@ MIN_AGE_YEARS = 0.25  # younger than this the total cycles divided by the age sa
 
 
 def pace_total(cycles_total: float | None, age_years: float | None) -> float | None:
-    """Full cycles per day over the whole life: the total cycles since purchase (Marstek Capacity Monitor, via the EMS) divided by the age in days (age from the monitor, from the purchase date). None without a total,
+    """Full cycles per day over the whole life: the total cycles since purchase (Battery Capacity Pro, via the EMS) divided by the age in days (age from the monitor, from the purchase date). None without a total,
     without an age or below ``MIN_AGE_YEARS``. This is the pace the warranty is about (cycles against years), and it needs no 30 days of own data."""
     if cycles_total is None or age_years is None or float(age_years) < MIN_AGE_YEARS or float(cycles_total) < 0:
         return None
@@ -82,7 +82,7 @@ def pace_total(cycles_total: float | None, age_years: float | None) -> float | N
 
 def cycle_budget(units: list[dict[str, Any]], horizon_days: float) -> dict[str, Any] | None:
     """The cycle budget of the warranty over the whole life, up to the end of the plan window: per unit the cycles the warranty allows until then (warranty cycles / warranty years per day, times the
-    age) minus the cycles really made (Marstek Capacity Monitor). ``units``: per unit {id, nominal_kwh, usable_kwh, set_cycles, set_years, cycles_total, age_years}. Returns {ruimte_kwh (what the battery as a
+    age) minus the cycles really made (Battery Capacity Pro). ``units``: per unit {id, nominal_kwh, usable_kwh, set_cycles, set_years, cycles_total, age_years}. Returns {ruimte_kwh (what the battery as a
     whole may still discharge in the window: the tightest unit, over the usable capacity of all units), gebruikt, mag (cycles of the tightest unit: made, and allowed so far), id}; None when something
     is unknown for a unit (then nothing is limited). No price and no amounts."""
     rows = []

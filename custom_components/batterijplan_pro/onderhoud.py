@@ -1,7 +1,7 @@
 """Maintenance charge .
 
 A battery is best off when it now and then goes to 100 %: the reading of its charge level then stays right. With the setting "Onderhoudslading" at 1, 2, 3 or 4 weeks, Pro plans ONE full
-charge when the battery was not at 100 % during that period. When it was last full comes from Pro's own charge level, or from the sensor "last full charge" of Marstek Capacity Monitor
+charge when the battery was not at 100 % during that period. When it was last full comes from Pro's own charge level, or from the sensor "last full charge" of Battery Capacity Pro
 when that is there (the most recent of the two counts).
 
 Where the charge is planned (within the window of the plan):
@@ -48,7 +48,7 @@ def parse_time(text: Any) -> float | None:
 
 
 def last_full(own: float | None, monitor: Any = None) -> float | None:
-    """When the battery was last full: the most recent of Pro's own moment and that of Marstek Capacity Monitor (a text; several units: pass the most recent)."""
+    """When the battery was last full: the most recent of Pro's own moment and that of Battery Capacity Pro (a text; several units: pass the most recent)."""
     cands = [x for x in (own, parse_time(monitor)) if x is not None]
     return max(cands) if cands else None
 

@@ -1,6 +1,6 @@
 """The report of Batterijplan Pro: one full HTML page that the integration serves itself (no Home Assistant imports).
 
-Built like the report of Marstek Capacity Monitor (and the report of HESC v4): a title with a sub line (name, made on, version), top right "Back to Home
+Built like the report of Battery Capacity Pro (and the report of EV-Control Pro): a title with a sub line (name, made on, version), top right "Back to Home
 Assistant" and "Download report", a row of pills under it that jump to the sections, then one long page in a narrow column with per section a heading and a
 table (label left, value right, or columns). Tables run newest first, with the trend column straight after the label. Plus is green, minus is orange.
 

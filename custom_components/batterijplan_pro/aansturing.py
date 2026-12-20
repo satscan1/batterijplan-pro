@@ -205,8 +205,7 @@ def _mode_changes(ext: Any, ctx: _Ctx, action: str) -> bool:
 
 def _setpoint(ctx: _Ctx, action: str, p: float) -> list[Write]:
     ext = ctx.ext
-    if action != "stop":
-        ctx.select("ctl_work_mode", "sturen")  # hand control to Pro (the option the profile knows)
+    ctx.select("ctl_work_mode", "sturen")  # hand control to Pro (the option the profile knows); also at stop: while Pro steers, the control mode stays on
     if ext.ctl.get("ctl_direction"):  # the set point is a power; the direction is a select of its own
         if action != "stop":
             ctx.select("ctl_direction", action)
@@ -222,8 +221,7 @@ def _setpoint(ctx: _Ctx, action: str, p: float) -> list[Write]:
 
 def _forced(ctx: _Ctx, action: str, p: float) -> list[Write]:
     ext = ctx.ext
-    if action != "stop":
-        ctx.select("ctl_work_mode", "sturen")
+    ctx.select("ctl_work_mode", "sturen")  # also at stop (rest, holding)
     c = ext.ctl
     if c.get("ctl_power_w"):
         ctx.number("ctl_power_w", p if action != "stop" else 0.0)

@@ -71,6 +71,16 @@ def health_key(k: str) -> str:
     return f"{PREFIX}{k}_health"
 
 
+def profiel_keys(b: str) -> tuple[str, str]:
+    """(v1.2) The keys of the profile datum of battery ``b`` (``mt1``): the outcome and its health record."""
+    return sensor_key(f"profiel_{b}"), health_key(f"profiel_{b}")
+
+
+def temp_keys(b: str) -> tuple[str, str]:
+    """(v1.2 section 2) The keys of the cell temperature datum of battery ``b`` (``mt1``): the outcome and its health record."""
+    return sensor_key(f"celtemperatuur_{b}"), health_key(f"celtemperatuur_{b}")
+
+
 def all_sensor_keys() -> tuple[str, ...]:
     return tuple(x for k in KEYS for x in (sensor_key(k), health_key(k)))
 
@@ -235,8 +245,8 @@ def lees_laadplan(ems_map: dict[str, str], get: Callable[[str], tuple[str | None
 
 
 def gelezen(ems_map: dict[str, str], get: Callable[[str], tuple[str | None, dict[str, Any]]], unit_keys: Iterable[str] = (), apps: Iterable[str] = (), nu_iso: str | None = None) -> list[dict[str, Any]]:
-    """What Pro READS from other apps, with the state of each value (23-11-2026, ; for the (i) of the line EMS-koppeling): the capacity and the cycles per battery of Marstek Capacity Monitor,
-    ``ems.ev.laadt`` of HESC and, only when the coordination is installed and a unit publishes it, the car priority ``ems.coordinatie.voorrang``. Per item: ``naam``, ``entiteit`` ("" = not found), ``waarde`` (text), ``kwaliteit``,
+    """What Pro READS from other apps, with the state of each value (23-11-2026, ; for the (i) of the line EMS-koppeling): the capacity and the cycles per battery of Battery Capacity Pro,
+    ``ems.ev.laadt`` of EV-Control Pro and, only when the coordination is installed and a unit publishes it, the car priority ``ems.coordinatie.voorrang``. Per item: ``naam``, ``entiteit`` ("" = not found), ``waarde`` (text), ``kwaliteit``,
     ``status`` ("ok", "niet_actueel", "geen_waarde", "contract", "niet_gevonden")."""
     apps = set(apps)
     namen = [(NAAM_VOORRANG, False)] if "satscan_hub" in apps else []  # (01-12-2026) the line of the priority only when the coordination is installed; the priority itself is followed as before
@@ -330,7 +340,7 @@ BATTERY_NAMES = ("ems.batterij.capaciteit_", "ems.batterij.cycli_")
 
 
 def monitor_batteries(items: Iterable[tuple[str, dict[str, Any]]]) -> dict[str, set[str]]:
-    """Battery id of Marstek Capacity Monitor -> the source sensors its shared values name (``bronnen``). ``items``: (entity id, attributes) of the sensors."""
+    """Battery id of Battery Capacity Pro -> the source sensors its shared values name (``bronnen``). ``items``: (entity id, attributes) of the sensors."""
     out: dict[str, set[str]] = {}
     for _eid, a in items:
         naam = str((a or {}).get("ems_naam") or "")
@@ -341,18 +351,36 @@ def monitor_batteries(items: Iterable[tuple[str, dict[str, Any]]]) -> dict[str, 
     return out
 
 
-def battery_ids(units: Iterable[tuple[str, set[str], str]], monitor: dict[str, set[str]], device_of: Callable[[str], str]) -> dict[str, str]:
-    """Unit key -> the monitor's battery id for the same battery. ``units``: (key, the sensors of the unit, its device id or ""); ``device_of``: entity id -> device id ("" unknown).
-    First by a sensor or a device the two have in common, then by the same name (mt1 for MT1) for what is left; "" = the id with the unit's own name belongs to another unit."""
-    units = list(units)
+def monitor_apparaten(items: Iterable[tuple[str, dict[str, Any]]]) -> dict[str, str]:
+    """(v1.2, Koppelstandaard 2a) Battery id of Battery Capacity Pro -> the ``apparaat_id`` its shared values carry (the device of the battery in Home Assistant); only a real one ("geen" and
+    empty are left out)."""
     out: dict[str, str] = {}
-    for key, ents, device in units:
-        hits = [b for b, bron in sorted(monitor.items()) if b not in out.values() and (bron & ents or (device and any(device_of(e) == device for e in bron)))]
+    for _eid, a in items:
+        naam = str((a or {}).get("ems_naam") or "")
+        dev = str((a or {}).get("apparaat_id") or "")
+        for start in BATTERY_NAMES:
+            if naam.startswith(start) and (a or {}).get("eigenaar") == MONITOR and dev and dev != "geen":
+                out.setdefault(naam[len(start):], dev)
+    return out
+
+
+def battery_ids(units: Iterable[tuple[str, set[str], str]], monitor: dict[str, set[str]], device_of: Callable[[str], str], apparaten: dict[str, str] | None = None) -> dict[str, str]:
+    """Unit key -> the monitor's battery id for the same battery. ``units``: (key, the sensors of the unit, its device id or ""); ``device_of``: entity id -> device id ("" unknown).
+    (v1.2) First by the ``apparaat_id`` of the monitor's values (the device of the battery); then, for a monitor without it, by a sensor or a device the two have in common. Never by the name
+    (``<b>``): two apps do not choose the same short name (Koppelstandaard 2a). A monitor battery that fits two units fits none."""
+    units = list(units)
+    apparaten = apparaten or {}
+    out: dict[str, str] = {}
+    for key, _ents, device in units:
+        hits = [b for b, dev in sorted(apparaten.items()) if device and dev == device and b not in out.values()]
         if len(hits) == 1:
             out[key] = hits[0]
-    for key, _ents, _device in units:
-        if key not in out and key.lower() in monitor:
-            out[key] = "" if key.lower() in out.values() else key.lower()
+    for key, ents, device in units:
+        if key in out:
+            continue
+        hits = [b for b, bron in sorted(monitor.items()) if b not in out.values() and b not in apparaten and (bron & ents or (device and any(device_of(e) == device for e in bron)))]
+        if len(hits) == 1:
+            out[key] = hits[0]
     return out
 
 
@@ -437,8 +465,10 @@ class Eenheid:
     """The state of one shared datum. ``update`` = a new value (gezond), ``blokkeer`` = a source is gone (the last value stays, niet-actueel, geblokkeerd),
     ``faal`` = Pro itself failed (the last value stays, bron_tot onbekend, gefaald), ``herstel`` = after a restart the stored value is passed on (overgeslagen)."""
 
-    def __init__(self, key: str) -> None:
+    def __init__(self, key: str, defn: dict[str, Any] | None = None, cadans: tuple[int, str] | None = None) -> None:
         self.key = key
+        self.defn = defn or DEFS[key]  # (v1.2) a datum per battery has its own definition and cadence (``profiel_delen``)
+        self.cadans = cadans or CADANS
         self.waarde: Any = None
         self.extra: dict[str, Any] = {}
         self.laatst_berekend: str | None = None
@@ -462,7 +492,7 @@ class Eenheid:
 
     @property
     def ems_naam(self) -> str:
-        return DEFS[self.key]["ems_naam"]
+        return self.defn["ems_naam"]
 
     def update(self, waarde: Any, extra: dict[str, Any], bron_tot: str, nu: str, duur: float, gebeurtenis: str = "regulier") -> None:
         eerste = not self.ooit
@@ -502,18 +532,18 @@ class Eenheid:
         return self.ooit and self.waarde is not None
 
     def verouderd(self, nu_ts: float, laatst_ts: float | None) -> bool:
-        return laatst_ts is None or nu_ts - laatst_ts > LEEFTIJD_MAX_CADANS * CADANS[0]
+        return laatst_ts is None or nu_ts - laatst_ts > LEEFTIJD_MAX_CADANS * self.cadans[0]
 
     def uitkomst(self, berekening_id: str, versie: str, bronnen: list[dict[str, Any]], nu: str) -> dict[str, Any]:
         """The sensor section: ``state`` and the attributes (contract attributes + ``ems_naam`` + ``eenheid`` + the own extensions); no other attribute."""
-        extra = {"ems_naam": self.ems_naam, "eenheid": DEFS[self.key]["eenheid"], **self.extra}
-        c = contract.canon(berekening_id=berekening_id, versie=versie, eigenaar=EIGENAAR, cadans_s=CADANS[0], cadans_tekst=CADANS[1], bronnen=bronnen, bron_tot=self.bron_tot,
+        extra = {"ems_naam": self.ems_naam, "eenheid": self.defn["eenheid"], **self.extra}
+        c = contract.canon(berekening_id=berekening_id, versie=versie, eigenaar=EIGENAAR, cadans_s=self.cadans[0], cadans_tekst=self.cadans[1], bronnen=bronnen, bron_tot=self.bron_tot,
                            kwaliteit=self.kwaliteit, gebeurtenis=self.gebeurtenis, laatst_berekend=self.laatst_berekend or nu, extra=extra)
         return {"state": self.waarde if self.beschikbaar else None, **extra, **c}
 
     def gezondheid(self, nu: str) -> dict[str, Any]:
         h = contract.health(status=self.status, uitvoering=self.uitvoering or nu, succes=self.succes or "onbekend", duur=self.duur, aantal=self.aantal, fout=self.fout,
-                            omschrijving=DEFS[self.key]["tekst"], eigenaar=EIGENAAR, domein=DOMEIN, levensloop="draft", gebeurtenis=self.gebeurtenis)
+                            omschrijving=self.defn["tekst"], eigenaar=EIGENAAR, domein=DOMEIN, levensloop="draft", gebeurtenis=self.gebeurtenis)
         h["ems_naam"] = self.ems_naam
         h["uitbreidingen"] = ["ems_naam"]
         return h

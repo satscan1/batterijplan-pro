@@ -2,7 +2,7 @@
 """Reusable EMS connection status for the status card (no Home Assistant imports).
 
 Four states: GROEN (all fine), ORANJE (connected but something wrong), ROOD (connected but nothing works), GRIJS (off).
-The same function and the same four states can be used by HESC and Marstek Capacity Monitor.
+The same function and the same four states can be used by EV-Control Pro and Battery Capacity Pro.
 
 The function takes plain dicts and returns a dict with:
   kleur   : "groen" | "oranje" | "rood" | "grijs"
@@ -93,7 +93,7 @@ _ITEM_STATUS = {
     "niet_gevonden": {"nl": "niet gevonden", "en": "not found", "de": "nicht gefunden"},
 }
 _HEADER = {"nl": "Wat Pro leest van andere apps:", "en": "What Pro reads from other apps:", "de": "Was Pro von anderen Apps liest:"}
-APP_NAMEN = {"hesc_v4": "EV-Control Pro", "marstek_capacity_monitor": "Marstek Capacity Monitor", "satscan_hub": "EMS Command Pro"}  # every app Pro finds, with its own name
+APP_NAMEN = {"hesc_v4": "EV-Control Pro", "marstek_capacity_monitor": "Battery Capacity Pro", "satscan_hub": "EMS Command Pro"}  # every app Pro finds, by its suite name (found by its domain: the name the app has in Home Assistant does not matter, also not when it is still an old one)
 VOOR_GROEN = ("hesc_v4", "marstek_capacity_monitor")  # the other SatScan apps of the suite rule "at least one for green"; the coordination app is found and named, never a condition
 _GEEN_APP = {"nl": "geen andere SatScan-app gevonden", "en": "no other SatScan app found", "de": "keine andere SatScan-App gefunden"}
 _GEVONDEN = {"nl": "Gevonden", "en": "Found", "de": "Gefunden"}

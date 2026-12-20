@@ -20,10 +20,10 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import tijd  # type: ignore[no-redef]
 
-SOORTEN = ("bron", "netmeter", "batterij", "sturing", "onder_nom")  # the kinds of problem, each with its own switch
-WACHT_S = {"bron": 120.0, "netmeter": 120.0, "batterij": 600.0, "sturing": 60.0, "onder_nom": 0.0}  # how long a problem must last before it is told (a blink is no problem)
+SOORTEN = ("bron", "netmeter", "batterij", "sturing", "volgt_niet", "onder_nom")  # the kinds of problem, each with its own switch
+WACHT_S = {"bron": 120.0, "netmeter": 120.0, "batterij": 600.0, "sturing": 60.0, "volgt_niet": 300.0, "onder_nom": 0.0}  # how long a problem must last before it is told (a blink is no problem)
 MIN_TUSSEN_S = 1800.0  # the same problem is not told again within this time after it was told (a problem that comes and goes)
-NOM_DREMPEL_EUR = 0.05  # "under Zero on the Meter": the last two days together more than this much dearer than Zero on the Meter
+NOM_DREMPEL_EUR = 0.25  # "under Zero on the Meter": the last two days together (net saving plus the value of the stored charge) more than this much dearer than Zero on the Meter
 
 
 def onder_nom(gisteren: dict[str, Any], eergisteren: dict[str, Any] | None) -> tuple[bool, float | None, int]:
@@ -43,7 +43,7 @@ DEFAULT_PAD = "batterijplan-pro"  # the address of Pro's own dashboard (panel.DA
 VIEW = "pro"  # the path of the one view of that dashboard (dashboard.py and the proef board): the tap goes straight to the view, so no redirect can drop the window name
 MAX_TOESTELLEN = 8
 DAG_VENSTER_UREN = 6  # a daily update that was due while Home Assistant was away is still sent when it starts within this many hours after the time
-VENSTER = {"bron": "instellingen", "netmeter": "instellingen", "batterij": "meters", "sturing": "meters", "onder_nom": "opbrengst", "dag": "", "test": ""}  # the window the tap opens
+VENSTER = {"bron": "instellingen", "netmeter": "instellingen", "batterij": "meters", "sturing": "meters", "volgt_niet": "meters", "onder_nom": "opbrengst", "dag": "", "test": ""}  # the window the tap opens
 _DIENST = re.compile(r"^mobile_app_[a-z0-9_]{1,80}$")
 _TIJD = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _PAD = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
@@ -201,6 +201,10 @@ TXT: dict[str, dict[str, str]] = {
         "sturing": "Een opdracht van Pro aan batterij {naam} lukt niet. De batterij doet niet wat het plan vraagt. Pro probeert het opnieuw.",
         "sturing_ok_t": "Pro: batterij {naam} luistert weer",
         "sturing_ok": "Opdrachten aan batterij {naam} komen weer aan.",
+        "volgt_niet_t": "Pro: batterij {naam} volgt Pro niet",
+        "volgt_niet": "De batterij {naam} volgt Pro niet. Staat er een CT, de app van de fabrikant of een andere regeling aan?",
+        "volgt_niet_ok_t": "Pro: batterij {naam} volgt Pro weer",
+        "volgt_niet_ok": "Batterij {naam} doet weer wat Pro vraagt.",
         "onder_nom_t": "Pro: twee dagen duurder dan {nom}",
         "onder_nom": "De afgelopen twee dagen was het huis met Pro {eur} duurder dan met {nom}. Kijk bij Opbrengst wat er gebeurde.",
         "onder_nom_een_t": "Pro: gisteren duurder dan {nom}",
@@ -245,6 +249,10 @@ TXT: dict[str, dict[str, str]] = {
         "sturing": "A command from Pro to battery {naam} does not work. The battery does not do what the plan asks. Pro tries again.",
         "sturing_ok_t": "Pro: battery {naam} listens again",
         "sturing_ok": "Commands to battery {naam} arrive again.",
+        "volgt_niet_t": "Pro: battery {naam} does not follow Pro",
+        "volgt_niet": "Battery {naam} does not follow Pro. Is a CT, the maker's app or another regulation switched on?",
+        "volgt_niet_ok_t": "Pro: battery {naam} follows Pro again",
+        "volgt_niet_ok": "Battery {naam} does what Pro asks again.",
         "onder_nom_t": "Pro: two days dearer than {nom}",
         "onder_nom": "Over the last two days the house was {eur} dearer with Pro than with {nom}. Look at Earnings to see what happened.",
         "onder_nom_een_t": "Pro: yesterday dearer than {nom}",
@@ -289,6 +297,10 @@ TXT: dict[str, dict[str, str]] = {
         "sturing": "Ein Befehl von Pro an Batterie {naam} klappt nicht. Die Batterie tut nicht, was der Plan verlangt. Pro versucht es erneut.",
         "sturing_ok_t": "Pro: Batterie {naam} hört wieder zu",
         "sturing_ok": "Befehle an Batterie {naam} kommen wieder an.",
+        "volgt_niet_t": "Pro: Batterie {naam} folgt Pro nicht",
+        "volgt_niet": "Die Batterie {naam} folgt Pro nicht. Ist ein CT, die App des Herstellers oder eine andere Regelung eingeschaltet?",
+        "volgt_niet_ok_t": "Pro: Batterie {naam} folgt Pro wieder",
+        "volgt_niet_ok": "Batterie {naam} tut wieder, was Pro verlangt.",
         "onder_nom_t": "Pro: zwei Tage teurer als {nom}",
         "onder_nom": "In den letzten zwei Tagen war das Haus mit Pro {eur} teurer als mit {nom}. Schau unter Ertrag nach, was passiert ist.",
         "onder_nom_een_t": "Pro: gestern teurer als {nom}",
@@ -349,7 +361,7 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
         else:
             wat = t["bron_ver"].format(naam=naam, min=a.get("minuten")) if a.get("probleem") == "verouderd" and a.get("minuten") is not None else t["bron_weg"].format(naam=naam)
             titel, tekst = t["bron_t"].format(naam=naam), wat + (t["bron_terug"] if a.get("terugval") else t["bron_rest"])
-    elif soort in ("netmeter", "batterij", "sturing", "onder_nom"):
+    elif soort in ("netmeter", "batterij", "sturing", "volgt_niet", "onder_nom"):
         eur = _eur(lg, float(info.get("eur") or 0.0))
         pre = soort + ("_ok" if ok else "") + ("_een" if soort == "onder_nom" and not ok and info.get("dagen") == 1 else "")
         titel = t[pre + "_t"].format(naam=nm, nom=nom)

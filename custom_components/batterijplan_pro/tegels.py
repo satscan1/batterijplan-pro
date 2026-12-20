@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover
     import settings as SET  # type: ignore[no-redef]
     import tegels_tekst as TT  # type: ignore[no-redef]
 
-OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt1', 'name': 'Batterij 1 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt1', 'name': 'Batterij 1 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt1', 'name': 'Batterij 1 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt1', 'name': 'Batterij 1 – In gebruik'}, {'type': 'section', 'name': 'Batterij 2'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt2', 'name': 'Batterij 2 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt2', 'name': 'Batterij 2 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt2', 'name': 'Batterij 2 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt2', 'name': 'Batterij 2 – In gebruik'}]  # de rijen per batterij van het oude venster Sensoren (MT1, MT2): de tegel Batterijen
+OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt1', 'name': 'Batterij 1 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt1', 'name': 'Batterij 1 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt1', 'name': 'Batterij 1 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt1', 'name': 'Batterij 1 – In gebruik'}, {'entity': 'sensor.batterijplan_pro_temperatuur_mt1', 'name': 'Batterij 1 – Celtemperatuur'}, {'type': 'section', 'name': 'Batterij 2'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt2', 'name': 'Batterij 2 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt2', 'name': 'Batterij 2 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt2', 'name': 'Batterij 2 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt2', 'name': 'Batterij 2 – In gebruik'}, {'entity': 'sensor.batterijplan_pro_temperatuur_mt2', 'name': 'Batterij 2 – Celtemperatuur'}]  # de rijen per batterij van het oude venster Sensoren (MT1, MT2): de tegel Batterijen
 
 
 TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het proefbord; het echte scherm gebruikt "custom:batterijplanpro-tegels" (zie ECHT_TEGELS)
@@ -57,9 +57,9 @@ PLAN = "sensor.batterijplan_pro_plan"
 EXP_AUTO, EXP_SLIJT = "switch.batterijplan_pro_experiment_auto_thuisbatterij", "switch.batterijplan_pro_experiment_slijtage"
 EXPERIMENTEN_TEGEL = {"type": "tegel", "naam": "Experimenten", "som": "regels", "rows": [
     {"entity": EXP_AUTO, "name": "Auto uit thuisbatterij (knop in het menu)", "hint": "Aan en Pro op Sturen: de thuisbatterij ontlaadt 's nachts echt voor het huis en de auto, als EV-Control Pro de auto zo plant. Uit of in Schaduw: Pro rekent alleen."},
-    {"entity": EXP_SLIJT, "name": "Slijtage verdelen (tegel in Instellingen)", "hint": "De verdeling over de batterijen is nieuw (20-11-2026)."}],
-    "info": "Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Uitzondering: bij Auto uit thuisbatterij zet de schakelaar ook het sturen aan. Experimenten nu: de knop Auto uit thuisbatterij en de tegel Slijtage verdelen."}
-WISSEL_TEGEL = {"type": "tegel", "naam": "Slijtage verdelen", "som": "wissel", "element": "wissel", "experiment": EXP_SLIJT,
+    {"entity": EXP_SLIJT, "name": "Batterijen afwisselen (tegel in Instellingen)", "hint": "De verdeling over de batterijen is nieuw (20-11-2026)."}],
+    "info": "Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Uitzondering: bij Auto uit thuisbatterij zet de schakelaar ook het sturen aan. Experimenten nu: de knop Auto uit thuisbatterij en de tegel Batterijen afwisselen."}
+WISSEL_TEGEL = {"type": "tegel", "naam": "Batterijen afwisselen", "som": "wissel", "element": "wissel", "experiment": EXP_SLIJT,
                 "info": "Bij weinig vraag werkt één batterij; bij meer vraag komen er batterijen bij. Welke batterij voorgaat, wisselt per dag of per week (jouw keuze). Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop."}
 
 
@@ -448,12 +448,12 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
             mt.append(r)
     apparaten = {**APPARATEN_TEGEL, "info": t(APPARATEN_INFO) + ("." if echt else t(APPARATEN_EXT))}  # (21-11-2026) op het echte scherm geen Simulatie
     meldingen_tegel = {**MELDINGEN_TEGEL, "standaard": standaard_element("Meldingen", t("Meldingen"), t, meldingen_std={"aan": {k: True for k in meldingen.SOORTEN}, "dag_aan": True, "dag_tijd": meldingen.DEFAULT_TIJD})}
-    wissel_tegel = {**WISSEL_TEGEL, "standaard": standaard_element("Slijtage verdelen", t("Slijtage verdelen"), t, rows=[{"entity": ent("slijtage_aan")}, {"entity": ent("slijtage_wissel")}])}
+    wissel_tegel = {**WISSEL_TEGEL, "standaard": standaard_element("Batterijen afwisselen", t("Batterijen afwisselen"), t, rows=[{"entity": ent("slijtage_aan")}, {"entity": ent("slijtage_wissel")}, {"entity": ent("te_warm_vanaf")}])}
     std = [{"type": "kop", "naam": "Sensoren en bronnen"},
            {"type": "tegel", "naam": "Bronnen", "element": "bronnen", "som": "bronnen"},
            {"type": "tegel", "naam": "Sensoren", "som": "sensoren", "breed": 900, "info": sens.get("info", ""), "rows": sensor_rows,
             "feiten": [{"entity": "sensor.batterijplan_pro_auto_bron", "kort": "Auto laadt via"}]},
-           {"type": "tegel", "naam": "Batterijen", "som": "eenheden", "rows": oud_mt_vertaald(mt, t)},
+           {"type": "tegel", "naam": "Batterijen", "som": "eenheden", "rows": oud_mt_vertaald(mt, t), "info": "Per batterij: wat Pro hem nu laat doen, de bruikbare capaciteit, de slijtage, de grenzen waarmee Pro rekent en de celtemperatuur (de hoogste cel in °C, of geen sensor). Wordt een batterij te warm, dan staat er ontlast: te warm; de grens stel je in bij Batterijen afwisselen (Expert)."},
            *([apparaten] if met_nieuw else []),
            *([meldingen_tegel] if met_nieuw else []),
            {"type": "kop", "naam": "Batterij, regels en back-up"}]
@@ -559,7 +559,7 @@ def oud_rijen(units: Any) -> list[dict[str, Any]]:
         k, naam = u.lower(), f"Batterij {u[2:]}"
         uit.append({"type": "section", "name": naam})
         uit += [{"entity": f"sensor.batterijplan_pro_{soort}_{k}", "name": f"{naam} – {wat}"} for soort, wat in (("bruikbaar", "Bruikbare capaciteit"), ("eenheid", "Pro laat hem nu doen"),
-                ("slijtage", "Slijtage (30 dagen)"), ("grenzen", "In gebruik"))]
+                ("slijtage", "Slijtage (30 dagen)"), ("grenzen", "In gebruik"), ("temperatuur", "Celtemperatuur"))]
     return uit
 
 

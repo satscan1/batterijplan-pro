@@ -50,6 +50,7 @@ SENSORS: tuple[ProSensorDescription, ...] = (
     # per unit: what Pro would have it do now, and the values in use (own setting, else own entity, else default)
     *(ProSensorDescription(key=f"{kind}_{u.lower()}", section=f"{kind}_{u.lower()}", icon="mdi:battery-sync" if kind == "eenheid" else "mdi:battery-heart-variant")
       for u in UNIT_KEYS for kind in ("eenheid", "grenzen")),
+    *(ProSensorDescription(key=f"temperatuur_{u.lower()}", section=f"temperatuur_{u.lower()}", icon="mdi:thermometer") for u in UNIT_KEYS),  # (v1.2 section 4) the cell temperature of each battery, or "geen sensor"
     *(ProSensorDescription(key=f"fase_{u.lower()}", section=f"fase_{u.lower()}", icon="mdi:sine-wave") for u in UNIT_KEYS),
     *(ProSensorDescription(key=f"slijtage_{u.lower()}", section=f"slijtage_{u.lower()}", icon="mdi:battery-sync") for u in UNIT_KEYS),
     *(ProSensorDescription(key=f"bruikbaar_{u.lower()}", section=f"bruikbaar_{u.lower()}", icon="mdi:battery-heart-variant", native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
@@ -72,6 +73,8 @@ UNRECORDED = frozenset({"per_kwartier", "vrij_voor_auto", "zon_dag", "zon_ruw", 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     coord = entry.runtime_data
     ems = [ProEmsSensor(coord, key) for key in ems_koppeling.all_sensor_keys()] if coord.ems_aan else []  # koppeling v1.1: only while connected to the EMS (off = these sensors do not exist)
+    ems += [ProEmsProfielSensor(coord, key, b) for b in coord.profiel_batterijen() for key in ems_koppeling.profiel_keys(b)] if coord.ems_aan else []  # (v1.2) the profile of each battery: only while connected
+    ems += [ProEmsProfielSensor(coord, key, b) for b in coord.temp_batterijen() for key in ems_koppeling.temp_keys(b)] if coord.ems_aan else []  # (v1.2 section 2) the cell temperature of each battery that has a sensor
     units = coord.unit_keys()
     async_add_entities([*(ProSensor(coord, d) for d in SENSORS if unit_of_key(d.key) in ("", *units)), ProBackupSensor(coord), *ems])
 
@@ -132,6 +135,16 @@ class ProEmsSensor(ProEntity, SensorEntity):
     @property
     def available(self) -> bool:
         return self._key.endswith("_health") or self.native_value is not None
+
+
+class ProEmsProfielSensor(ProEmsSensor):
+    """(v1.2) The profile datum of one battery (``ems_profiel_<b>``) or its health record (``ems_profiel_<b>_health``): the name carries the battery."""
+
+    def __init__(self, coordinator: ProCoordinator, key: str, batterij: str) -> None:
+        super().__init__(coordinator, key)
+        naam = "ems_celtemperatuur" if key.startswith(f"{ems_koppeling.PREFIX}celtemperatuur_") else "ems_profiel"  # (v1.2 section 2) the temperature datum has its own name
+        self._attr_translation_key = f"{naam}_health" if key.endswith("_health") else naam
+        self._attr_translation_placeholders = {"batterij": batterij.upper()}
 
 
 class ProBackupSensor(ProEntity, SensorEntity):

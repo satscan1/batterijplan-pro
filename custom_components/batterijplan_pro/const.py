@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -26,7 +26,7 @@ CONF_SENSOR_EV = "sensor_ev"
 CONF_SENSOR_NET_OWN = "sensor_net_eigen"  # own measurement to fall back on when the grid source is an EMS unit that fails
 CONF_SENSOR_SOLAR_OWN = "sensor_zon_eigen"
 CONF_SENSOR_EV_OWN = "sensor_ev_eigen"
-CONF_SENSOR_EV_ON = "sensor_ev_aan"  # optional on/off sensor (binary_sensor or input_boolean): on = the car really charges; the main source of "the car charges", without delay ; empty = HESC session, then the power of the charger
+CONF_SENSOR_EV_ON = "sensor_ev_aan"  # optional on/off sensor (binary_sensor or input_boolean): on = the car really charges; the main source of "the car charges", without delay ; empty = EV-Control Pro session, then the power of the charger
 CONF_PHASES = "aansluiting_fasen"  # weet_niet (Pro looks at the meter) | 1 | 3
 CONF_FUSE = "hoofdzekering"  # niet_gekozen | a value from the list | eigen
 CONF_FUSE_OWN = "hoofdzekering_eigen"  # A, 6-250
@@ -43,13 +43,13 @@ SUITE_MAP: dict[str, str] = {
     "zon": "sensor.ems_pv_vermogen_totaal_w",  # solar power in W (momentary value of all inverters)
     "huis": "sensor.ems_huis_vermogen_w",  # house use in W without the EV charger
     "laadpaal": "sensor.ems_laadpaal_vermogen_w",  # EV charger power in W
-    "laadsessie": "sensor.ems_laadpaal_sessie",  # published by HESC: state "laadt" or "niet"
+    "laadsessie": "sensor.ems_laadpaal_sessie",  # published by EV-Control Pro: state "laadt" or "niet"
     "prijs": "sensor.ems_prijs_nordpool_kwh",  # price in EUR/kWh with the layout of the Nord Pool sensor (raw_today, raw_tomorrow)
     "zonvoorspelling": "sensor.ems_voorspelling_zon_kw",  # forecast with the layout of Solcast (detailedForecast)
 }
 SUITE_UNIT_MAP: dict[str, str] = {  # per battery unit ({unit} = the unit key in lower case: mt1, mt2, ...)
     "soc": "sensor.ems_batterij_{unit}_soc_pct", "vermogen": "sensor.ems_batterij_{unit}_vermogen_w",  # + charging
-    "capaciteit_gemeten": "sensor.ems_batterij_{unit}_capaciteit_gemeten_kwh",  # real capacity from Marstek Capacity Monitor (shown only)
+    "capaciteit_gemeten": "sensor.ems_batterij_{unit}_capaciteit_gemeten_kwh",  # real capacity from Battery Capacity Pro (shown only)
 }
 # step B : when a unit with an ``ems_naam`` exists for a stream, Pro reads that one (found by ``ems_naam`` only); else the fixed name above, else its own measurement.
 # The names below are the ones Pro looks for; nothing changes until a unit publishes one.
@@ -218,10 +218,11 @@ CONF_FIRST_DONE = "eerste_klaar"  # (12-12-2026, punt 15) False = a new installa
 CONF_LAYOUT = "opzet_naar_behoefte"  # (12-12-2026, punt 15) True = a new installation: settings and sensors only for the batteries that are there (no empty second battery). Missing = as before
 CONF_SETUP_DONE = "setup_done"  # the first start in the panel is finished (a missing value counts as finished: entries made before the first start existed)
 CONF_WEAR_ROTATION = "slijtage_wissel"  # how often the unit that leads changes: "dag" (default) or "week" 
+CONF_WARM_GRENS = "te_warm_vanaf"  # degrees C from which a battery with a temperature sensor is relieved (30 to 45, default 35); the return limit is 5 degrees lower
 CONF_EXP_AUTO = "experiment_auto_thuisbatterij"  # the experiment Auto uit thuisbatterij: the button in the menu, and on + Pro on Steer = the home battery really discharges for the car 
 CONF_EXP_WEAR = "experiment_slijtage"  # show the experiment Slijtage verdelen (tile in Instellingen)
 CONF_NOM_HIST = "nom_uurgeschiedenis"  # hour history of Nul op de Meter quality 
-CONF_WEAR_CT = "slijtage_ct"  # wear in ct per kWh as the user fills it in (0 = none): added to the floor with "Slijtage meerekenen" on and no measured values of Marstek Capacity Monitor
+CONF_WEAR_CT = "slijtage_ct"  # wear in ct per kWh as the user fills it in (0 = none): added to the floor with "Slijtage meerekenen" on and no measured values of Battery Capacity Pro
 CONF_WEAR_COUNT = "slijtage_meerekenen"  # (29-11-2026) off (default): only the efficiency and the floor count; on: the plan stays within the cycle budget of the warranty
 CONF_WEAR_ON = "slijtage_aan"  # balance the wear between battery units (shares for units of equal power, hold level for a unit that was full long)
 CONF_STEER_MODE = "stuurmodus"  # "schaduw" (default) | "sturen": the main switch. Not an option: the coordinator keeps the choice in Pro's own storage and applies it again after a restart (checks first).
@@ -309,7 +310,7 @@ DEFAULTS: dict[str, object] = {
     CONF_RULE_CHARGE: True, CONF_RULE_DISCHARGE: True, CONF_RULE_HOLD: True, CONF_RULE_FEED_IN: True,
     CONF_RULE_PEAK: True, CONF_RULE_EV: True, CONF_EV_HOUSE: "niet_ontladen", CONF_AWAY_FROM: "", CONF_AWAY_TO: "", CONF_EV_ON_W: 1000, CONF_EV_ON_S: 60, CONF_EV_OFF_W: 500, CONF_EV_OFF_MIN: 3,
     CONF_NOM_REGELAAR: "meter", CONF_NOM_ON: True, CONF_NOM_TARGET: 0, CONF_NOM_HYST: 30, CONF_NOM_IDLE: 5, CONF_NOM_KP: 0.3, CONF_NOM_KI: 0.3, CONF_NOM_KD: 0.1,
-    CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_EXP_AUTO: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
+    CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: True, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_WARM_GRENS: 35, CONF_EXP_AUTO: True, CONF_EXP_WEAR: True, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
     **{k: "" for k in CONFIRM_UNIT_KEYS.values()},
 }
 

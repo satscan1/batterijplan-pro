@@ -3,7 +3,7 @@
 De tekst van de tegels staat in ``tegels.py`` in het Nederlands. Wat daar uit de vertaalbestanden (``translations/*.json``) en uit de tekst van ``dashboard.py`` komt (namen van instellingen,
 tabbladen, onderdelen, uitleg) is al vertaald; dit bestand vertaalt de rest: wat alleen in ``tegels.py``, ``contractmodel.py`` en ``leveranciers.py`` staat. De sleutel is steeds de Nederlandse tekst
 zoals die in de code staat. Woorden zijn die van de bestaande vertalingen (Teruglevering = feed-in = Einspeisung, Toeslag = add-on = Zuschlag, Nettarief = network tariff = Netzentgelt,
-Meldingen = Notifications = Benachrichtigungen, Slijtage verdelen = Balance the wear = Verschleiß verteilen, Nul op de Meter = Zero on the Meter = Null am Zähler).
+Meldingen = Notifications = Benachrichtigungen, Batterijen afwisselen = Alternate batteries = Batterien abwechseln, Nul op de Meter = Zero on the Meter = Null am Zähler).
 Wat hier niet staat blijft zoals het is (de namen van leveranciers en de namen van de batterijen zijn dezelfde in elke taal); de test ``test_pro_tegels_talen.py`` controleert dat er geen Nederlandse
 tegeltekst overblijft.
 """
@@ -37,7 +37,7 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Meldingen", "Notifications", "Benachrichtigungen"),
     ("Aansluiten op EMS", "Connect to the EMS", "Mit dem EMS verbinden"),
     ("Batterij, regels en back-up", "Battery, rules and back-up", "Batterie, Regeln und Sicherung"),
-    ("Slijtage verdelen", "Balance the wear", "Verschleiß verteilen"),
+    ("Batterijen afwisselen", "Alternate batteries", "Batterien abwechseln"),
     ("Contractmodel", "Contract model", "Vertragsmodell"),
     ("Experimenten", "Experiments", "Experimente"),
     ("Samen bruikbaar", "Usable together", "Zusammen nutzbar"),
@@ -76,6 +76,10 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Pro laat hem nu doen", "What Pro has it do now", "Was Pro ihn jetzt tun lässt"),
     ("Slijtage (30 dagen)", "Wear (30 days)", "Verschleiß (30 Tage)"),
     ("In gebruik", "In use", "In Benutzung"),
+    ("Celtemperatuur", "Cell temperature", "Zelltemperatur"),
+    ("Per batterij: wat Pro hem nu laat doen, de bruikbare capaciteit, de slijtage, de grenzen waarmee Pro rekent en de celtemperatuur (de hoogste cel in °C, of geen sensor). Wordt een batterij te warm, dan staat er ontlast: te warm; de grens stel je in bij Batterijen afwisselen (Expert).",
+     "Per battery: what Pro lets it do now, the usable capacity, the wear, the limits Pro works with and the cell temperature (the highest cell in °C, or no sensor). When a battery gets too warm it says relieved: too warm; you set the limit under Alternate batteries (Expert).",
+     "Pro Batterie: was Pro sie jetzt tun lässt, die nutzbare Kapazität, der Verschleiß, die Grenzen, mit denen Pro rechnet, und die Zelltemperatur (die höchste Zelle in °C oder kein Sensor). Wird eine Batterie zu warm, steht dort entlastet: zu warm; die Grenze stellst du unter Batterien abwechseln (Experte) ein."),
     # ---- Batterijprofielen, Meldingen, Slijtage verdelen, Experimenten, Nul op de Meter
     ("Per batterij die Pro vindt: welk profiel erbij hoort, hoe Pro hem aanstuurt (instelpunt, geforceerd laden of ontladen, werkmodus met grenzen, of alleen uitlezen), hoe snel hij reageert en of Nul op de Meter per seconde kan of alleen per kwartier. "
      "Wat Pro niet weet, staat er als onbekend, vul in; Pro rekent nooit met een verzonnen getal. Een apparaat van een onbekend model beschrijf je hier zelf",
@@ -99,15 +103,15 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
      "At low demand one battery works; as the demand grows, more batteries join. Which battery goes first changes per day or per week (your choice). If Pro knows the cycles of all batteries and they can deliver the same power, the battery with the fewest cycles goes first more often.",
      "Bei wenig Bedarf arbeitet eine Batterie; bei mehr Bedarf kommen Batterien dazu. Welche Batterie vorangeht, wechselt je Tag oder je Woche (deine Wahl). Kennt Pro die Zyklen aller Batterien und können sie gleich viel Leistung liefern, geht die Batterie mit den wenigsten Zyklen öfter voran."),
     ("Auto uit thuisbatterij (knop in het menu)", "Car from home battery (button in the menu)", "Auto aus Heimspeicher (Schaltfläche im Menü)"),
-    ("Slijtage verdelen (tegel in Instellingen)", "Balance the wear (tile in Settings)", "Verschleiß verteilen (Kachel in den Einstellungen)"),
+    ("Batterijen afwisselen (tegel in Instellingen)", "Alternate batteries (tile in Settings)", "Batterien abwechseln (Kachel in den Einstellungen)"),
     ("Aan en Pro op Sturen: de thuisbatterij ontlaadt 's nachts echt voor het huis en de auto, als EV-Control Pro de auto zo plant. Uit of in Schaduw: Pro rekent alleen.", "On and Pro on Steer: at night the home battery really discharges for the house and the car, when EV-Control Pro plans the car that way. Off or in Shadow: Pro only calculates.", "An und Pro auf Steuern: nachts entlädt der Heimspeicher wirklich für Haus und Auto, wenn EV-Control Pro das Auto so plant. Aus oder im Schatten: Pro rechnet nur."),
     ("De verdeling over de batterijen is nieuw (20-11-2026).", "The distribution over the batteries is new (20-11-2026).", "Die Verteilung auf die Batterien ist neu (20.11.2026)."),
     ("Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Uitzondering: bij Auto uit thuisbatterij zet de schakelaar ook het sturen aan. "
-     "Experimenten nu: de knop Auto uit thuisbatterij en de tegel Slijtage verdelen.",
+     "Experimenten nu: de knop Auto uit thuisbatterij en de tegel Batterijen afwisselen.",
      "Parts that Pro is still trying out. With the switch you decide whether such a part is in the menu. Only the menu changes: the part itself keeps working. If a switch is off, the button or tile disappears; switch it on again and it is back. Exception: with Car from home battery the switch also turns the steering on. "
-     "Experiments now: the button Car from home battery and the tile Balance the wear.",
+     "Experiments now: the button Car from home battery and the tile Alternate batteries.",
      "Teile, die Pro noch ausprobiert. Mit dem Schalter bestimmst du, ob ein solcher Teil im Menü steht. Nur das Menü ändert sich: der Teil selbst arbeitet weiter. Ist ein Schalter aus, verschwindet die Schaltfläche oder Kachel; schaltest du ihn wieder an, ist sie zurück. Ausnahme: bei Auto aus Heimspeicher schaltet der Schalter auch das Steuern ein. "
-     "Experimente jetzt: die Schaltfläche Auto aus Heimspeicher und die Kachel Verschleiß verteilen."),
+     "Experimente jetzt: die Schaltfläche Auto aus Heimspeicher und die Kachel Batterien abwechseln."),
     ("**NOM (Nul op de Meter)** is een begrip en een streven, geen norm die altijd gehaald wordt. De batterij probeert wat het huis van het net haalt zo dicht mogelijk bij nul te houden. "
      "Het verbruik van een huis is niet fijn te voorspellen en de regeling reageert pas als het verbruik verandert. De meter schommelt dus rond nul en dat is normaal.",
      "**NOM (Zero Grid)** is a notion and an aim, not a norm that is always met. The battery tries to keep what the house takes from the grid as close to zero as possible. "

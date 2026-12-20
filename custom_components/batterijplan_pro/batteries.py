@@ -479,7 +479,7 @@ def one_per_battery(found: list[Found], devices: dict[str, dict[str, Any]]) -> l
 
 
 # ---- the broad search: any battery, only to read --------------------------------------------------------------------------------------------------------------------------------
-# The words of Marstek Capacity Monitor (its discovery.py, letter for letter): a state of charge in % and a battery power, on one device. Used only when nothing else is found; never steered.
+# The words of Battery Capacity Pro (its discovery.py, letter for letter): a state of charge in % and a battery power, on one device. Used only when nothing else is found; never steered.
 SOC_RE = re.compile(
     r"state_of_charge|(^|_)soc($|_)|battery_level|battery_percent|"
     r"ladezustand|laadtoestand"
@@ -538,7 +538,7 @@ def find_broad(entities: list[dict[str, Any]], devices: dict[str, dict[str, Any]
             rejected.append((name, "geen laadniveau in % met een waarde" if not pick["soc"] else "geen batterijvermogen in W met een waarde"))
             continue
         out.append(Found(dev_id, name, "onbekend", "Batterij", None, kwh_in_name(_text(d.get("model"), name)), pick, nieuw=True, vermogen_bron="alt"))
-    # Fallback of Marstek Capacity Monitor (its discovery.py): the same start of the name (template and YAML sensors have no device, some integrations split one battery over two devices)
+    # Fallback of Battery Capacity Pro (its discovery.py): the same start of the name (template and YAML sensors have no device, some integrations split one battery over two devices)
     used = {e for f in out for e in f.entities.values()}
     powers = sorted((e, d) for e, d in loose["power"] if e not in used and usable(e))
     for soc, dev_id in sorted(loose["soc"]):

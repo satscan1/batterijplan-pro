@@ -166,7 +166,7 @@ class _SettingsSteps:
 
 
 class ProConfigFlow(ConfigFlow, domain=DOMAIN):
-    """The Home Assistant window only asks "Install?" (like HESC v4). The questions come one per screen in Pro's own panel (the first start); until
+    """The Home Assistant window only asks "Install?" (like EV-Control Pro). The questions come one per screen in Pro's own panel (the first start); until
     that is finished the entry is in Shadow mode and ``setup_done`` is false. The long forms below stay as the options flow (a way back, nothing removed)."""
 
     VERSION = 1

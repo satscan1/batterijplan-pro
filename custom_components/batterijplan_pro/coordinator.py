@@ -38,7 +38,7 @@ from .const import (
 ECHO_S = 60.0  # (doc 26) after Pro stepped back: a late report (no user, no automation) of a value Pro itself wrote is no command of someone else
 BACK_GRACE_S = 60.0  # after a battery is back: for this long the values it restores itself are no conflict
 from .engine import Engine
-from . import actuator, aansturing, afwezig, ander, apparaten, backup, batteries, battery, capacity, contract, ems_koppeling, fasegrens, fasetest, forecast, pricefetch, prices, pricesrc, suite, takeover
+from . import celtemp, profiel_delen, profiel_tabel, actuator, aansturing, afwezig, ander, apparaten, backup, batteries, battery, capacity, contract, ems_koppeling, fasegrens, fasetest, forecast, pricefetch, prices, pricesrc, suite, takeover
 from . import ems_status, geschiedenis, herstel, lab, meldingen, nomhist, nomleer, nomopslag, nomregeling, opslag, profielen, pushmelding, simulatie, terugprijs
 from . import sources as shared_source
 from . import tijd
@@ -186,6 +186,14 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._suite_at = 0.0
         self._estore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.ems")  # koppeling v1.1: the last value of each shared datum (passed on after a restart)
         self._ems = {k: ems_koppeling.Eenheid(k) for k in ems_koppeling.KEYS}  # the shared data (only used while connected to the EMS)
+        self._ems_prof: dict[str, ems_koppeling.Eenheid] = {}  # (v1.2) per battery (``mt1``) the shared datum ``ems.batterij.profiel_<b>``: its profile and what other apps need to take it over
+        self._ems_prof_bron: dict[str, list[dict[str, Any]]] = {}  # per battery the ``bronnen`` of that datum
+        self._ems_temp: dict[str, ems_koppeling.Eenheid] = {}  # (v1.2 section 2) per battery with a temperature sensor the shared datum ``ems.batterij.celtemperatuur_<b>``
+        self._ems_temp_bron: dict[str, list[dict[str, Any]]] = {}
+        self._ems_temp_ts: dict[str, float] = {}  # per battery when its temperature was written (60 s, the Hoymiles 300 s)
+        self._temp_zoek: dict[str, tuple[float, Any]] = {}  # per unit the result of the search for its temperature sensor (kept 5 minutes)
+        self._ems_temp_saved = 0.0  # the temperatures are kept at most every 15 minutes (one value more or less hardly matters after a restart)
+        self._ems_prof_at = 0.0  # when the profiles were looked at the last time (at most once a minute)
         self._ems_info: dict[str, Any] = {"gevonden": False, "apps": [], "ems_namen": 0}  # is there something to connect to (looked at once a minute, also while not connected)
         self._ems_map: dict[str, str] = {}  # ems_naam -> entity id of the units of other apps (only built while connected)
         self._ems_scan_at = 0.0
@@ -825,6 +833,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for unit, t in self._sturing_fail.items():
             if now - t < STURING_VERS_S:
                 add(f"sturing:{unit}", naam=unit)
+        for unit in eng.volgt_niet(now):
+            add(f"volgt_niet:{unit}", naam=unit)
         if self.mld.nom_onder is not None:
             add("onder_nom", eur=self.mld.nom_onder, dagen=self.mld.nom_dagen)
         return present, info
@@ -1449,11 +1459,17 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.takeover is None:
             await self._take_over_from_2x(eng)
         eng.takeover, eng.started_on = self.takeover, self.started_on
+        eng.temp_lees = self.temp_nu  # (v1.2 section 4) the temperatures for switching on temperature: the same sensors as the shared datum, also without the connection to the EMS
         if self.ems_aan:  # koppeling v1.1: the stored values of the shared data are passed on at once (event "herstel", health "overgeslagen")
             stored = ((await self._estore.async_load()) or {}).get("gegevens") or {}
             nu = dt_util.now().isoformat()
             for k, e in self._ems.items():
                 e.herstel(stored.get(k) if isinstance(stored.get(k), dict) else None, nu)
+            for b in self.profiel_batterijen():  # (v1.2) the profile of each battery: the stored value is passed on too
+                e = self._profiel_eenheid(b)
+                e.herstel(stored.get(f"profiel_{b}") if isinstance(stored.get(f"profiel_{b}"), dict) else None, nu)
+            for b in self.temp_batterijen():  # (v1.2 section 2) the temperature of each battery: the stored value is passed on too
+                self._temp_eenheid(b).herstel(stored.get(f"celtemperatuur_{b}") if isinstance(stored.get(f"celtemperatuur_{b}"), dict) else None, nu)
             eng.sources.ems_lees, eng.sources.ems_tekst, eng.sources.ems_voorrang = self._ems_lees, self._ems_tekst, self._ems_voorrang
             eng.sources.ems_laadplan, eng.sources.ems_eigen_gezond = self._ems_laadplan, self._ems_eigen_gezond
             if any(e.ooit for e in self._ems.values()):
@@ -2141,11 +2157,11 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 eng.sources.refresh_names({})
 
     def _monitor_ids(self, eng: Engine, items: list[tuple[str, dict[str, Any]]]) -> dict[str, str]:
-        """Which battery of Marstek Capacity Monitor belongs to which unit of Pro (``ems_koppeling.battery_ids``)."""
+        """Which battery of Battery Capacity Pro belongs to which unit of Pro (``ems_koppeling.battery_ids``)."""
         reg = er.async_get(self.hass)
         device_of = lambda eid: getattr(reg.async_get(eid), "device_id", None) or ""  # noqa: E731
-        units = [(u.key, {e for e in (u.soc, u.power, u.energy_in, u.energy_out, u.nominal) if e}, u.device_id or "") for u in getattr(eng.adapter, "units", ())]
-        return ems_koppeling.battery_ids(units, ems_koppeling.monitor_batteries(items), device_of)
+        units = [(u.key, {e for e in (u.soc, u.power, u.energy_in, u.energy_out, u.nominal) if e}, u.device_id or device_of(u.soc)) for u in getattr(eng.adapter, "units", ())]  # (v1.2) the device of the battery
+        return ems_koppeling.battery_ids(units, ems_koppeling.monitor_batteries(items), device_of, ems_koppeling.monitor_apparaten(items))
 
     def ems_view(self) -> dict[str, Any]:
         """For the screen: is there something to connect to, is Pro connected, was the question answered. ``vraag`` = ask now (found, not connected, not answered yet)."""
@@ -2254,7 +2270,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._ems_save()
 
     def _ems_save(self) -> None:
-        self._saver.submit(self._estore.key, self._estore, {"gegevens": {k: e.to_dict() for k, e in self._ems.items()}}, 5)
+        self._saver.submit(self._estore.key, self._estore, {"gegevens": {**{k: e.to_dict() for k, e in self._ems.items()}, **{f"profiel_{b}": e.to_dict() for b, e in self._ems_prof.items()}, **{f"celtemperatuur_{b}": e.to_dict() for b, e in self._ems_temp.items()}}}, 5)
 
     def _ems_sections(self, now: float) -> dict[str, Any]:
         """The sections of the ten new sensors (empty while not connected: then those sensors do not exist)."""
@@ -2270,7 +2286,212 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 e.blokkeer("niet vernieuwd", stamp)  # the cycle stopped: the value stays, but it is no longer current
             out[ems_koppeling.sensor_key(k)] = e.uitkomst(f"{self.config_entry.entry_id}_{ems_koppeling.sensor_key(k)}", VERSION, bs, stamp)
             out[ems_koppeling.health_key(k)] = e.gezondheid(stamp)
+        self._ems_profiel_cycle(now)
+        for b, e in self._ems_prof.items():  # (v1.2) per battery the profile datum and its health
+            k = f"profiel_{b}"
+            ts = self._ems_ok_ts.get(k)
+            if e.kwaliteit == "actueel" and (ts is None or now - ts > ems_koppeling.LEEFTIJD_MAX_CADANS * e.cadans[0]):
+                e.blokkeer("niet vernieuwd", stamp)
+            out[ems_koppeling.sensor_key(k)] = e.uitkomst(f"{self.config_entry.entry_id}_{ems_koppeling.sensor_key(k)}", VERSION, self._ems_prof_bron.get(b, []), stamp)
+            out[ems_koppeling.health_key(k)] = e.gezondheid(stamp)
+        self._ems_temp_cycle(now)
+        for b, e in self._ems_temp.items():  # (v1.2 section 2) per battery the temperature datum and its health
+            k = f"celtemperatuur_{b}"
+            ts = self._ems_temp_ts.get(k)
+            if e.kwaliteit == "actueel" and (ts is None or now - ts > ems_koppeling.LEEFTIJD_MAX_CADANS * e.cadans[0]):
+                e.blokkeer("niet vernieuwd", stamp)
+            out[ems_koppeling.sensor_key(k)] = e.uitkomst(f"{self.config_entry.entry_id}_{ems_koppeling.sensor_key(k)}", VERSION, self._ems_temp_bron.get(b, []), stamp)
+            out[ems_koppeling.health_key(k)] = e.gezondheid(stamp)
         return out
+
+    def profiel_batterijen(self) -> tuple[str, ...]:
+        """(v1.2) The short names (``mt1``) of the batteries that get a profile datum: the batteries that are there and have sensors (``unit_keys``)."""
+        units = {u.key for u in getattr(getattr(self.engine, "adapter", None), "units", ())}
+        return tuple(k.lower() for k in self.unit_keys() if k in units)
+
+    def _profiel_eenheid(self, b: str) -> ems_koppeling.Eenheid:
+        if b not in self._ems_prof:
+            self._ems_prof[b] = ems_koppeling.Eenheid(f"profiel_{b}", profiel_delen.def_van(b), profiel_delen.CADANS)
+        return self._ems_prof[b]
+
+    def _profiel_van(self, eng: Any, u: Any) -> tuple[Any, Any]:
+        """(profile of Pro, the battery that was found) of one unit: the profile that is shown for it on the screens, else the profile its way of control names; (None, None) = unknown."""
+        all_units = list(getattr(eng.adapter, "units", ()))
+        by_dev = {x.device_id: x for x in all_units if x.device_id}
+        for f in self.found_batteries():
+            if f.device_id in self.book.weg or batteries.unit_for(f, all_units, by_dev) is not u:
+                continue
+            prof, _herkend = batteries.display_profile(f, self.book.versie.get(f.device_id, ""))
+            return prof, f
+        return (profielen.by_key(u.ext.profiel) if u.ext is not None else None), None
+
+    def _profiel_compute(self, eng: Any, u: Any) -> tuple[str, dict[str, Any], list[dict[str, Any]]] | str:
+        """(state, own extensions, bronnen) of the profile datum of one unit, or the reason (text) why it cannot be made now."""
+        rd = eng.reading
+        ru = next((x for x in (rd.units if rd is not None and rd.ok else []) if x.key == u.key), None)
+        if ru is None:
+            return "batterij onbekend"
+        prof, f = self._profiel_van(eng, u)
+        reg = er.async_get(self.hass)
+        device = u.device_id or (f.device_id if f is not None else "") or getattr(reg.async_get(u.soc), "device_id", None) or ""
+        if u.ext is not None:
+            kan = aansturing.can_steer(u.ext)
+        else:
+            kan = bool(u.ctl_mode and u.ctl_action and u.ctl_charge_w and u.ctl_discharge_w)
+        ents = {"soc": u.soc, "power": u.power, "energy_in": u.energy_in, "energy_out": u.energy_out,
+                "power_charge": u.ext.power_charge if u.ext is not None else None, "power_discharge": u.ext.power_discharge if u.ext is not None else None}
+        tz = self.temp_sensoren(eng, u)  # (v1.2 section 2) the roles of the cell temperature, when the battery has the sensors
+        if tz is not None:
+            ents["cell_temperature_max"], ents["cell_temperature_min"] = tz[1], tz[2]
+        ents = {r: e for r, e in ents.items() if e and self.hass.states.get(e) is not None}  # only what exists in this Home Assistant
+        extra_model = " ".join(x for x in (getattr(prof, "model", ""), getattr(prof, "variant", "")) if x)
+        state, extra = profiel_delen.bouw(profiel_key=prof.key if prof is not None else None, apparaat_id=device, merk=getattr(prof, "merk_label", "") or "", model=extra_model,
+                                          nominaal_kwh=ru.nominal, bruikbaar_kwh=ru.usable_kwh, gestuurd=self._steered_unit(u.key), kan_sturen=kan,
+                                          leverancier=bool(u.ext is not None and u.ext.leverancier), profiel_schrijfwijze=(u.ext.schrijfwijze if u.ext is not None else getattr(prof, "schrijfwijze", None)),
+                                          entiteiten=ents, sturing=str(getattr(f, "sturing", "") or ""))
+        bron = contract.bronnen([(x, "hardware", True) for x in (u.soc, u.power) if x and self.hass.states.get(x) is not None])
+        return state, extra, bron
+
+    def _ems_profiel_cycle(self, now: float) -> None:
+        """(v1.2) Work out the profile datum of every battery: at most once a minute, written when it changed, and at least every hour. A fault in Pro keeps the last value (gefaald)."""
+        eng = self.engine
+        if eng is None or not self.ems_aan or (self._ems_prof_at and now - self._ems_prof_at < 60.0):
+            return
+        self._ems_prof_at = now
+        stamp = dt_util.now().isoformat()
+        changed = False
+        for u in getattr(eng.adapter, "units", ()):
+            b = u.key.lower()
+            if b not in self.profiel_batterijen():
+                continue
+            e, k = self._profiel_eenheid(b), f"profiel_{b}"
+            t0 = time.monotonic()
+            try:
+                res = self._profiel_compute(eng, u)
+            except Exception as err:  # noqa: BLE001 - a fault in Pro keeps the last value
+                _LOGGER.exception("Batterijplan Pro: profile datum %s failed", k)
+                e.faal(f"berekening mislukt: {type(err).__name__}", stamp)
+                continue
+            if isinstance(res, str):
+                e.blokkeer(res, stamp)
+                continue
+            state, extra, bron = res
+            ts = self._ems_ok_ts.get(k)
+            if e.status == "gezond" and e.kwaliteit == "actueel" and e.waarde == state and e.extra == extra and ts is not None and now - ts < profiel_delen.CADANS[0]:
+                continue
+            self._ems_prof_bron[b] = bron
+            e.update(state, extra, self._cu_bron_tot([x["id"] for x in bron]), stamp, time.monotonic() - t0)
+            self._ems_ok_ts[k] = now
+            changed = True
+        if changed:
+            self._ems_save()
+
+    # ---- the cell temperature of each battery that has a sensor: ``ems.batterij.celtemperatuur_<b>``
+    def _unit_device(self, u: Any, f: Any) -> str:
+        reg = er.async_get(self.hass)
+        return u.device_id or (f.device_id if f is not None else "") or getattr(reg.async_get(u.soc), "device_id", None) or ""
+
+    def temp_sensoren(self, eng: Any, u: Any) -> tuple[str, str | None, str | None] | None:
+        """(profile key, entity id of the highest, entity id of the lowest cell temperature) of one unit, or None when its profile has no temperature sensor or the battery has none. Only the sensors
+        the shared database names (``profiel_tabel.TEMP``), looked for among the entities of the device of the battery; without a device the sensor of the coldest cell (what Pro reads for learning) shows the way."""
+        nu = time.monotonic()
+        memo = self._temp_zoek.get(u.key)
+        if memo is not None and nu - memo[0] < 300.0:  # the registry is not searched at every tick
+            return memo[1]
+        res = self._temp_zoek_nu(eng, u)
+        self._temp_zoek[u.key] = (nu, res)
+        return res
+
+    def _temp_zoek_nu(self, eng: Any, u: Any) -> tuple[str, str | None, str | None] | None:
+        prof, f = self._profiel_van(eng, u)
+        t = profiel_tabel.temp(getattr(prof, "key", None))
+        if t is None:
+            return None
+        reg = er.async_get(self.hass)
+        device = self._unit_device(u, f)
+        hoog = laag = None
+        if device:
+            ents = [(e.entity_id, e.unique_id) for e in er.async_entries_for_device(reg, device)]
+            hoog, laag = celtemp.zoek(ents, t.max_keys), (celtemp.zoek(ents, t.min_keys) if t.min_keys else None)
+        if hoog is None and u.temp and "min_cell_temperature" in u.temp:  # no device: the same name with max instead of min, when that sensor exists
+            kand = u.temp.replace("min_cell_temperature", "max_cell_temperature")
+            if self.hass.states.get(kand) is not None or reg.async_get(kand) is not None:
+                hoog, laag = kand, u.temp
+        return (prof.key, hoog, laag) if hoog else None
+
+    def temp_batterijen(self) -> tuple[str, ...]:
+        """The short names (``mt1``) of the batteries that get a temperature datum: those with a profile that names a temperature sensor that is there (found when Pro starts, as the other sensors per battery)."""
+        eng = self.engine
+        if eng is None:
+            return ()
+        units = {u.key: u for u in getattr(getattr(eng, "adapter", None), "units", ())}
+        out = []
+        for k in self.unit_keys():
+            u = units.get(k)
+            try:
+                if u is not None and self.temp_sensoren(eng, u) is not None:
+                    out.append(k.lower())
+            except Exception:  # noqa: BLE001 - a fault in the search is "no sensor"
+                _LOGGER.debug("Batterijplan Pro: temperature sensor search for %s failed", k, exc_info=True)
+        return tuple(out)
+
+    def _temp_eenheid(self, b: str, profiel_key: str | None = None) -> ems_koppeling.Eenheid:
+        if b not in self._ems_temp:
+            self._ems_temp[b] = ems_koppeling.Eenheid(f"celtemperatuur_{b}", celtemp.def_van(b), celtemp.cadans(profiel_key))
+        return self._ems_temp[b]
+
+    def temp_nu(self, key: str) -> tuple[bool, float | None]:
+        """(has a temperature sensor, its highest cell temperature in degrees C now or None) of one unit: for switching on temperature (engine) and not tied to the EMS."""
+        eng = self.engine
+        u = next((x for x in getattr(getattr(eng, "adapter", None), "units", ()) if x.key == key), None)
+        if u is None:
+            return False, None
+        gevonden = self.temp_sensoren(eng, u)
+        if gevonden is None:
+            return False, None
+        st = self.hass.states.get(gevonden[1])
+        return True, celtemp.waarde(gevonden[0], st.state if st is not None else None)
+
+    def batterij_temperatuur(self, b: str) -> float | None:
+        """The highest cell temperature (degrees C) of battery ``b`` as shared now, None without a current value (the rule that relieves a warm battery reads it)."""
+        e = self._ems_temp.get(b.lower())
+        return float(e.waarde) if e is not None and e.beschikbaar and e.kwaliteit == "actueel" and isinstance(e.waarde, (int, float)) else None
+
+    def _ems_temp_cycle(self, now: float) -> None:
+        """Work out the temperature datum of every battery that has a sensor, each at its own cadence (60 s, Hoymiles 300 s). A fault in Pro keeps the last value (gefaald)."""
+        eng = self.engine
+        if eng is None or not self.ems_aan:
+            return
+        stamp = dt_util.now().isoformat()
+        for u in getattr(eng.adapter, "units", ()):
+            b = u.key.lower()
+            k = f"celtemperatuur_{b}"
+            try:
+                gevonden = self.temp_sensoren(eng, u)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Batterijplan Pro: temperature datum %s failed", k)
+                self._temp_eenheid(b).faal("zoeken mislukt", stamp)
+                continue
+            if gevonden is None:
+                continue
+            pk, hoog, laag = gevonden
+            e = self._temp_eenheid(b, pk)
+            ts = self._ems_temp_ts.get(k)
+            if ts is not None and now - ts < e.cadans[0] and e.kwaliteit == "actueel":
+                continue
+            t0 = time.monotonic()
+            sh, sl = self.hass.states.get(hoog), (self.hass.states.get(laag) if laag else None)
+            res = celtemp.bouw(pk, self._unit_device(u, self._profiel_van(eng, u)[1]), sh.state if sh is not None else None, sl.state if sl is not None else None)
+            if isinstance(res, str):
+                e.blokkeer(res, stamp)
+                continue
+            bron = contract.bronnen([(hoog, "hardware", True), *([(laag, "hardware", False)] if laag and sl is not None else [])])
+            self._ems_temp_bron[b] = bron
+            e.update(res[0], res[1], self._cu_bron_tot([x["id"] for x in bron]), stamp, time.monotonic() - t0)
+            self._ems_temp_ts[k] = now
+        if now - self._ems_temp_saved >= 900.0 and any(e.ooit for e in self._ems_temp.values()):
+            self._ems_temp_saved = now
+            self._ems_save()
 
     def _cu_sources(self, key: str) -> list[dict[str, Any]]:
         """Section 6: what the unit reads. Own measurements are hardware, a shared EMS unit is canonical; the plan of 2.x is read as a derived reference."""

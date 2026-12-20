@@ -52,6 +52,9 @@ class UnitState:
     can_charge_w: float | None = None  # what it takes now when charging (asked W; wear.Edges: measured below what was asked); None = its rated power
     can_discharge_w: float | None = None  # the same for discharging
     ongeldig: bool = False  # (29-11-2026) a value of this unit cannot be used for longer than engine.ONGELDIG_NA_S: it counts as 0 W, is asked to stop and is left out of every limit and total
+    warm: bool = False  # (19-12-2026, koppeling v1.2 section 4) relieved because of its temperature (``warmte.Warmte``): it counts as "at its edge" in both directions: it works last, only when the others cannot give the demand
+    warm_rang: float = 0.0  # the order among relieved units: the coolest first (the temperature when the relief started)
+    warm_mag_niet: bool = False  # a unit with a sensor that is not below the return limit: it may not take over from a relieved unit (it is asked after the units that may)
     cutoff_piek: float | None = None  # % the lowest level WITHOUT the reserve: only peak shaving (Flanders, rule on) may discharge down to it; None = no reserve or no peak rule
 
 
@@ -471,11 +474,16 @@ def _can(u: UnitState, charge: bool) -> float:
     return top if c is None else max(min(float(c), top), 0.0)
 
 
+def _rand(u: UnitState, charge: bool) -> bool:
+    """Near its edge in this direction, or relieved because of its temperature (``warm``: the same treatment, in both directions)."""
+    return bool(u.near_full if charge else u.near_empty) or u.warm
+
+
 def _order(u: UnitState, charge: bool, working: Any = ()) -> tuple:
     """Who goes first: a unit near full (charging) or near empty (discharging) never goes first while another can ; then the leader of the day. Among units that are all near
     their edge the one that works goes on (no swapping on one percent): when it takes less than asked, the measured limit brings the other in (``wear.Edges``)."""
-    edge = u.near_full if charge else u.near_empty
-    return (edge, edge and u.key not in working, not u.lead, u.key)
+    edge = _rand(u, charge)
+    return (edge, u.warm_rang if u.warm else 0.0, u.warm_mag_niet, edge and u.key not in working, not u.lead, u.key)  # (19-12-2026) a relieved unit is at its edge: last, the coolest of them first; a unit that may not take over comes after the ones that may
 
 
 def _may(u: UnitState, action: str, soc_max: float) -> bool:
@@ -519,10 +527,10 @@ def spread(total_w: float, units: list[UnitState], soc_max: float, floor_for: An
     if stage is not None and len(elig) > 1 and need >= min((limit(u) for u in elig), default=MIN_W):
         ordered = sorted(elig, key=lambda u: _order(u, charge, run))  # the leader first (not a unit near full / near empty)
         work = set(stage.choose(now, charge, need, [(u.key, u.max_charge_w if charge else u.max_discharge_w, _can(u, charge)) for u in ordered],
-                                {u.key for u in ordered if (u.near_full if charge else u.near_empty)}))
+                                {u.key for u in ordered if _rand(u, charge)}))
         for u in elig:
             if u.key not in work:
-                why[u.key] = "rust"
+                why[u.key] = "te_warm" if u.warm else "rust"
         elig = [u for u in elig if u.key in work]
     share: dict[str, float] = {}
     if need >= min((limit(u) for u in elig), default=MIN_W) and elig:
@@ -571,7 +579,7 @@ def commands(intent: Intent, control: dict[str, dict[str, str | None]], state: A
             continue
         ctl = control.get(uc.key) or {}
         why = f"{uc.key}: {uc.action} {uc.power_w} W"
-        if uc.action != "stop" and ctl.get("mode") and state(ctl["mode"]) != "enable":
+        if ctl.get("mode") and state(ctl["mode"]) != "enable":  # also at stop (rest, holding): while Pro steers the unit, its control mode stays on, else the battery follows its own mode or CT
             out.append(Command(ctl["mode"], "select", "select_option", {"option": "enable"}, why, uc.key))
         if uc.action == "charge" and ctl.get("charge_w"):
             cur = _num(state(ctl["charge_w"]))

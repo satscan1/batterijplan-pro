@@ -47,7 +47,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         add_extra_js_url(hass, f"{FRONTEND_URL}/{name}?v={version}")
     # the versions this start serves: the cards compare them with what a page that was open before the restart still runs (a page that was open keeps the old files)
     hass.data[CARD_VERSIONS_KEY] = versions
-    hass.http.register_view(_report_view())  # the report page, behind the login of Home Assistant (like the report of Marstek Capacity Monitor)
+    hass.http.register_view(_report_view())  # the report page, behind the login of Home Assistant (like the report of Battery Capacity Pro)
     return True
 
 
@@ -125,7 +125,7 @@ def _drop_retired_entities(hass: HomeAssistant, entry: ProConfigEntry) -> None:
     ems_weg = not bool({**C_DEFAULTS, **dict(entry.options)}.get(CONF_EMS_AANSLUITEN))  # koppeling v1.1: not connected = the ten shared-data sensors do not exist (no orphan stays in the registry)
     ems_ids = {f"{entry.entry_id}_{k}" for k in ems_koppeling.all_sensor_keys()}
     for e in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
-        if migrate.is_retired(e.unique_id, entry.entry_id) or (ems_weg and e.entity_id.startswith("sensor.") and e.unique_id in ems_ids):
+        if migrate.is_retired(e.unique_id, entry.entry_id) or (ems_weg and e.entity_id.startswith("sensor.") and (e.unique_id in ems_ids or str(e.unique_id).startswith((f"{entry.entry_id}_ems_profiel_", f"{entry.entry_id}_ems_celtemperatuur_")))):
             reg.async_remove(e.entity_id)
 
 
@@ -139,7 +139,7 @@ def _drop_absent_units(hass: HomeAssistant, entry: ProConfigEntry, coordinator: 
     there = coordinator.unit_keys()
     reg = er.async_get(hass)
     for e in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
-        unit = unit_of_key(str(e.unique_id)[len(entry.entry_id) + 1:])
+        unit = unit_of_key(str(e.unique_id)[len(entry.entry_id) + 1:].removesuffix("_health") if str(e.unique_id).startswith((f"{entry.entry_id}_ems_profiel_", f"{entry.entry_id}_ems_celtemperatuur_")) else str(e.unique_id)[len(entry.entry_id) + 1:])  # (v1.2) the profile datum of a battery that is gone leaves too
         if unit and unit not in there:
             reg.async_remove(e.entity_id)
 

@@ -64,6 +64,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _n(C.CONF_ROUND_TRIP, "mdi:swap-horizontal", "%", 50, 100, 1),
     _n(C.CONF_MIN_SPREAD, "mdi:cash-minus", "ct", 0, 30, 1), _n(C.CONF_MARGIN, "mdi:battery-lock", "kWh", 0, 3, 0.1), _n(C.CONF_RESERVE_KWH, "mdi:battery-heart-outline", "kWh", 0, 50, 0.1),
     _n(C.CONF_DEFAULT_POWER, "mdi:flash", "W", 100, 12000, 50), _n(C.CONF_WEAR_CT, "mdi:cash-clock", "ct", 0, 50, 0.1),
+    _n(C.CONF_WARM_GRENS, "mdi:thermometer-alert", "°C", 30, 45, 1),  # (v1.2 section 4) shown in the tile Batterijen afwisselen, only with two steered batteries of which one has a temperature
     # one line per battery unit: capacity, charge power, discharge power, lowest and highest level (0 = from the unit's own entities)
     *(d for u in C.UNIT_KEYS for d in (
         _n(C.unit_opt(u, "capaciteit_kwh"), "mdi:battery", "kWh", 0, 100, 0.01), _n(C.unit_opt(u, "max_laden_w"), "mdi:battery-charging", "W", 0, 25000, 50),
