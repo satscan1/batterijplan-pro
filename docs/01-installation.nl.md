@@ -8,7 +8,7 @@
 - Thuisbatterijen die Pro in Home Assistant kan vinden. Pro herkent de gangbare merken en toont wat hij van jouw model weet; wat ontbreekt, vraagt hij aan jou. Pro stuurt een batterij pas na jouw bevestiging.
 - Een sensor met het vermogen van je netmeter (plus = afname, min = teruglevering).
 - Je contract: dynamisch (met een prijssensor) of vast. Een zonvoorspelling mag erbij.
-- Niet nodig, wel mogelijk: Marstek Capacity Monitor en EV-Control Pro, zie [07](07-ems.nl.md).
+- Niet nodig, wel mogelijk: Battery Capacity Pro en EV-Control Pro, zie [07](07-ems.nl.md).
 
 ## Installeren
 

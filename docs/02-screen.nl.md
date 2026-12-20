@@ -39,7 +39,7 @@ De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groe
 
 <p align="center"><img src="screenshots/nl/16-batterijen.webp" width="95%" alt="Batterijen"></p>
 
-**Je ziet:** per batterij de laadstand, het vermogen nu (plus is laden, min is ontladen), het maximale laden en ontladen en of Pro de batterij stuurt of alleen meekijkt. Onder elke batterij staat een dunne strook met wat de batterij deed: laden, ontladen, rust of stop. Staat de minimale reserve op Dynamisch, dan staat bovenaan de reserve van vannacht.
+**Je ziet:** per batterij de laadstand, het vermogen nu (plus is laden, min is ontladen), het maximale laden en ontladen en of Pro de batterij stuurt of alleen meekijkt. Onder elke batterij staat een dunne strook met wat de batterij deed: laden, ontladen, rust of stop. Ook de celtemperatuur van elke batterij staat erbij (of "geen sensor" als de batterij er geen heeft), met "ontlast: te warm" als Pro de andere batterijen zijn werk laat overnemen (zie [03](03-how-it-works.nl.md#meer-batterijen)). Staat de minimale reserve op Dynamisch, dan staat bovenaan de reserve van vannacht.
 
 **Je doet:** controleer of elke batterij de waarden geeft die je verwacht. Wijkt er een af, kijk dan bij Instellingen, Batterij.
 
@@ -79,6 +79,9 @@ Contract, laadpaal of auto, batterijen, aansluiten op EMS en meldingen.
 
 - **Contract**: vast of dynamisch, met je prijzen. Bij een dynamisch contract kun je een **factor op de marktprijs** invullen, apart voor afname en teruglevering (standaard 1 = geen factor). Zie [06](06-contracts.nl.md).
 - **Laadpaal / auto**: onder Expert, **Auto laadt**, kies je wat de batterij doet als de auto laadt: **Niet ontladen** (standaard) of **Huis uit batterij**. Bij de tweede keuze laadt de auto uit het net en levert de batterij alleen wat het huis zonder de auto gebruikt.
+- **Meldingen**: de telefoons die een bericht krijgen, een schakelaar per soort melding en een dagoverzicht. Pro meldt een probleem één keer, na een wachttijd, en meldt het weer als het voorbij is. Twee soorten die je wilt kennen: **Batterij volgt Pro niet** (een gestuurde batterij laadt of ontlaadt 5 minuten lang meer dan 150 W anders dan Pro vraagt, ook bij rust; een batterij die in de goede richting minder levert dan gevraagd telt niet; kijk of er een CT, de app van de fabrikant of een andere regeling aan staat) en **Besparing onder Nul op de Meter** (de afgelopen twee dagen samen meer dan 0,25 euro duurder dan Nul op de Meter; de waarde van de lading die je bewaarde telt mee, zodat een dag waarop Pro lading in de batterij hield niet duurder lijkt).
+
+<p align="center"><img src="screenshots/nl/19-meldingen.webp" width="80%" alt="Instellingen, Meldingen"></p>
 
 ### Standaard
 
@@ -97,6 +100,8 @@ Op een breed scherm staan de sensoren in twee kolommen, op een telefoon onder el
 <p align="center"><img src="screenshots/nl/06-batterij.webp" width="50%" alt="Batterijen"></p>
 
 Per batterij zie je de bruikbare capaciteit, wat Pro hem nu laat doen en de slijtage. Hier kies je ook of Pro hem mag sturen en op welke **fase** hij zit: 1, 2, 3 of **Weet niet** (zie [03](03-how-it-works.nl.md#fasebewaking)).
+
+<p align="center"><img src="screenshots/nl/20-batterijen-tegel.webp" width="40%" alt="Instellingen, Batterijen: de lijst per batterij"></p>
 
 #### Batterijprofielen
 
@@ -122,11 +127,19 @@ Laden van het net, vasthouden voor later, ontladen, terugleveren en (in Vlaander
 
 <p align="center"><img src="screenshots/nl/04-expert.webp" width="95%" alt="Instellingen, Expert"></p>
 
-Voor gevorderden: batterij en plan, slijtage verdelen, minimale reserve, auto laadt, Nul op de Meter en experimenten. Verander deze alleen als je weet waarom.
+Voor gevorderden: batterij en plan, batterijen afwisselen, minimale reserve, auto laadt, Nul op de Meter en experimenten. Verander deze alleen als je weet waarom.
 
 <p align="center"><img src="screenshots/nl/17-reserve.webp" width="60%" alt="Minimale reserve"></p>
 
 **Minimale reserve: vast of dynamisch.** Vast (de standaard) houdt het getal dat je invult, elke dag. Dynamisch: elke avond aan het begin van de daltijd zet Pro de reserve voor die nacht en de volgende dag, uit de zon die morgen wordt verwacht. Genoeg zon om de batterij helemaal te vullen: 0,3 keer je getal. Bijna geen zon: 1,2 keer je getal. Daartussen loopt het mee. Nooit boven 100 % en nooit onder de eigen ondergrens van de batterij. Het venster Batterijen en het rapport zeggen "Reserve vannacht x % (morgen y kWh zon verwacht)". Zonder piekregel gaat Pro niet onder de reserve. Met de piekregel (Vlaanderen) gaat de piekafvlakking altijd voor en mag zij de reserve gebruiken: de reserve is dan er voor de piek en voor niets anders (niet voor het huis, Nul op de Meter, terugleveren of de auto).
+
+<p align="center"><img src="screenshots/nl/18-afwisselen.webp" width="50%" alt="Batterijen afwisselen"></p>
+
+**Batterijen afwisselen.** Zo min mogelijk batterijen werken tegelijk; deze tegel bepaalt alleen welke batterij voorgaat: per dag of per week. Zijn er minstens twee batterijen die Pro stuurt, waarvan één met een temperatuursensor, dan staat in de tegel ook **Te warm vanaf** (30 tot 45 °C, standaard 35). Wordt een batterij warmer, dan wordt hij ontlast: de andere gestuurde batterijen nemen zijn werk over, ook een batterij zonder sensor. Hij komt terug onder de grens min 5 graden (standaard 30 °C), en er zit minimaal 30 minuten tussen twee wissels. Pro levert er nooit minder door: is de vraag te groot, dan blijven de batterijen samen werken.
+
+**Experiment: Auto uit thuisbatterij.** Dit is een experiment. De schakelaar staat onder Instellingen, Experimenten en bepaalt ook of de knop in het menu staat. Staat Pro op Sturen, dan laat Pro de thuisbatterij in de daltijd van de nacht echt ontladen voor het huis en de auto. Het venster laat zien hoeveel kWh er vrij is voor de auto, in welke uren, het hoogste vermogen en per kwartier wat er gebeurt. Staat het experiment uit of staat Pro in Schaduw, dan rekent Pro alleen. Zie [07](07-ems.nl.md#experiment-auto-uit-de-thuisbatterij).
+
+<p align="center"><img src="screenshots/nl/21-auto-uit-thuisbatterij.webp" width="95%" alt="Auto uit thuisbatterij (experiment)"></p>
 
 ## Piek (Vlaanderen)
 

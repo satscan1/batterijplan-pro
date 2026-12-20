@@ -78,9 +78,15 @@ Pro zoekt de batterijen bij het starten. Herstart Home Assistant eerst.
 - **Batterij:** Pro herkent een Marstek automatisch langs drie routes: via Modbus TCP/IP (vanaf V3, zonder extra hardware), via een ESP32-bordje (ESPHome, RS485) of via MQTT, ook als je de sensoren een andere naam gaf. Bij Modbus TCP/IP moeten de stuur-entiteiten in de integratie aan staan; Pro noemt welke nog uit staan. Wordt er verder niets gevonden, dan neemt Pro elke batterij die een laadniveau en een batterijvermogen meldt, alleen uitlezen. Bij een andere koppeling voeg je hem zelf toe via Instellingen, Standaard, Batterijprofielen, **Apparaat van een onbekend model toevoegen**.
 - **Melden:** meld het daarna via Rapport, Iets melden, **Nieuw apparaat**. Je melding komt op GitHub terecht met alle entiteiten van het apparaat, anoniem: geen namen en geen ids. Zo werkt het in een volgende versie wel vanzelf.
 
+## De melding “Batterij volgt Pro niet”
+
+Pro stuurt hem als een batterij die Pro stuurt 5 minuten lang meer dan 150 W anders laadt of ontlaadt dan Pro vraagt, ook als Pro om rust vraagt. Een batterij die in de goede richting minder levert dan gevraagd telt niet (hij is vol, leeg of zit tegen een grens). Meestal stuurt iets anders de batterij: een CT van de batterij zelf, de app van de fabrikant (zet hem niet op handmatig) of een andere regeling. Zet dat uit; Pro meldt het als de batterij weer volgt. Het rapport toont het moment bij Acties. Je kunt deze melding uitzetten bij Instellingen, Basis, Meldingen.
+
 ## Mijn dagopbrengst is negatief op een dag dat Pro veel heeft geladen
 
 Dat kan. Op een dag waarop Pro vooral bijlaadt voor later, telt de extra lading in de batterij mee, maar tegen de laagste inkoopprijs van het plan. Laden kost meer en er gaat wat verloren bij het laden. Het voordeel komt op de dag dat die lading de dure kwartieren dekt.
+
+De melding “Besparing onder Nul op de Meter” telt de waarde van de lading die je bewaarde mee: een dag waarop Pro lading in de batterij hield, lijkt niet duurder dan Nul op de Meter. Hij komt als de afgelopen twee dagen samen meer dan 0,25 euro duurder waren.
 
 In versie 1.0.0 zat ook een rekenfout: Pro begon elke dag opnieuw bij de echte lading van de batterij. Een verschil tussen het eind van de ene dag en het begin van de volgende telde daardoor nergens mee. Dit is opgelost in 1.0.1: de berekening loopt door van dag tot dag, en na de update worden alle dagen eenmalig opnieuw berekend.
 

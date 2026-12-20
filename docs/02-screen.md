@@ -39,7 +39,7 @@ The colours of the actions: blue = charge from the grid, purple = charging with 
 
 <p align="center"><img src="screenshots/en/16-batterijen.webp" width="95%" alt="Batteries"></p>
 
-**You see:** per battery the charge level, the power now (plus is charging, minus is discharging), the maximum charge and discharge power and whether Pro steers the battery or only watches. Under each battery is a thin strip with what the battery did: charging, discharging, rest or stop. When the minimum reserve is on Dynamic, the reserve of tonight is shown at the top.
+**You see:** per battery the charge level, the power now (plus is charging, minus is discharging), the maximum charge and discharge power and whether Pro steers the battery or only watches. Under each battery is a thin strip with what the battery did: charging, discharging, rest or stop. The cell temperature of each battery is shown too (or "no sensor" when the battery has none), with "relieved: too warm" when Pro lets the other batteries take over its work (see [03](03-how-it-works.md#several-batteries)). When the minimum reserve is on Dynamic, the reserve of tonight is shown at the top.
 
 **You do:** check that every battery gives the values you expect. If one is off, look under Settings, Battery.
 
@@ -79,6 +79,9 @@ Contract, charger or car, batteries, connect to EMS and notifications.
 
 - **Contract**: fixed or dynamic, with your prices. With a dynamic contract you can fill in a **factor on the market price**, separately for import and feed-in (standard 1 = no factor). See [06](06-contracts.md).
 - **Charger / car**: under Expert, **Car charges**, you choose what the battery does while the car charges: **Do not discharge** (standard) or **House from the battery**. With the second choice the car charges from the grid and the battery only delivers what the house uses without the car.
+- **Notifications**: the phones that get a message, one switch per kind of message and a daily update. Pro tells a problem once, after a waiting time, and tells you again when it is over. Two kinds you may want to know: **Battery does not follow Pro** (a steered battery charges or discharges more than 150 W differently from what Pro asks, also at rest, for 5 minutes; a battery that delivers less than asked in the right direction does not count; check whether a CT, the app of the maker or another regulation is switched on) and **Saving under Zero Grid** (the past two days together were more than 0.25 euro dearer than Zero Grid; the value of the charge you stored is counted, so a day on which Pro kept charge in the battery does not look dearer).
+
+<p align="center"><img src="screenshots/en/19-meldingen.webp" width="80%" alt="Settings, Notifications"></p>
 
 ### Standard
 
@@ -97,6 +100,8 @@ On a wide screen the sensors are in two columns, on a phone below each other. A 
 <p align="center"><img src="screenshots/en/06-batterij.webp" width="50%" alt="Batteries"></p>
 
 Per battery you see the usable capacity, what Pro has it do now and the wear. Here you also choose whether Pro may steer it and on which **phase** it is: 1, 2, 3 or **Don't know** (see [03](03-how-it-works.md#phase-guard)).
+
+<p align="center"><img src="screenshots/en/20-batterijen-tegel.webp" width="40%" alt="Settings, Batteries: the list per battery"></p>
 
 #### Battery profiles
 
@@ -122,11 +127,19 @@ Charge from the grid, hold charge for later, discharge, feed in and (in Flanders
 
 <p align="center"><img src="screenshots/en/04-expert.webp" width="95%" alt="Settings, Expert"></p>
 
-For advanced users: battery and plan, balance the wear, minimum reserve, car charges, Zero Grid and experiments. Change these only when you know why.
+For advanced users: battery and plan, alternate batteries, minimum reserve, car charges, Zero Grid and experiments. Change these only when you know why.
 
 <p align="center"><img src="screenshots/en/17-reserve.webp" width="60%" alt="Minimum reserve"></p>
 
 **Minimum reserve: fixed or dynamic.** Fixed (the standard) keeps the number you fill in, every day. Dynamic: every evening at the start of the off-peak hours Pro sets the reserve for that night and the next day from the sun expected tomorrow. Enough sun to fill the battery completely: 0.3 times your number. Almost no sun: 1.2 times your number. In between it follows. Never above 100 % and never below the lowest level of the battery itself. Window Batteries and the report say "Reserve tonight x % (tomorrow y kWh of sun expected)". Without the peak rule Pro does not go under the reserve. With the peak rule (Flanders) peak shaving always goes first and may use the reserve: the reserve is then there for the peak and for nothing else (not for the house, Zero Grid, feeding in or the car).
+
+<p align="center"><img src="screenshots/en/18-afwisselen.webp" width="50%" alt="Alternate batteries"></p>
+
+**Alternate batteries.** As few batteries as possible work at the same time; this tile only decides which battery goes first: per day or per week. With at least two batteries that Pro steers, one of them with a temperature sensor, the tile also shows **Too warm from** (30 to 45 °C, standard 35). A battery that gets warmer than that is relieved: the other steered batteries take over its work, also a battery without a sensor. It comes back below the limit minus 5 degrees (standard 30 °C), and there are at least 30 minutes between two changes. Pro never delivers less because of this: when the demand is too large, the batteries keep working together.
+
+**Experiment: Car from home battery.** This is an experiment. Its switch is in Settings, Experiments and also decides whether the button is in the menu. When Pro is on Steer, Pro really lets the home battery discharge for the house and the car during the off-peak hours of the night. The window shows how many kWh are free for the car, in which hours, the highest power and what happens in each quarter hour. When the experiment is off or Pro is in Shadow, Pro only calculates. See [07](07-ems.md#experiment-car-from-the-home-battery).
+
+<p align="center"><img src="screenshots/en/21-auto-uit-thuisbatterij.webp" width="95%" alt="Car from home battery (experiment)"></p>
 
 ## Peak (Flanders)
 

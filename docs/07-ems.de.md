@@ -18,9 +18,11 @@ Pro lädt sich neu und arbeitet dann so:
 
 **Pro teilt** (als Sensoren, die mit `sensor.batterijplan_pro_ems_` beginnen): den Plan, den Vorteil heute und gesamt, den freien Platz in den Batterien, den Wert des Speicherns jetzt und den aktuellen Preis. Als Experiment auch: wie viel das Auto nachts aus dem Heimspeicher nehmen darf (siehe unten).
 
+Pro teilt je Batterie auch ihr Profil (was sie ist, welche Entitäten sie nutzt, was messbar ist, Kapazität, Garantie, ob und wie Pro sie steuert) und ihre Zelltemperatur (die höchste Zelle oder die Batterietemperatur, wenn die Zellen nicht angegeben sind).
+
 **Pro liest:**
 
-- von **Marstek Capacity Monitor**: die gemessene Kapazität je Batterie (der Plan rechnet damit) und die Zahl der Zyklen (für Verschleiß und Garantie);
+- von **Battery Capacity Pro**: die gemessene Kapazität je Batterie (der Plan rechnet damit) und die Zahl der Zyklen (für Verschleiß und Garantie), gelesen über das Gerät der Batterie;
 - von **EV-Control Pro**: ob das Auto lädt, und für das Experiment den Ladeplan mit der Quelle je Viertelstunde (Netz oder Heimspeicher). Ein Ein/Aus-Sensor des Autos, den du selbst gewählt hast, geht vor.
 
 **Vertrag mit EV-Control Pro:** ist der EMS-Schalter in beiden Apps eingeschaltet, gibst du den Vertrag an einer Stelle ein, in Pro. EV-Control Pro übernimmt ihn. Änderst du den Vertrag in EV-Control Pro, geht die Änderung an Pro; der Bericht von Pro nennt EV-Control Pro dann unter Aktionen.
@@ -33,16 +35,16 @@ Ist das Experiment **Auto aus Heimspeicher** an (Einstellungen, Experimente) und
 
 Ist das Experiment aus oder steht Pro im Schatten, rechnet Pro nur und teilt die Zahl; das Fenster und der Bericht sagen, welcher der beiden Fälle es ist. Ohne aktuellen, gesunden Ladeplan (nicht älter als 30 Minuten) oder ohne Freigabe, oder außerhalb dieser Zeiten, verhält sich Pro wie bisher. Unter Aktionen im Bericht steht je Viertel eine Zeile mit den kWh, die das Auto bekam.
 
-## Marstek Capacity Monitor und deine Speicher
+## Battery Capacity Pro und deine Speicher
 
-Pro sucht zu jedem Speicher den passenden Speicher von Marstek Capacity Monitor: über einen gemeinsamen Sensor oder ein gemeinsames Gerät, sonst über den gleichen Namen (mt1 für den ersten). Prüfe im (i) der Zeile EMS-Verbindung, ob die Werte zum richtigen Speicher gehören. Für „Verschleiß einrechnen“ liest Pro aus dieser App auch das Alter des Speichers: trage dort das Kaufdatum ein.
+Pro sucht zu jedem Speicher den passenden Speicher von Battery Capacity Pro: über einen gemeinsamen Sensor oder ein gemeinsames Gerät, sonst über den gleichen Namen (mt1 für den ersten). Prüfe im (i) der Zeile EMS-Verbindung, ob die Werte zum richtigen Speicher gehören. Für „Verschleiß einrechnen“ liest Pro aus dieser App auch das Alter des Speichers: trage dort das Kaufdatum ein.
 
 ## Die Zeile EMS-Verbindung
 
 Auf der Statuskarte steht die Zeile **EMS-Verbindung**:
 
 - **Grau:** die Verbindung ist aus.
-- **Grün:** die Verbindung ist an, die geteilten Daten sind in Ordnung und es gibt mindestens eine andere SatScan-App (EV-Control Pro oder Marstek Capacity Monitor).
+- **Grün:** die Verbindung ist an, die geteilten Daten sind in Ordnung und es gibt mindestens eine andere SatScan-App (EV-Control Pro oder Battery Capacity Pro).
 - **Orange:** die Verbindung ist an, aber ein geteilter Wert ist blockiert oder fehlt, ein Wert meldet einen Fehler, oder es wurde keine andere SatScan-App gefunden.
 - **Rot:** die Verbindung ist an, aber wegen Fehlern wird nichts geteilt.
 

@@ -78,9 +78,15 @@ Pro looks for the batteries when it starts. Restart Home Assistant first.
 - **Battery:** Pro recognises a Marstek automatically along three routes: over Modbus TCP/IP (from V3, without extra hardware), through an ESP32 board (ESPHome, RS485) or through MQTT, also if you renamed the sensors. With Modbus TCP/IP the control entities in the integration must be on; Pro names the ones that are still off. When nothing else is found, Pro takes any battery that reports a charge level and a battery power, read only. With another connection you add it yourself under Settings, Standard, Battery profiles, **Add a device of an unknown model**.
 - **Report:** then report it via Report, Report something, **New device**. Your report ends up on GitHub with all entities of the device, anonymous: no names and no ids. That way it works by itself in a next version.
 
+## The message “Battery does not follow Pro”
+
+Pro sends it when a battery that Pro steers charges or discharges more than 150 W differently from what Pro asks, also when Pro asks it to rest, and this lasts 5 minutes. A battery that delivers less than asked in the right direction does not count (it is full, empty or at a limit). Usually something else is steering the battery: a CT of the battery itself, the app of the maker (do not set it to manual) or another regulation. Switch that off, and Pro tells you when the battery follows again. The report shows the moment under Actions. You can switch this message off under Settings, Basic, Notifications.
+
 ## My daily result is negative on a day Pro charged a lot
 
 That can happen. On a day Pro mainly charges for later, the extra charge in the battery counts, but at the lowest purchase price of the plan. Charging costs more and some energy is lost while charging. The benefit comes on the day that charge covers the expensive quarters.
+
+The message “Saving under Zero Grid” counts the value of the charge you stored: a day on which Pro kept charge in the battery does not look dearer than Zero Grid. It is sent when the past two days together are more than 0.25 euro dearer.
 
 Version 1.0.0 also had a calculation error: Pro started each day again from the real charge of the battery. A difference between the end of one day and the start of the next was therefore not counted anywhere. This is fixed in 1.0.1: the calculation runs on from day to day, and after the update all days are recalculated once.
 

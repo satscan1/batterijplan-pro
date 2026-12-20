@@ -38,7 +38,7 @@ Pro calculates as far ahead as the prices are known and makes this choice per qu
 
 Off by default: only the efficiency and the 2 cents count. With the switch on (Settings, Expert, Battery and plan) there are two ways:
 
-- **With Marstek Capacity Monitor and Connect to the EMS on**, Pro uses the measured values of that app: the cycles and the age of every battery. Pro then keeps the plan within the cycle budget of the warranty. The smallest gains drop first; power for your house is never limited. Fill in the purchase date of every battery in that app.
+- **With Battery Capacity Pro and Connect to the EMS on**, Pro uses the measured values of that app: the cycles and the age of every battery. Pro then keeps the plan within the cycle budget of the warranty. The smallest gains drop first; power for your house is never limited. Fill in the purchase date of every battery in that app.
 - **Without those values** you fill in **Wear per kWh** yourself, in cents. Default 0. Pro adds that amount to the 2 cents.
 
 The sum for that amount: purchase price / warranty cycles / capacity in kWh. Example: € 1500 / 6000 / 5.12 kWh = about 5 cents. Pro does not calculate this itself.
@@ -47,7 +47,9 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 - You can use batteries of different brands side by side. Pro knows the power and limits of each battery.
 - At low demand one battery works. As the demand grows, more batteries join.
-- Which battery goes first changes per day or per week (Settings, Expert, Balance the wear).
+- Which battery goes first changes per day or per week (Settings, Expert, Alternate batteries).
+- A battery with a temperature sensor that gets warmer than **Too warm from** (standard 35 °C) is relieved: the others take over its work, until it is below that limit minus 5 degrees. At least 30 minutes between two changes. Pro never delivers less because of this.
+- While Pro steers a battery, Pro keeps its control mode on, also when the battery rests or holds. Otherwise the battery would follow its own mode or a CT instead of Pro.
 - If Pro knows the cycles of all batteries and they can deliver the same power, the battery with the fewest cycles goes first more often.
 - Every battery stops at its own lowest and highest charge level; the others go on.
 - Per battery you choose whether Pro may steer it.

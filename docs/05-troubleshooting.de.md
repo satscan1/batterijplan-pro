@@ -78,9 +78,15 @@ Pro sucht die Speicher beim Start. Starte Home Assistant zuerst neu.
 - **Speicher:** Pro erkennt einen Marstek automatisch auf drei Wegen: über Modbus TCP/IP (ab V3, ohne zusätzliche Hardware), über ein ESP32-Board (ESPHome, RS485) oder über MQTT, auch wenn du die Sensoren umbenannt hast. Bei Modbus TCP/IP müssen die Steuer-Entitäten in der Integration eingeschaltet sein; Pro nennt die noch ausgeschalteten. Wird sonst nichts gefunden, nimmt Pro jeden Speicher, der Ladestand und Batterieleistung meldet, nur zum Auslesen. Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
 - **Melden:** Melde es danach über Bericht, Etwas melden, **Neues Gerät**. Deine Meldung landet auf GitHub mit allen Entitäten des Geräts, anonym: keine Namen und keine IDs. So klappt es in einer nächsten Version von selbst.
 
+## Die Meldung „Batterie folgt Pro nicht“
+
+Pro sendet sie, wenn eine Batterie, die Pro steuert, 5 Minuten lang mehr als 150 W anders lädt oder entlädt, als Pro verlangt, auch wenn Pro Ruhe verlangt. Eine Batterie, die in der richtigen Richtung weniger liefert als verlangt, zählt nicht (sie ist voll, leer oder an einer Grenze). Meist steuert etwas anderes die Batterie: ein CT der Batterie selbst, die App des Herstellers (nicht auf manuell stellen) oder eine andere Regelung. Schalte das aus; Pro meldet, wenn die Batterie wieder folgt. Der Bericht zeigt den Zeitpunkt unter Aktionen. Du kannst diese Meldung unter Einstellungen, Basis, Benachrichtigungen ausschalten.
+
 ## Mein Tagesergebnis ist negativ an einem Tag, an dem Pro viel geladen hat
 
 Das kann sein. An einem Tag, an dem Pro vor allem für später lädt, zählt die zusätzliche Ladung im Speicher mit, aber zum niedrigsten Einkaufspreis des Plans. Laden kostet mehr, und beim Laden geht etwas verloren. Der Vorteil kommt an dem Tag, an dem diese Ladung die teuren Viertelstunden abdeckt.
+
+Die Meldung „Ersparnis unter Null am Zähler“ zählt den Wert der gespeicherten Ladung mit: Ein Tag, an dem Pro Ladung im Speicher hielt, sieht nicht teurer aus als Null am Zähler. Sie kommt, wenn die letzten zwei Tage zusammen mehr als 0,25 Euro teurer waren.
 
 In Version 1.0.0 steckte außerdem ein Rechenfehler: Pro begann jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählte dadurch nirgends mit. Das ist in 1.0.1 behoben: Die Rechnung läuft von Tag zu Tag durch, und nach dem Update werden alle Tage einmalig neu berechnet.
 

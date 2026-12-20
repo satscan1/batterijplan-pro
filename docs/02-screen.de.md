@@ -39,7 +39,7 @@ Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grü
 
 <p align="center"><img src="screenshots/de/16-batterijen.webp" width="95%" alt="Batterien"></p>
 
-**Du siehst:** pro Batterie den Ladestand, die Leistung jetzt (Plus ist Laden, Minus ist Entladen), die maximale Lade- und Entladeleistung und ob Pro die Batterie steuert oder nur zuschaut. Unter jeder Batterie steht ein dünner Streifen mit dem, was die Batterie getan hat: Laden, Entladen, Ruhe oder Stopp. Steht die Mindestreserve auf Dynamisch, steht oben die Reserve für heute Nacht.
+**Du siehst:** pro Batterie den Ladestand, die Leistung jetzt (Plus ist Laden, Minus ist Entladen), die maximale Lade- und Entladeleistung und ob Pro die Batterie steuert oder nur zuschaut. Unter jeder Batterie steht ein dünner Streifen mit dem, was die Batterie getan hat: Laden, Entladen, Ruhe oder Stopp. Auch die Zelltemperatur jeder Batterie steht dabei (oder "kein Sensor", wenn die Batterie keinen hat), mit "entlastet: zu warm", wenn Pro die anderen Batterien ihre Arbeit übernehmen lässt (siehe [03](03-how-it-works.de.md#mehrere-speicher)). Steht die Mindestreserve auf Dynamisch, steht oben die Reserve für heute Nacht.
 
 **Du tust:** prüfe, ob jede Batterie die Werte liefert, die du erwartest. Weicht eine ab, schau unter Einstellungen, Batterie.
 
@@ -79,6 +79,9 @@ Vertrag, Ladestation oder Auto, Batterien, mit dem EMS verbinden und Benachricht
 
 - **Vertrag**: fest oder dynamisch, mit deinen Preisen. Bei einem dynamischen Vertrag kannst du einen **Faktor auf den Marktpreis** eintragen, getrennt für Bezug und Einspeisung (Standard 1 = kein Faktor). Siehe [06](06-contracts.de.md).
 - **Ladestation / Auto**: unter Experte, **Auto lädt**, wählst du, was die Batterie tut, während das Auto lädt: **Nicht entladen** (Standard) oder **Haus aus der Batterie**. Bei der zweiten Wahl lädt das Auto aus dem Netz und die Batterie liefert nur, was das Haus ohne das Auto verbraucht.
+- **Benachrichtigungen**: die Telefone, die eine Meldung bekommen, ein Schalter je Art von Meldung und eine Tagesübersicht. Pro meldet ein Problem einmal, nach einer Wartezeit, und meldet es wieder, wenn es vorbei ist. Zwei Arten, die du kennen solltest: **Batterie folgt Pro nicht** (eine gesteuerte Batterie lädt oder entlädt 5 Minuten lang mehr als 150 W anders, als Pro verlangt, auch in Ruhe; eine Batterie, die in der richtigen Richtung weniger liefert als verlangt, zählt nicht; prüfe, ob ein CT, die App des Herstellers oder eine andere Regelung eingeschaltet ist) und **Ersparnis unter Null am Zähler** (die letzten zwei Tage zusammen mehr als 0,25 Euro teurer als Null am Zähler; der Wert der gespeicherten Ladung zählt mit, sodass ein Tag, an dem Pro Ladung im Speicher hielt, nicht teurer aussieht).
+
+<p align="center"><img src="screenshots/de/19-meldingen.webp" width="80%" alt="Einstellungen, Benachrichtigungen"></p>
 
 ### Standard
 
@@ -97,6 +100,8 @@ Auf einem breiten Bildschirm stehen die Sensoren in zwei Spalten, auf dem Telefo
 <p align="center"><img src="screenshots/de/06-batterij.webp" width="50%" alt="Batterien"></p>
 
 Je Batterie siehst du die nutzbare Kapazität, was Pro sie jetzt tun lässt und den Verschleiß. Hier wählst du auch, ob Pro sie steuern darf und auf welcher **Phase** sie sitzt: 1, 2, 3 oder **Weiß nicht** (siehe [03](03-how-it-works.de.md#phasenüberwachung)).
+
+<p align="center"><img src="screenshots/de/20-batterijen-tegel.webp" width="40%" alt="Einstellungen, Batterien: die Liste je Batterie"></p>
 
 #### Batterieprofile
 
@@ -122,11 +127,19 @@ Aus dem Netz laden, Ladung für später halten, entladen, einspeisen und (in Fla
 
 <p align="center"><img src="screenshots/de/04-expert.webp" width="95%" alt="Einstellungen, Experte"></p>
 
-Für Fortgeschrittene: Batterie und Plan, Verschleiß verteilen, Mindestreserve, Auto lädt, Null am Zähler und Experimente. Ändere sie nur, wenn du weißt, warum.
+Für Fortgeschrittene: Batterie und Plan, Batterien abwechseln, Mindestreserve, Auto lädt, Null am Zähler und Experimente. Ändere sie nur, wenn du weißt, warum.
 
 <p align="center"><img src="screenshots/de/17-reserve.webp" width="60%" alt="Mindestreserve"></p>
 
 **Mindestreserve: fest oder dynamisch.** Fest (der Standard) behält die Zahl, die du einträgst, jeden Tag. Dynamisch: jeden Abend zu Beginn der Talzeit legt Pro die Reserve für diese Nacht und den nächsten Tag aus der morgen erwarteten Sonne fest. Genug Sonne, um die Batterie ganz zu füllen: 0,3-mal deine Zahl. Fast keine Sonne: 1,2-mal deine Zahl. Dazwischen folgt sie. Nie über 100 % und nie unter dem eigenen Mindestniveau der Batterie. Das Fenster Batterien und der Bericht sagen „Reserve heute Nacht x % (morgen y kWh Sonne erwartet)“. Ohne Spitzenregel geht Pro nicht unter die Reserve. Mit der Spitzenregel (Flandern) geht die Spitzenkappung immer vor und darf die Reserve nutzen: die Reserve ist dann für die Spitze da und für nichts anderes (nicht für das Haus, Null am Zähler, Einspeisen oder das Auto).
+
+<p align="center"><img src="screenshots/de/18-afwisselen.webp" width="50%" alt="Batterien abwechseln"></p>
+
+**Batterien abwechseln.** So wenige Batterien wie möglich arbeiten gleichzeitig; diese Kachel entscheidet nur, welche Batterie vorangeht: je Tag oder je Woche. Gibt es mindestens zwei Batterien, die Pro steuert, davon eine mit Temperatursensor, zeigt die Kachel auch **Zu warm ab** (30 bis 45 °C, Standard 35). Wird eine Batterie wärmer, wird sie entlastet: Die anderen gesteuerten Batterien übernehmen ihre Arbeit, auch eine Batterie ohne Sensor. Sie kommt zurück unter der Grenze minus 5 Grad (Standard 30 °C), und zwischen zwei Wechseln liegen mindestens 30 Minuten. Pro liefert dadurch nie weniger: Ist die Nachfrage zu groß, arbeiten die Batterien weiter zusammen.
+
+**Experiment: Auto aus dem Heimspeicher.** Das ist ein Experiment. Sein Schalter steht unter Einstellungen, Experimente und bestimmt auch, ob die Schaltfläche im Menü steht. Steht Pro auf Steuern, lässt Pro den Heimspeicher in der Talzeit der Nacht wirklich für das Haus und das Auto entladen. Das Fenster zeigt, wie viele kWh für das Auto frei sind, in welchen Stunden, die höchste Leistung und was in jeder Viertelstunde passiert. Ist das Experiment aus oder steht Pro im Schatten, rechnet Pro nur. Siehe [07](07-ems.de.md#experiment-auto-aus-dem-heimspeicher).
+
+<p align="center"><img src="screenshots/de/21-auto-uit-thuisbatterij.webp" width="95%" alt="Auto aus dem Heimspeicher (Experiment)"></p>
 
 ## Spitze (Flandern)
 

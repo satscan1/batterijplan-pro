@@ -18,9 +18,11 @@ Pro laadt zichzelf opnieuw en werkt dan zo:
 
 **Pro deelt** (als sensoren die beginnen met `sensor.batterijplan_pro_ems_`): het plan, het voordeel vandaag en totaal, de ruimte in de batterijen, wat opslaan nu waard is en de prijs van nu. Als experiment ook: hoeveel de auto 's nachts uit de thuisbatterij mag halen (zie hieronder).
 
+Per batterij deelt Pro ook zijn profiel (wat het is, welke entiteiten hij gebruikt, wat te meten is, capaciteit, garantie, of Pro hem stuurt en hoe) en zijn celtemperatuur (de hoogste cel, of de batterijtemperatuur als de cellen niet gegeven zijn).
+
 **Pro leest:**
 
-- van **Marstek Capacity Monitor**: de gemeten capaciteit per batterij (het plan rekent daarmee) en het aantal cycli (voor slijtage en garantie);
+- van **Battery Capacity Pro**: de gemeten capaciteit per batterij (het plan rekent daarmee) en het aantal cycli (voor slijtage en garantie), gelezen via het apparaat van de batterij;
 - van **EV-Control Pro**: of de auto laadt, en voor het experiment het laadplan met per kwartier de bron (net of thuisbatterij). Een aan/uit-sensor van de auto die je zelf koos, gaat voor.
 
 **Contract met EV-Control Pro:** staat de EMS-schakelaar in beide apps aan, dan vul je het contract op één plek in, in Pro. EV-Control Pro neemt het over. Wijzig je het contract in EV-Control Pro, dan komt die wijziging in Pro terecht; het rapport van Pro noemt EV-Control Pro dan bij Acties.
@@ -33,16 +35,16 @@ Staat het experiment **Auto uit thuisbatterij** aan (Instellingen, Experimenten)
 
 Staat het experiment uit of staat Pro in Schaduw, dan rekent Pro alleen en deelt hij het getal; het venster en het rapport zeggen welk van de twee het is. Zonder actueel, gezond laadplan (niet ouder dan 30 minuten) of zonder vrijgave, of buiten die uren, doet Pro wat hij deed. Bij Acties in het rapport staat per kwartier één regel met de kWh die de auto kreeg.
 
-## Marstek Capacity Monitor en je batterijen
+## Battery Capacity Pro en je batterijen
 
-Pro zoekt bij elke batterij de bijbehorende batterij van Marstek Capacity Monitor: aan een sensor of apparaat dat ze delen, anders aan dezelfde naam (mt1 voor de eerste). Controleer in de (i) van de regel EMS-koppeling of de waarden bij de goede batterij staan. Voor Slijtage meerekenen leest Pro ook de leeftijd van de batterij uit die app: vul daar de aankoopdatum in.
+Pro zoekt bij elke batterij de bijbehorende batterij van Battery Capacity Pro: aan een sensor of apparaat dat ze delen, anders aan dezelfde naam (mt1 voor de eerste). Controleer in de (i) van de regel EMS-koppeling of de waarden bij de goede batterij staan. Voor Slijtage meerekenen leest Pro ook de leeftijd van de batterij uit die app: vul daar de aankoopdatum in.
 
 ## De regel EMS-koppeling
 
 Op de statuskaart staat de regel **EMS-koppeling**:
 
 - **Grijs:** de koppeling staat uit.
-- **Groen:** de koppeling staat aan, de gedeelde gegevens zijn in orde en er is minstens één andere SatScan-app (EV-Control Pro of Marstek Capacity Monitor).
+- **Groen:** de koppeling staat aan, de gedeelde gegevens zijn in orde en er is minstens één andere SatScan-app (EV-Control Pro of Battery Capacity Pro).
 - **Oranje:** de koppeling staat aan, maar een gedeeld gegeven is geblokkeerd of ontbreekt, een waarde geeft een fout, of er is geen andere SatScan-app gevonden.
 - **Rood:** de koppeling staat aan, maar er wordt door fouten niets gedeeld.
 

@@ -27,6 +27,12 @@
 - The solar yield of the past 24 hours is drawn dimmed in purple, left of the Now line.
 - All changes are in the [CHANGELOG](../CHANGELOG.md).
 
+### 🔋 What is next
+
+The coming releases are all about supporting more home batteries, step by step: each release adds new brands and integrations.
+
+**Is everything working fine for you? Then there is no need to update right away.** Read the release notes and decide whether a release is worth it for your setup.
+
 ### ⬆ Updating
 1. Update Batterijplan Pro in the Marketplace.
 2. Restart Home Assistant.

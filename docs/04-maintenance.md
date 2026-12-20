@@ -9,7 +9,7 @@
 
 ## Maintenance charge
 
-A battery is best off when it now and then goes completely full. Under Settings, Expert, Battery and plan, **Maintenance charge** you choose: off (standard) or every 1, 2, 3 or 4 weeks. If the battery was not at 100 % during that time, Pro plans one full charge. With solar panels that is on the day with the least sun in the forecast; without solar panels with a dynamic contract in the cheapest quarters, and with a fixed contract at night. When the battery was last full comes from Pro itself, or from Marstek Capacity Monitor when that is there. The briefing says when the charge is planned.
+A battery is best off when it now and then goes completely full. Under Settings, Expert, Battery and plan, **Maintenance charge** you choose: off (standard) or every 1, 2, 3 or 4 weeks. If the battery was not at 100 % during that time, Pro plans one full charge. With solar panels that is on the day with the least sun in the forecast; without solar panels with a dynamic contract in the cheapest quarters, and with a fixed contract at night. When the battery was last full comes from Pro itself, or from Battery Capacity Pro when that is there. The briefing says when the charge is planned.
 
 ## Updating
 

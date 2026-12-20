@@ -38,7 +38,7 @@ Pro rechnet so weit voraus, wie die Preise bekannt sind, und trifft diese Abwäg
 
 Standardmäßig aus: nur der Wirkungsgrad und die 2 Cent zählen. Mit eingeschaltetem Schalter (Einstellungen, Experte, Batterie und Plan) gibt es zwei Wege:
 
-- **Mit Marstek Capacity Monitor und eingeschaltetem „Mit dem EMS verbinden“** nutzt Pro die gemessenen Werte dieser App: die Zyklen und das Alter jedes Speichers. Pro hält den Plan dann im Zyklenbudget der Garantie. Die kleinsten Gewinne fallen zuerst weg; Strom für dein Haus wird nie begrenzt. Trage in dieser App das Kaufdatum jedes Speichers ein.
+- **Mit Battery Capacity Pro und eingeschaltetem „Mit dem EMS verbinden“** nutzt Pro die gemessenen Werte dieser App: die Zyklen und das Alter jedes Speichers. Pro hält den Plan dann im Zyklenbudget der Garantie. Die kleinsten Gewinne fallen zuerst weg; Strom für dein Haus wird nie begrenzt. Trage in dieser App das Kaufdatum jedes Speichers ein.
 - **Ohne diese Werte** trägst du **Verschleiß je kWh** selbst ein, in Cent. Standard 0. Pro zählt den Betrag zu den 2 Cent dazu.
 
 Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh. Beispiel: € 1500 / 6000 / 5,12 kWh = ungefähr 5 Cent. Pro rechnet das nicht selbst aus.
@@ -47,7 +47,9 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 - Du kannst Speicher verschiedener Marken gemeinsam nutzen. Pro kennt je Speicher seine Leistung und Grenzen.
 - Bei wenig Bedarf arbeitet ein Speicher. Bei mehr Bedarf kommen Speicher dazu.
-- Welcher Speicher vorangeht, wechselt je Tag oder je Woche (Einstellungen, Experte, Verschleiß verteilen).
+- Welcher Speicher vorangeht, wechselt je Tag oder je Woche (Einstellungen, Experte, Batterien abwechseln).
+- Eine Batterie mit Temperatursensor, die wärmer wird als **Zu warm ab** (Standard 35 °C), wird entlastet: Die anderen übernehmen ihre Arbeit, bis sie unter dieser Grenze minus 5 Grad ist. Mindestens 30 Minuten zwischen zwei Wechseln. Pro liefert dadurch nie weniger.
+- Solange Pro eine Batterie steuert, hält Pro ihren Steuermodus an, auch wenn sie ruht oder hält. Sonst folgt die Batterie ihrem eigenen Modus oder einem CT statt Pro.
 - Kennt Pro die Zyklen aller Speicher und können sie gleich viel Leistung liefern, geht der Speicher mit den wenigsten Zyklen öfter voran.
 - Jeder Speicher stoppt bei seinem eigenen niedrigsten und höchsten Ladestand; die anderen machen weiter.
 - Je Speicher wählst du, ob Pro ihn steuern darf.

@@ -11,7 +11,7 @@
 |---|---|
 | 📈 **Learns your house** | Learns your use per hour of the day and keeps learning. |
 | 🛡️ **Starts safely** | Shadow first, little power, no feeding in, and your confirmation per battery. |
-| 🤝 **Works with other SatScan apps** | Optional, via the EMS, with HESC and Marstek Capacity Monitor. |
+| 🤝 **Works with other SatScan apps** | Optional, via the EMS, with EV-Control Pro and Battery Capacity Pro. |
 
 ### 🧠 The plan
 - Dynamic contract: charge, hold, discharge and feed in per quarter, as far as the prices are known.
@@ -21,7 +21,7 @@
 ### 🔋 Batteries and wear
 - Each battery has its own lowest and highest charge level.
 - With the cycles known and equal power, the battery with the fewest cycles goes first more often.
-- Include wear: the measured values of Marstek Capacity Monitor, or your own amount per kWh.
+- Include wear: the measured values of Battery Capacity Pro, or your own amount per kWh.
 
 ### 👀 What you see
 - Main screen with plan and chart, Meters, Earnings, Advice, Report and an experiment about capacity.

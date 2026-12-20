@@ -38,7 +38,7 @@ Pro rekent zo ver vooruit als de prijzen bekend zijn en maakt deze afweging per 
 
 Standaard uit: alleen het rendement en de 2 cent tellen. Zet je de schakelaar aan (Instellingen, Expert, Batterij en plan), dan zijn er twee manieren:
 
-- **Met Marstek Capacity Monitor en Aansluiten op EMS aan** gebruikt Pro de gemeten waarden van die app: de cycli en de leeftijd van elke batterij. Pro houdt het plan dan binnen het cyclusbudget van de garantie. De kleinste winsten vallen het eerst af; stroom voor je huis wordt nooit beperkt. Vul in die app de aankoopdatum van elke batterij in.
+- **Met Battery Capacity Pro en Aansluiten op EMS aan** gebruikt Pro de gemeten waarden van die app: de cycli en de leeftijd van elke batterij. Pro houdt het plan dan binnen het cyclusbudget van de garantie. De kleinste winsten vallen het eerst af; stroom voor je huis wordt nooit beperkt. Vul in die app de aankoopdatum van elke batterij in.
 - **Zonder die waarden** vul je zelf **Slijtage per kWh** in, in cent. Standaard 0. Pro telt dat bedrag op bij de 2 cent.
 
 De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh. Voorbeeld: € 1500 / 6000 / 5,12 kWh = ongeveer 5 cent. Pro rekent dit niet zelf uit.
@@ -47,7 +47,9 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 - Je kunt batterijen van verschillende merken door elkaar gebruiken. Pro kent per batterij zijn eigen vermogen en grenzen.
 - Bij weinig vraag werkt één batterij. Bij meer vraag komen er batterijen bij.
-- Welke batterij voorgaat, wisselt per dag of per week (Instellingen, Expert, Slijtage verdelen).
+- Welke batterij voorgaat, wisselt per dag of per week (Instellingen, Expert, Batterijen afwisselen).
+- Een batterij met temperatuursensor die warmer wordt dan **Te warm vanaf** (standaard 35 °C) wordt ontlast: de andere nemen zijn werk over, tot hij onder die grens min 5 graden is. Minimaal 30 minuten tussen twee wissels. Pro levert er nooit minder door.
+- Zolang Pro een batterij stuurt, houdt Pro de besturingsstand van die batterij aan, ook als hij rust of vasthoudt. Anders volgt de batterij zijn eigen stand of een CT in plaats van Pro.
 - Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop.
 - Elke batterij stopt bij zijn eigen laagste en hoogste lading; de andere gaan door.
 - Per batterij kies je of Pro hem mag sturen.

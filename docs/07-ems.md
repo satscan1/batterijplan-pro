@@ -18,9 +18,11 @@ Pro reloads itself and then works like this:
 
 **Pro shares** (as sensors starting with `sensor.batterijplan_pro_ems_`): the plan, the benefit of today and in total, the room left in the batteries, what storing is worth now, the current price and, as an experiment, how much the car may take from the home battery at night (see below).
 
+Per battery Pro also shares its profile (what it is, which entities it uses, what can be measured, capacity, warranty, whether Pro steers it and how) and its cell temperature (the highest cell, or the battery temperature when the cells are not given).
+
 **Pro reads:**
 
-- from **Marstek Capacity Monitor**: the measured capacity per battery (the plan calculates with it) and the number of cycles (for wear and warranty);
+- from **Battery Capacity Pro**: the measured capacity per battery (the plan calculates with it) and the number of cycles (for wear and warranty), read through the device of the battery;
 - from **EV-Control Pro**: whether the car is charging, and for the experiment its charge plan with the source of each quarter (grid or home battery). An on/off sensor of the car that you chose yourself goes first.
 
 **Contract with EV-Control Pro:** when the EMS switch is on in both apps, you enter the contract in one place, in Pro. EV-Control Pro takes it over. When you change the contract in EV-Control Pro, the change goes to Pro; Pro's report then names EV-Control Pro under Actions.
@@ -33,16 +35,16 @@ When the experiment **Car from home battery** is on (Settings, Experiments) and 
 
 When the experiment is off or Pro is in Shadow, Pro only calculates and shares the number; the window and the report say which of the two it is. Without a current, healthy charge plan (not older than 30 minutes) or release, or outside those hours, Pro behaves as before. The Actions in the report show one line per quarter with the kWh the car took.
 
-## Marstek Capacity Monitor and your batteries
+## Battery Capacity Pro and your batteries
 
-For every battery Pro looks for the matching battery of Marstek Capacity Monitor: by a sensor or device they share, else by the same name (mt1 for the first). Check in the (i) of the line EMS coupling that the values belong to the right battery. For Include wear Pro also reads the age of the battery from that app: fill in the purchase date there.
+For every battery Pro looks for the matching battery of Battery Capacity Pro: by a sensor or device they share, else by the same name (mt1 for the first). Check in the (i) of the line EMS coupling that the values belong to the right battery. For Include wear Pro also reads the age of the battery from that app: fill in the purchase date there.
 
 ## The line EMS coupling
 
 The status card has the line **EMS coupling**:
 
 - **Grey:** the coupling is off.
-- **Green:** the coupling is on, the shared data is fine and there is at least one other SatScan app (EV-Control Pro or Marstek Capacity Monitor).
+- **Green:** the coupling is on, the shared data is fine and there is at least one other SatScan app (EV-Control Pro or Battery Capacity Pro).
 - **Orange:** the coupling is on, but a shared datum is blocked or missing, a value gives an error, or no other SatScan app is found.
 - **Red:** the coupling is on, but nothing is shared due to errors.
 

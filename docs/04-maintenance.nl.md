@@ -9,7 +9,7 @@
 
 ## Onderhoudslading
 
-Een batterij blijft het best in conditie als hij af en toe helemaal vol gaat. Onder Instellingen, Expert, Batterij en plan, **Onderhoudslading** kies je: uit (standaard) of elke 1, 2, 3 of 4 weken. Is de batterij in die tijd niet op 100 % geweest, dan plant Pro één volle lading in. Met zonnepanelen is dat op de dag met de minste zon in de voorspelling; zonder zonnepanelen bij een dynamisch contract op de goedkoopste kwartieren en bij een vast contract 's nachts. Wanneer de batterij voor het laatst vol was, komt van Pro zelf, of van Marstek Capacity Monitor als die er is. De briefing zegt wanneer de lading gepland is.
+Een batterij blijft het best in conditie als hij af en toe helemaal vol gaat. Onder Instellingen, Expert, Batterij en plan, **Onderhoudslading** kies je: uit (standaard) of elke 1, 2, 3 of 4 weken. Is de batterij in die tijd niet op 100 % geweest, dan plant Pro één volle lading in. Met zonnepanelen is dat op de dag met de minste zon in de voorspelling; zonder zonnepanelen bij een dynamisch contract op de goedkoopste kwartieren en bij een vast contract 's nachts. Wanneer de batterij voor het laatst vol was, komt van Pro zelf, of van Battery Capacity Pro als die er is. De briefing zegt wanneer de lading gepland is.
 
 ## Bijwerken
 
