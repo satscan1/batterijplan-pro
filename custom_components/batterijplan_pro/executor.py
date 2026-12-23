@@ -212,7 +212,7 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         kp=float(s.get("nom_kp", 0.3)), ki=float(s.get("nom_ki", 0.3)), kd=float(s.get("nom_kd", 0.1)),
         err_damp=float(s.get("nom_demping_fout", 20)) / 100, out_damp=float(s.get("nom_demping_uit", 0)) / 100,
         ff_w=float(s.get("nom_sprong_w", 150)), rate_w_s=float(s.get("nom_terugloop_w_s", 1000)), reversal_frac=float(s.get("nom_slinger_pct", 50)) / 100, fine_gain=float(s.get("nom_fijn_pct", 90)) / 100,
-        ronde_s=float(s.get("nom_ronde_s", 5)), drempel_w=float(s.get("nom_drempel_w", 20)) if meter else 0.0, drempel_pct=float(s.get("nom_drempel_pct", 2)) / 100 if meter else 0.0)
+        ronde_s=float(s.get("nom_ronde_s", 5)), niet_voor=float(s.get("nom_niet_voor", 0)) if steering else 0.0, drempel_w=float(s.get("nom_drempel_w", 20)) if meter else 0.0, drempel_pct=float(s.get("nom_drempel_pct", 2)) / 100 if meter else 0.0)
     nominfo: dict[str, Any] | None = None
     leeg = batteries_empty(inp)
 

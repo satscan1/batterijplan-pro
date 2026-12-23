@@ -37,7 +37,9 @@ BASIS_RONDE_S = 5.0
 DREMPEL_W, DREMPEL_PCT = 20.0, 0.02  # a new set-point is only sent when it differs from the last one sent by at least 20 W AND at least 2 % (fixed, not learned)
 KI_MAX_RONDE = 0.6  # never more integrating part per round than this (simulation 25-11-2026)
 RONDE_MIN_S, RONDE_MAX_S = 4.0, 30.0  # (simulation 25-11-2026) a round under 4 s gives more changes per minute than the proven method (1 s meter, battery 2 s: 5.0 against 3.3) for hardly any gain: the bar 'no extra switching'
-REACTIE_STANDAARD_S = {"modbus": 3.0, "cloud": 30.0}  # until it is measured: cautious values per kind of connection
+REACTIE_STANDAARD_S = 3.0  # Marstek over RS485 (ESPHome) or MQTT until it is measured; every other battery starts with the pace of its profile (``profielen.Tempo``)
+RONDE_KWARTIER_S = 30.0  # the round with a battery that only gets a work mode per quarter (its own pace does not count for the others)
+RONDE_TRAAG_MAX_S = 120.0  # the longest round for a battery that is not a Marstek over RS485 or MQTT (a longer reaction cannot be measured, reactietijd.MAX_S)
 
 # platforms (integrations) of a fast meter: current clamps and meters of battery makers; an unknown platform counts as P1 (the most cautious)
 SNELLE_PLATFORMS = frozenset({"shelly", "iotawatt", "emporia_vue", "sense", "refoss", "growatt_server", "solaredge_modbus", "victron", "zendure_ha"})
@@ -60,12 +62,23 @@ def ronde_s(tempo_s: float | None, reactie_s: float | None) -> float:
     return min(math.ceil(t * 2.0) / 2.0, RONDE_MAX_S)
 
 
+def ronde_traag_s(s: float) -> float:
+    """The round a battery with a pace of its own asks for (half seconds, at most ``RONDE_TRAAG_MAX_S``)."""
+    return min(math.ceil(s * 2.0) / 2.0, RONDE_TRAAG_MAX_S)
+
+
+# (1.2.1) a round longer than 30 s (a battery that is written once a minute, or that reacts slowly): the battery has done all of the last step before the next one, so one step takes nearly the whole error, by the
+# integrating part alone. Smaller steps would make it slower than 1.2.0, which counted two steps of 30 s for each write (simulation 23-12-2026, sim_bijsturen.py).
+KI_LANG, KI_LANG_TRAAG = 0.9, 0.8
 KI_MAX_TRAAG = 0.45  # the battery needs at least half a round to follow: never more than this per round (21 deel 11.2: hunting from 0.6 at 5 s delay)
 
 
 def ki_max(ronde: float, reactie_s: float | None) -> float:
     """The highest integrating part per round that is safe with this battery: lower when the battery needs half a round or more to follow."""
-    return KI_MAX_TRAAG if (reactie_s or 0.0) >= 0.5 * ronde else KI_MAX_RONDE
+    traag = (reactie_s or 0.0) >= 0.5 * ronde
+    if ronde > RONDE_MAX_S:
+        return KI_LANG_TRAAG if traag else KI_LANG
+    return KI_MAX_TRAAG if traag else KI_MAX_RONDE
 
 
 def ki_voor_ronde(ki_5s: float, ronde: float, reactie_s: float | None = None) -> float:
@@ -80,6 +93,8 @@ def startwaarden(profiel: str, ronde: float, reactie_s: float | None = None) -> 
     v = dict(BASIS)
     v["nom_ki"] = ki_voor_ronde(BASIS["nom_ki"], ronde, reactie_s)
     v["nom_idle_s"] = ronde
+    if ronde > RONDE_MAX_S:
+        v.update({"nom_kp": 0.0, "nom_kd": 0.0, "nom_demping_fout": 0.0})
     return v
 
 

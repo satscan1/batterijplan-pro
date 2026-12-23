@@ -56,6 +56,7 @@ class _Sim:
         self.control: dict[str, str | None] = {}
         self.ext: Any = None
         self.reaction = float(p.value("reaction_s") or 5.0)
+        self.tempo_min_s = p.tempo_min_s if p.tempo_min_s is not None else p.kind()["tempo_min_s"]
         e = lambda role: f"{PREFIX}{self.id}.{role}"  # noqa: E731
         self.e = e
         sw = p.schrijfwijze
@@ -182,6 +183,6 @@ def _row(s: _Sim, steerable: bool) -> dict[str, Any]:
     why = "" if steerable else ("leverancier" if p.leverancier else (aansturing.why_not(s.ext) if s.ext is not None else "alleen_uitlezen"))
     kind = p.kind()
     return {"id": s.id, "profiel": p.key, "label": p.label(), "soort": p.soort, "schrijfwijze": p.schrijfwijze, "gestuurd": steerable, "reden_niet": why,
-            "per_seconde": kind["per_seconde"], "reactie_s": p.value("reaction_s"), "min_interval_s": kind["min_interval_s"],
+            "per_seconde": kind["per_seconde"], "reactie_s": p.value("reaction_s"), "min_interval_s": s.tempo_min_s,
             "capaciteit_kwh": round(s.cap, 2), "max_laden_w": round(s.max_c), "max_ontladen_w": round(s.max_d),
             "schrijfacties": s.writes, "eerste_acties": s.first, "vermogen_eind_w": round(s.power), "soc_eind": round(s.soc, 1), "voorbeeld": example_fields(p)}

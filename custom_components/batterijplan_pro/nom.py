@@ -54,6 +54,7 @@ class NomParams:
     settle_min_w: float = 50.0  # only a move bigger than this makes the battery wait (settle) and arms the overshoot damper; a fine trimming step does not
     # (25-11-2026, voorstel 23) the regulation on the meter only (``step_meter``): a fixed round and a threshold for sending
     ronde_s: float = 5.0  # one step per round on the clock
+    niet_voor: float = 0.0  # (1.2.1) the time from which every battery that works may be written again (0 = always: Marstek over RS485 or MQTT); never holds the regulator longer than one round extra
     drempel_w: float = 0.0  # a new set-point is only given out when it differs from the last one given out by more than this ...
     drempel_pct: float = 0.0  # ... AND by more than this part of it
 
@@ -318,6 +319,8 @@ class NomRegulator:
         e = p.target_w - grid_w
         rnd = max(float(p.ronde_s), 0.5)
         if self.next_round is not None and now < self.next_round - 0.3:  # one clock: a timer that lands a little early still counts (no skipped round)
+            return NomResult(round(self.out, 1), e, False, "ronde")
+        if p.niet_voor and now < min(p.niet_voor, (self.next_round if self.next_round is not None else now) + rnd):  # (1.2.1) a battery may not be written yet: step together with the write, else the regulator counts on while nothing happens
             return NomResult(round(self.out, 1), e, False, "ronde")
         self.next_round = now + rnd if (self.next_round is None or now - self.next_round > rnd) else self.next_round + rnd
         self.last_t = now

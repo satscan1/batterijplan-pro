@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, hangt, inputs, kostprijs, leveranciers, live, nom, nomhist, nomleer, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht
+    from . import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, hangt, inputs, kostprijs, leveranciers, live, nom, nomhist, nomleer, nomprofiel, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, profielen, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht
     from . import const as C
     from .const import (
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
@@ -26,7 +26,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
         CONF_NOM_HIST, CONF_WARM_GRENS,
     )
 except ImportError:  # pragma: no cover
-    import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, hangt, inputs, kostprijs, leveranciers, live, nom, nomhist, nomleer, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht  # type: ignore[no-redef]  # noqa: E401
+    import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, hangt, inputs, kostprijs, leveranciers, live, nom, nomhist, nomleer, nomprofiel, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, profielen, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht  # type: ignore[no-redef]  # noqa: E401
     import const as C  # type: ignore[no-redef]
     from const import (  # type: ignore[no-redef]
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
@@ -186,6 +186,8 @@ class Engine:
         self.maint_win: dict[str, Any] | None = None  # the planned maintenance charge: {"waar", "t_van", "t_tot"}; None = none planned
         self._stuurt = False  # did the last control step write to the batteries
         self.fasetest = fasetest.Fasetest()  # which phase a battery is on, when the user does not know
+        self._net_over = 0  # the grid meter is over its limit now: -1 = too much from the grid, 1 = too much to it
+        self._fase_max: dict[str, tuple[float | None, float | None]] = {}  # per battery the charge and discharge power its phase leaves now (None: the phase does not limit it)
         self.fase = fasegrens.Fasegrens()  # the guard per phase; without phase sensors it does nothing (set by the coordinator from Pro's own storage)
         self._geldig: dict[str, tuple[Any, Any, Any]] = {}  # (29-11-2026) per unit the last usable (state of charge, power, power as measured)
         self.kan_niet: list[dict[str, Any]] = []  # (1.1.2) units whose wanted value does not fit the number (nothing written): for the overview and the report
@@ -1457,6 +1459,7 @@ class Engine:
             eigen = {k: float(self.pro[k]) for k in ("nom_kp", "nom_ki", "nom_kd", "nom_hysterese_w", "nom_demping_fout", "nom_demping_uit", "nom_idle_s")
                      if k in self.pro and k in DEFAULTS and self.pro[k] is not None and float(self.pro[k]) != float(DEFAULTS[k])}  # the user's own values on the tile win
             settings = {**settings, **self.nr.instellingen(now, self._nom_keys(), eigen)}
+            settings["nom_niet_voor"] = self._niet_voor(float(settings["nom_ronde_s"]))
             proef, nom_stil = self.nr.proef_voor_executor(now)
         if self.fixed_contract():  # Nul op de Meter: the plan rules do not apply; without peak shaving there is no plan to follow at all
             settings = {**settings, CONF_RULE_CHARGE: True, CONF_RULE_DISCHARGE: True, CONF_RULE_HOLD: True, CONF_RULE_FEED_IN: True}
@@ -1492,9 +1495,11 @@ class Engine:
                 x.cutoff = max(x.cutoff, float(x.soc))
                 x.cutoff_piek = None if x.cutoff_piek is None else max(x.cutoff_piek, float(x.soc))
         self.fase.instellen(self.pro)
+        self._fase_max = {}
         kan = {u.key: (u.soc is not None and u.soc < (u.soc_max or soc_max), u.soc is not None and u.soc > u.cutoff) for u in units}
         for key, (mc, md) in self.fase.grenzen(now, self.state, [(u.key, u.max_charge_w, u.max_discharge_w, u.power_w) for u in units if u.steer and not u.ongeldig], self.attrs, self.sources.power("net"), kan).items():
             u = next(x for x in units if x.key == key)  # the regulator and the spread work with these limits
+            self._fase_max[key] = (mc if mc < u.max_charge_w - 1.0 else None, md if md < u.max_discharge_w - 1.0 else None)
             u.max_charge_w, u.max_discharge_w = min(u.max_charge_w, mc), min(u.max_discharge_w, md)
         if self.fasetest.unit is not None:  # the test step of the phase: the regulator waits, one battery gets more or less
             proef, nom_stil = (self.fasetest.unit, self.fasetest.delta(now)), True
@@ -1697,6 +1702,9 @@ class Engine:
             self.hist.set_gevraagd(None)
             self.hist.set_modus("rust")
             return None, []
+        self._net_over = 0
+        if steering:
+            self._grens_meter(inp)
         self.intent = executor.decide(inp, self.nom, steering)
         if steering:
             for uc in self.intent.units:
@@ -1723,6 +1731,8 @@ class Engine:
         self._note_volgt(now, inp, asked, steering)  # (20-12-2026) a unit that does not do what Pro asks: the message "volgt Pro niet" and a line in the log
         if not steering:
             self.memos.clear()  # the pace of the writes counts only while Pro steers; a new start begins fresh
+        else:
+            self._tempo_schrijven()
         nope: list[dict[str, Any]] = []
         self.commands = [c for c in executor.commands(self.intent, self.control_map(), self.state, self.exts(), self.attrs, now, self.memos if steering else None, nope) if c.unit not in self._stil]
         self._meld_kan_niet(now, steering, nope)
@@ -1770,6 +1780,8 @@ class Engine:
             mogelijk = (i.mode == "zelfverbruik" and not self._on_purpose(i) and not self.ev.active and "proefstap" not in i.reasons
                         and not ({"soc_onder", "soc_boven", "afnamegrens", "exportgrens", "regel_ontladen", "auto_laadt", "auto_huis", "auto_uit_batterij"} & set(i.reasons)) and abs(i.setpoint_w) < max_d - 100.0)
             z = datetime.fromtimestamp(now, tijd.zone(self.tz))
+            if not inp.nom_stil:
+                self.nr.slinger(now, inp.grid_w, i.setpoint_w, self._bat_schatting(inp.battery_w), [uc.key for uc in i.units if uc.controlled and uc.action != "stop" and not uc.idle])
             if self.nr.meet(now, z.strftime("%Y-%m-%dT%H"), mogelijk, inp.grid_w, i.setpoint_w):
                 self.wear.fijn = self.nr.to_dict()  # (29-11-2026) the counted hour is in the next write
         if self._sp_seen is None or abs(i.setpoint_w - self._sp_seen[0]) > 25.0:
@@ -1793,8 +1805,96 @@ class Engine:
         keys = [u.key for u in (r.units if r is not None else []) if bool(self.pro.get(STEER_UNIT_KEYS.get(u.key, ""), False))]
         return keys or [u.key for u in (r.units if r is not None else [])]
 
+    def koppelingen(self) -> None:
+        """The pace of each battery (``profielen.Tempo``); None = Marstek over RS485 or MQTT: the meter or its reaction."""
+        self.nr.tempos = {u.key: profielen.tempo(u.ext) for u in getattr(self.adapter, "units", ()) if u.ext is None or profielen.tempo(u.ext) is not None}
+
+    def _tempo_schrijven(self) -> None:
+        """(1.2.1) Every battery is written in the round of the regulation. A test step goes as fast as the battery may, never faster; relief at a limit (``_grens``) never waits longer than in 1.2.0."""
+        by = {uc.key: uc for uc in (self.intent.units if self.intent is not None else ())}
+        for key, ext in self.exts().items():
+            m = self.memos.setdefault(key, aansturing.Memo())
+            m.tempo_s = 0.0 if key in (self.nr.proef.unit, self.fasetest.unit) else self.tempo_van(ext)
+            self._grens(m, by.get(key))
+
+    def _grens_meter(self, inp: executor.ExecInput) -> None:
+        """The meter itself is over the limit (peak or feed-in): the regulator waits no longer than in 1.2.0 either (a step per 30 s, once the batteries could be written then). It counts where the
+        executor cannot work the limit out by itself: a battery that reports no power, or feed-in while it charges.
+        While relief waits for its write the regulator goes on from what was really written: from the limited value it would answer the same excess twice, and the batteries would give far too much."""
+        s, grid = inp.s, inp.grid_w
+        if grid is None or not self.nom_meter():
+            return
+        werkt = [self.memos.get(u.key) if (t := self.nr.tempos.get(u.key)) is not None and t.mee else None for u in inp.units if u.steer and not u.ongeldig]
+        if werkt and all(m is not None and m.ts for m in werkt) and any(m.grens for m in werkt):
+            self.nom.apply(sum(m.signed_w for m in werkt))
+        if inp.allowed_import_w is not None and grid > inp.allowed_import_w:
+            self._net_over = -1
+        elif s.get("exportgrens_aan") and -grid > float(s.get("exportgrens_w", 500)):
+            self._net_over = 1
+        if not self._net_over or not s.get("nom_niet_voor"):  # 0: no battery with a pace of its own was written yet, or there is none (Marstek over RS485 or MQTT stays as it is)
+            return
+        rond, exts, eigen = nomprofiel.RONDE_MAX_S, self.exts(), self.nr.tempos
+        # the first battery that may be written again counts (what the others cannot take yet is counted again from what was written); one that stopped starts at once, so there only its reaction is waited for
+        s["nom_niet_voor"] = min(s["nom_niet_voor"], min((m.ts + (min(rond, self.nr._reactie(inp.now_ts, k)) if m.action == "stop" else max(rond, float(aansturing.kind_of(exts[k])["grens_s"]))) for k, m in self.memos.items()
+                                                          if m.ts and k in exts and eigen.get(k) is not None and eigen[k].mee), default=0.0))
+        if self.nom.next_round is not None and self.nom.last_t is not None:
+            self.nom.next_round = min(self.nom.next_round, self.nom.last_t + rond)
+
+    def _grens(self, m: aansturing.Memo, uc: executor.UnitCmd | None) -> None:
+        """Is a limit hit (peak, feed-in, phase), and does this order give relief there: less power in the wrong direction than was written last? The regulator goes on from the limited
+        value, so the limit is only seen for one step: it is kept (``Memo.grens``) until the relief is written or is not needed any more."""
+        if uc is None:
+            m.grens, m.haast = frozenset(), False
+            return
+        redenen, was = set(self.intent.reasons), m.signed_w
+        richting = set(m.grens) | ({-1} if "afnamegrens" in redenen else set()) | ({1} if "exportgrens" in redenen else set()) | ({self._net_over} if self._net_over else set())
+        laden, ontladen = self._fase_max.get(uc.key, (None, None))
+        if laden is not None and was > laden + 1.0:
+            richting.add(-1)
+        if ontladen is not None and -was > ontladen + 1.0:
+            richting.add(1)
+        if w := self.fase.ontlast_w.get(uc.key):
+            richting.add(-1 if w < 0 else 1)
+        verschil = (uc.power_w if uc.action == "charge" else -uc.power_w if uc.action == "discharge" else 0.0) - was
+        helpt = {r for r in richting if verschil * r > aansturing.WRITE_DIFF_W}
+        m.haast = bool(helpt)
+        m.grens = frozenset(richting if uc.key == self.nr.proef.unit else helpt)  # a test step hides the relief until it is broken off, one step later
+
+    def _niet_voor(self, ronde: float) -> float:
+        """The time from which every battery that makes the round may be written again (0 = there is none): the regulator takes its step together with the writes."""
+        return max((m.ts + ronde for k, m in self.memos.items() if m.ts and self.nr.tempos.get(k) is not None and self.nr.tempos[k].mee), default=0.0)
+
+    def nom_klaar(self, now: float) -> bool:
+        """Is the next step of the regulator due (only asked when a battery with a pace of its own works)?"""
+        nv = self._niet_voor(self.nom_ronde())
+        return bool(nv) and self.nom.next_round is not None and now >= max(nv, self.nom.next_round)
+
+    def vraag_noteren(self, keys: set[str], now: float) -> None:
+        """Just before the orders are sent: the new ask, for the reaction time."""
+        for uc in self.intent.units if self.intent is not None else ():
+            if uc.key in keys and self.nr.tempos.get(uc.key) is not None:
+                self.nr.vraag(uc.key, now, uc.power_w if uc.action == "charge" else -uc.power_w if uc.action == "discharge" else 0.0)
+
+    def _bat_schatting(self, bat_w: float | None) -> float | None:
+        """The power of all batteries; for one that reports none: what was asked of it."""
+        if bat_w is not None or self.reading is None:
+            return bat_w
+        som = 0.0
+        for u in self.reading.units:
+            m = self.memos.get(u.key)
+            if u.power_w is None and m is None:
+                return None
+            som += u.power_w if u.power_w is not None else m.power_w * {"charge": 1.0, "discharge": -1.0}.get(m.action, 0.0)
+        return som
+
+    def tempo_van(self, ext: Any) -> float:
+        """The round in which this unit is adjusted (s); without the regulation on the meter alone a battery keeps the pace it starts with."""
+        t = profielen.tempo(ext)
+        return self.nom_ronde() if t is None or self.nom_meter() else t.start_s
+
     def nom_ronde(self) -> float:
-        return float((self.nr.laatst or {}).get("ronde_s") or 5.0)
+        """The control round of Nul op de Meter (s); before the first calculation the standard of the batteries there are."""
+        return float((self.nr.laatst or {}).get("ronde_s") or self.nr.ronde_begin())
 
     def leer_view(self, now: float) -> dict[str, Any]:
         """The view of the learning (the same shape as before: toestand, tekst, waarden, log, ...)."""
@@ -1804,6 +1904,7 @@ class Engine:
 
     def _nom_voor(self, now: float, steering: bool) -> None:
         """Before each control step: the situation of this moment, and the test step for the reaction time (only while Pro steers, every condition of reactietijd.mag_proefstap)."""
+        self.koppelingen()
         r = self.reading
         grid = self.sources.power("net")
         li = self.last_in or {}
@@ -1812,12 +1913,15 @@ class Engine:
         prev = self.intent
         socs = {u.key: u.soc for u in (r.units if r is not None else [])}
         pw = {u.key: u.power_w for u in (r.units if r is not None else [])}
+        via_net = {u.key for u in getattr(self.adapter, "units", ()) if u.ext is not None and not battery.power_ids(u)}
+        geschreven = {k: now - m.ts for k, m in self.memos.items() if m.ts}
 
         def ctx(unit: str) -> dict[str, Any]:
             return {"sturen": steering and self.fasetest.unit is None, "blokkade": False, "stroomstoring": bool(self.uitval_nu), "auto_laadt": bool(self.ev.active),
                     "negatieve_prijs": any(pt.get(k) is not None and float(pt[k]) < 0 for k in ("buy", "sell")),
                     "piek_actief": bool(prev is not None and {"afnamegrens", "exportgrens"} & set(prev.reasons)), "netgrens_ruimte_w": None,
-                    "modus": prev.mode if prev is not None else None, "soc": socs.get(unit), "bronnen_vers": grid is not None and pw.get(unit) is not None,
+                    "modus": prev.mode if prev is not None else None, "soc": socs.get(unit), "vermogen_w": pw.get(unit), "bronnen_vers": grid is not None and (unit in via_net or pw.get(unit) is not None),
+                    "via_net": unit in via_net, "sinds_schrijven_s": geschreven.get(unit),
                     "net_afwijking_w": grid, "kwaliteit_ok": prev is not None and prev.nom is not None, "sinds_handmatig_s": None}
 
         self.nr.proef_beurt(now, steering, datetime.fromtimestamp(now, tijd.zone(self.tz)).strftime("%Y-%m-%d"), self._nom_keys(), ctx)

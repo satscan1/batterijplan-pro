@@ -8,6 +8,9 @@ Passively first : ``ReactieMeter`` measures it from the ordinary jumps of the as
 another regulation steers and Pro is in shadow, because the ask is read from the entities). Only when there were too few usable jumps does Pro use the
 TEST STEP (``Proefstap``): one battery, 150 W more charge (or less discharge) for 30 s, three times, only while Pro really steers and every condition of
 ``mag_proefstap`` holds; when a condition breaks during the step, the old ask comes back at once and the measurement does not count.
+
+The power before a step is the last one measured, also when that was before the step began: until 1.2.0 every step forgot it, so no step could ever count.
+Every battery gets the test step; one that reports no usable power (none, or an unknown sign) is measured at the grid meter, with three steps that agree and a grid that stays up until the end of each step.
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ class ReactieMeter:
 
     def __init__(self) -> None:
         self.ask: float | None = None
+        self.vorig: float | None = None  # the ask before the last one
         self.mw: float | None = None
         self.open: tuple[float, float, float] | None = None  # (time of the jump, old ask, new ask)
         self.samples: list[tuple[float, float, str]] = []  # (time, seconds, "sprong" | "proef")
@@ -39,7 +43,7 @@ class ReactieMeter:
     def vraag(self, ts: float, w: float) -> None:
         w = float(w)
         old = self.ask
-        self.ask = w
+        self.vorig, self.ask = old, w
         if old is None or abs(w - old) < SPRONG_W:
             if self.open and (w - self.open[2]) * (self.open[2] - self.open[1]) < 0:
                 self.open = None  # the ask turned back before the battery showed the jump: does not count
@@ -48,6 +52,10 @@ class ReactieMeter:
             self.open = None
             return
         self.open = (ts, old, w)
+
+    def vraag_terug(self) -> None:
+        """The last ask was never sent: the one before it still counts."""
+        self.ask, self.open = self.vorig, None
 
     def meting(self, ts: float, w: float) -> None:
         self.mw = float(w)
@@ -99,7 +107,9 @@ PROEF_W = 150.0  # the step: 150 W more charge or less discharge (never feed-in 
 PROEF_S = 30.0  # how long the step lasts
 PAUZE_S = 120.0  # rest between two steps
 HERHAAL = 3
+RUIM_S = 5.0  # (1.2.1) ... but a battery or meter that only reports every few seconds may differ by this much (not for Marstek over RS485 or MQTT)
 SPREIDING = 0.5  # three outcomes that differ more than this (fraction of the median) do not count
+NET_TERUG = 0.25  # (1.2.1) seen at the grid meter: falls the grid back under this part of the step before its end, then it was the house and the step does not count
 NA_UUR_S = 3600.0  # never within an hour after a previous test round
 MAX_PER_DAG = 3
 SOC_LO, SOC_HI = 20.0, 90.0
@@ -152,81 +162,113 @@ class Proefstap:
         self.dag: str | None = None
         self.rondes_dag = 0
         self.log: list[str] = []
+        self.beurt: dict[str, float] = {}  # per battery when its last round began (they take turns)
+        self.last_b: dict[str, float] = {}  # per battery the last measured power (W, + charge): what the battery did before a step
+        self.last_n: float | None = None  # the same for the grid
+        self.mislukt: str | None = None  # why the last round did not count (one round; the caller tells it and empties it)
+        self.geen_reactie = False  # ... because a step showed nothing at the battery within its time
+        self.duur = PROEF_S  # how long a step lasts: at least the shortest time between two writes to this battery
+        self.via_net = False  # (1.2.1) the battery reports no usable power: the reaction is read at the grid meter (the whole chain, so never too short)
+        self.ruim = 0.0  # s that the outcomes may always differ
+        self.nets: list[float] = []  # the last grid readings before a step
+        self.net_onrust = False  # the grid fell back during this step
 
     @property
     def actief(self) -> bool:
         return self.unit is not None
 
-    def begin(self, unit: str, now: float, dag: str) -> None:
+    def begin(self, unit: str, now: float, dag: str, vermogen_w: float | None = None, duur: float = PROEF_S, via_net: bool = False, ruim: float = 0.0) -> None:
+        """``vermogen_w``: what the battery does now (a battery that stands still reports nothing by itself)."""
+        self.duur, self.via_net, self.ruim = max(float(duur), PROEF_S), via_net, ruim
+        if vermogen_w is not None:
+            self.last_b[unit] = float(vermogen_w)
+        self.mislukt, self.geen_reactie = None, False
         if self.dag != dag:
             self.dag, self.rondes_dag = dag, 0
         self.unit, self.n, self.uit_bat, self.uit_net = unit, 0, [], []
         self.rondes_dag += 1
+        self.beurt[unit] = now
         self._stap(now)
 
     def _stap(self, now: float) -> None:
-        self.start, self.basis_b, self.basis_n, self.t_bat, self.t_net = now, None, None, None, None
+        self.start, self.basis_b, self.basis_n, self.t_bat, self.t_net = now, self.last_b.get(self.unit or ""), statistics.median(self.nets) if self.via_net and self.nets else self.last_n, None, None
+        self.net_onrust = False
         self.n += 1
 
+    @property
+    def uit(self) -> list[float]:
+        """The outcomes that count: at the battery, or at the grid meter when the battery reports no usable power."""
+        return self.uit_net if self.via_net else self.uit_bat
+
     def in_stap(self, now: float) -> bool:
-        return self.actief and self.start is not None and 0.0 <= now - self.start < PROEF_S
+        return self.actief and self.start is not None and 0.0 <= now - self.start < self.duur
 
     def delta(self, unit: str, now: float) -> float:
         return PROEF_W if unit == self.unit and self.in_stap(now) else 0.0
 
     def stil_regelaar(self, now: float) -> bool:
         """During the step and 10 s after it the regulator of Nul op de Meter waits (it must not fight the step), and the seconds are not measured."""
-        return self.actief and self.start is not None and 0.0 <= now - self.start < PROEF_S + 10.0
+        return self.actief and self.start is not None and 0.0 <= now - self.start < self.duur + 10.0
 
     def meting(self, unit: str, ts: float, w: float) -> None:
+        self.last_b[unit] = float(w)
         if unit != self.unit or self.start is None:
             return
         if ts < self.start:
             self.basis_b = float(w)
-        elif self.t_bat is None and self.basis_b is not None and float(w) - self.basis_b >= 0.5 * PROEF_W and ts - self.start < PROEF_S:
+        elif self.t_bat is None and self.basis_b is not None and float(w) - self.basis_b >= 0.5 * PROEF_W and ts - self.start < self.duur:
             self.t_bat = ts - self.start
 
     def net(self, ts: float, w: float) -> None:
+        self.last_n = float(w)
+        if not self.in_stap(ts):
+            self.nets = (self.nets + [float(w)])[-5:]
         if self.start is None or not self.actief:
             return
         if ts < self.start:
             self.basis_n = float(w)
-        elif self.t_net is None and self.basis_n is not None and float(w) - self.basis_n >= 0.5 * PROEF_W and ts - self.start < PROEF_S:
+        elif self.t_net is None and self.basis_n is not None and float(w) - self.basis_n >= 0.5 * PROEF_W and ts - self.start < self.duur:
             self.t_net = ts - self.start  # the grid shows the step (more import, or less feed-in)
+        elif self.t_net is not None and self.basis_n is not None and self.in_stap(ts) and float(w) - self.basis_n < NET_TERUG * PROEF_W:
+            self.net_onrust = True
 
     def afbreken(self, now: float, why: str) -> None:
         self.log.append(f"afgebroken: {why}")
         self.unit, self.start, self.laatste = None, None, now
 
-    def tick(self, now: float) -> tuple[float, float | None] | None:
-        """Moves the round on. Returns (reaction time of the battery, of the whole chain up to the grid meter) when the round is done and the three steps agree; else None."""
+    def tick(self, now: float, vrij: bool = True) -> tuple[float, float | None] | None:
+        """Moves the round on (``vrij``: may the battery be written now, else the next step waits). Returns (reaction time of the battery, of the whole chain up to the grid meter) when the round is done and the three steps agree; else None."""
         if not self.actief or self.start is None:
             return None
-        if now - self.start < PROEF_S + PAUZE_S:
+        if now - self.start < self.duur + PAUZE_S or (self.n < HERHAAL and not vrij):
             return None
         if self.t_bat is not None:
             self.uit_bat.append(self.t_bat)
-        if self.t_net is not None:
+        if self.t_net is not None and not (self.via_net and self.net_onrust):
             self.uit_net.append(self.t_net)
         if self.n < HERHAAL:
             self._stap(now)
             return None
         unit, self.unit, self.start, self.laatste = self.unit, None, None, now
-        if len(self.uit_bat) < HERHAAL:
+        uit = self.uit
+        if len(uit) < HERHAAL:
             self.log.append(f"{unit}: niet alle stappen gemeten")
+            self.mislukt, self.geen_reactie = "niet goed te zien op de netmeter" if self.via_net else f"geen reactie binnen {self.duur:.0f} s", not self.via_net
             return None
-        m = statistics.median(self.uit_bat)
-        if m <= 0 or (max(self.uit_bat) - min(self.uit_bat)) > SPREIDING * m:
+        m = statistics.median(uit)
+        if m <= 0 or (max(uit) - min(uit)) > max(SPREIDING * m, self.ruim):
             self.log.append(f"{unit}: uitkomsten te verschillend")
+            self.mislukt = "uitkomsten te verschillend: " + ", ".join(f"{x:.1f}" for x in uit) + " s"
             return None
         return round(m, 1), (round(statistics.median(self.uit_net), 1) if len(self.uit_net) == HERHAAL else None)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"laatste": self.laatste, "dag": self.dag, "rondes_dag": self.rondes_dag}
+        return {"laatste": self.laatste, "dag": self.dag, "rondes_dag": self.rondes_dag, "beurt": dict(self.beurt)}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> "Proefstap":
         p = cls()
         d = d or {}
         p.laatste, p.dag, p.rondes_dag = d.get("laatste"), d.get("dag"), int(d.get("rondes_dag") or 0)
+        p.beurt = {str(k): float(v) for k, v in (d.get("beurt") or {}).items()}
         return p

@@ -10,7 +10,7 @@ Kind 4: nothing is ever written.
 
 Option texts are the ones the profile knows when the entity offers them, else the ones the entity itself offers that say what is meant (``profielen.propose_options``); no text is invented: when no option
 fits nothing is written for that step. A power number whose unit is kW gets the power in kW. A value is cut to the ``min`` and ``max`` of the number. Never written to a unit that cannot be steered
-(``can_steer``). Nothing is written faster than the kind allows (``profielen.KINDS``), except a stop: that always goes through.
+(``can_steer``). Nothing is written faster than the round of the regulation and never faster than the battery may have (``profielen.Tempo``), except a stop or another direction: those always go through.
 """
 from __future__ import annotations
 
@@ -27,7 +27,8 @@ WRITE_DIFF_W = 20.0  # a power is only rewritten when it differs by more than th
 DURATION_MIN = 10  # minutes of a forced charge or discharge by an action: it ends by itself, so a lost connection hands the battery back
 REFRESH_FRACTION = 0.7  # an action with a duration is repeated after this part of the duration
 ACTION_SERVICES = frozenset({"huawei_solar.forcible_charge", "huawei_solar.forcible_discharge", "huawei_solar.forcible_charge_soc", "huawei_solar.forcible_discharge_soc", "huawei_solar.stop_forcible_charge", profielen.PASSIVE_SERVICE})  # the actions Pro may call 
-PASSIVE_S = 300  # seconds of a forced power by the action of the Marstek integration: it ends by itself; sent again after half of it
+PASSIVE_S = 300  # seconds of a forced power by the action of the Marstek integration: it ends by itself; sent again after ``PASSIVE_WEER_S``
+PASSIVE_WEER_S = 180  # three rounds of a minute: together with a step of the regulator, not in between (1.2.1; was 150)
 PHASE_ROLES = ("ctl_setpoint_l2_w", "ctl_setpoint_l3_w")
 StateGetter = Callable[[str], "str | None"]
 AttrGetter = Callable[[str], "dict[str, Any]"]
@@ -50,10 +51,19 @@ class Memo:
     action: str = ""
     power_w: float = 0.0
     mode_ts: float = 0.0  # when the work mode was last changed (kind 3: only per quarter)
+    tempo_s: float | None = None  # the control round of this moment, the pace of the writes too (set by the engine before each step; 0 = as fast as this battery may: a test step)
+    grens: frozenset[int] = frozenset()  # the limits that were hit and are not answered by a write yet: -1 = less from the grid (peak, phase), 1 = less to the grid (feed-in, phase)
+    haast: bool = False  # the write that is due now gives relief at such a limit: it never waits longer than in 1.2.0 (``grens_s``)
 
     def commit(self, action: str, power_w: float, now: float) -> None:
         """Note what was written: called only AFTER the writes were really sent (a write that failed or was dropped is not noted, so it is tried again)."""
         self.ts, self.action, self.power_w, self.mode_ts = now, action, abs(float(power_w)), now
+        self.grens, self.haast = frozenset(), False
+
+    @property
+    def signed_w(self) -> float:
+        """What was written last (W, + = charge)."""
+        return self.power_w * {"charge": 1.0, "discharge": -1.0}.get(self.action, 0.0)
 
 
 def num(v: Any) -> float | None:
@@ -65,6 +75,17 @@ def num(v: Any) -> float | None:
 
 def kind_of(ext: Any) -> dict[str, Any]:
     return profielen.KINDS[ext.soort]
+
+
+def min_interval_s(ext: Any, memo: Memo | None = None) -> float | None:
+    """The shortest time between two writes to one unit: the round of the regulation (with another pace the regulator counts on while nothing happens, and swings), never under the fastest pace of this battery.
+    A battery that only gets a work mode keeps its quarter of an hour. Relief at a limit waits no longer than it did in 1.2.0. None: never written."""
+    t = profielen.tempo(ext)
+    if t is None:
+        return None
+    if memo is not None and memo.haast:
+        return min(t.min_s, float(kind_of(ext)["grens_s"]))
+    return t.min_s if not t.mee else max(t.start_s if memo is None or memo.tempo_s is None else memo.tempo_s, t.min_s)
 
 
 def can_steer(ext: Any) -> bool:
@@ -183,10 +204,10 @@ class _Ctx:
 
 
 def _too_soon(ext: Any, memo: Memo | None, now: float, action: str) -> bool:
-    """Pace: not faster than the kind allows. A stop always goes through."""
+    """Pace: not faster than ``min_interval_s``. A stop always goes through."""
     if memo is None or action == "stop" or not memo.ts:
         return False
-    gap = kind_of(ext)["min_interval_s"]
+    gap = min_interval_s(ext, memo)
     return gap is not None and now - memo.ts < gap
 
 
@@ -228,6 +249,8 @@ def _mode_changes(ext: Any, ctx: _Ctx, action: str) -> bool:
         eid = ext.ctl["ctl_direction"]
         opt = pick_option(ext, action, ctx.options(eid))
         return opt is not None and ctx.state(eid) != opt
+    if ext.schrijfwijze == "instelpunt" and action != "stop":  # (1.2.1) one signed number: the direction is what Pro wrote last
+        return ctx.memo is not None and ctx.memo.action not in ("", action)
     return False
 
 
@@ -269,7 +292,7 @@ def _workmode(ctx: _Ctx, action: str, p: float, memo: Memo | None, now: float) -
     """Work mode and limits: the mode only per quarter (a change of mode is slow), the limits with it; a stop is a hold and always goes through."""
     ext = ctx.ext
     what = {"charge": "charge", "discharge": "discharge", "stop": "stop"}[action]
-    if memo is not None and action != "stop" and memo.mode_ts and now - memo.mode_ts < kind_of(ext)["min_interval_s"] and memo.action == action:
+    if memo is not None and action != "stop" and memo.mode_ts and now - memo.mode_ts < (min_interval_s(ext, memo) or 0.0) and memo.action == action:
         return []
     ctx.select("ctl_work_mode", what)
     if action == "charge":
@@ -287,7 +310,7 @@ def _action_writes(key: str, ext: Any, action: str, p: float, now: float, memo: 
         return []
     dom, name = svc.split(".", 1)
     if svc == profielen.PASSIVE_SERVICE:  # one action for charge, discharge and rest (0 W); negative = charge; repeated before it runs out, also at rest
-        if memo is not None and memo.ts and memo.action == action and (now - memo.ts < kind_of(ext)["min_interval_s"] or (abs(memo.power_w - p) <= WRITE_DIFF_W and now - memo.ts < PASSIVE_S / 2)):
+        if memo is not None and memo.ts and memo.action == action and (now - memo.ts < (min_interval_s(ext, memo) or 0.0) or (abs(memo.power_w - p) <= WRITE_DIFF_W and now - memo.ts < PASSIVE_WEER_S)):
             return []
         return [Write(dev, dom, name, {"power": int(round(-p if action == "charge" else p)), "duration": PASSIVE_S}, why)]
     if memo is not None:
@@ -296,7 +319,7 @@ def _action_writes(key: str, ext: Any, action: str, p: float, now: float, memo: 
                 return []  # already stopped by Pro: do not repeat the action
         elif memo.action == action and abs(memo.power_w - p) <= WRITE_DIFF_W and memo.ts and now - memo.ts < DURATION_MIN * 60 * REFRESH_FRACTION:
             return []
-        elif memo.ts and now - memo.ts < kind_of(ext)["min_interval_s"] and memo.action == action:
+        elif memo.ts and now - memo.ts < (min_interval_s(ext, memo) or 0.0) and memo.action == action:
             return []
     data: dict[str, Any] = {} if action == "stop" else {"duration": DURATION_MIN, "power": int(round(p))}
     return [Write(dev, dom, name, data, why)]
@@ -335,7 +358,12 @@ def release_writes(key: str, ext: Any, state: StateGetter, attrs: AttrGetter | N
     return ctx.out
 
 
-def pace_view(ext: Any) -> dict[str, Any]:
-    """What the screens show of the way a unit is regulated: the kind, how fast it reacts (design value) and whether Nul op de Meter can regulate per second or only per quarter."""
-    k = kind_of(ext)
-    return {"soort": ext.soort, "reactie_s": k["reactie_s"], "min_interval_s": k["min_interval_s"], "per_seconde": k["per_seconde"], "bron": k["bron"]}
+def pace_view(ext: Any, ronde_s: float = 5.0, gemeten_s: float | None = None) -> dict[str, Any]:
+    """What the screens show of the way a unit is regulated: the kind, how fast it reacts (``bron``: "gemeten", else a design value) and how often Pro really adjusts it (``elke_s``: the control round, a quarter
+    of an hour for a work mode). ``ext`` None: a Marstek over RS485 (ESPHome) or MQTT."""
+    k = profielen.KINDS[profielen.KIND_SETPOINT] if ext is None else kind_of(ext)
+    t = profielen.tempo(ext)
+    elke = float(ronde_s) if ext is None else None if t is None else t.min_s if not t.mee else max(float(ronde_s), t.min_s)
+    reactie = t.start_s if t is not None and ext.profiel == profielen.MARSTEK_TCP else k["reactie_s"]
+    return {"soort": profielen.KIND_SETPOINT if ext is None else ext.soort, "reactie_s": reactie if gemeten_s is None else gemeten_s, "min_interval_s": None if t is None else t.min_s, "per_seconde": k["per_seconde"],
+            "bron": k["bron"] if gemeten_s is None else "gemeten", "elke_s": elke}

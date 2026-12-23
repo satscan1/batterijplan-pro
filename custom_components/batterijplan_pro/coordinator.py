@@ -507,8 +507,13 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self._hbstore.async_save(self.herstel.to_dict())  # before the first write: a crash right after it still has what the user had
             self._own_actions(eng, cmds)
             sent: list[Any] = []
+            gevraagd = {c.unit for c in cmds if c.unit}
+            eng.vraag_noteren(gevraagd, now)
             n_sent = await actuator.async_send(self.hass, cmds, self._allowed_control(), steering=True, context=ctx, done=sent)
             self._note_failed(cmds, sent, now)
+            for key in gevraagd - {c.unit for c in sent}:
+                if eng.nr.tempos.get(key) is not None:
+                    eng.nr.vraag_terug(key)
             for c in cmds:  # (13-12-2026, issue 18) what was not sent is not expected either: the battery still shows the earlier value
                 if c not in sent:
                     if had[c.entity_id] is None:
@@ -1240,6 +1245,12 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return platform
         return f"{naam} ({platform})"
 
+    def _tempo_van(self, u: Any) -> dict[str, Any]:
+        """How often Pro adjusts this unit and how fast it reacts (measured, else estimated), for the screens."""
+        eng = self.engine
+        rm = eng.nr.reactie.get(u.key)
+        return aansturing.pace_view(u.ext, eng.tempo_van(u.ext), rm.reactie_s(time.time()) if rm is not None else None)
+
     def profiles_view(self, bats: list[batteries.Found]) -> dict[str, Any]:
         """What the screens need of the battery profiles (klus G): per battery found the profile with the source of every field, how Pro steers it and whether it can, the anonymous message for a new device,
         the list of profiles to choose from, the devices the user added and the simulation. Shown only; nothing here writes."""
@@ -1268,12 +1279,14 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if u.key in UNIT_KEYS:  # "vul in": the numbers of this unit's own settings (0 = automatic), the same ones as in the settings per battery
                     row["invul"] = {f_: f"number.{DOMAIN}_{unit_opt(u.key, o)}" for f_, o in (("capacity_kwh", "capaciteit_kwh"), ("max_charge_w", "max_laden_w"), ("max_discharge_w", "max_ontladen_w"))}
             if u is not None and u.ext is not None:
-                row.update({"tempo": aansturing.pace_view(u.ext), "kan_sturen": aansturing.can_steer(u.ext), "reden_niet": aansturing.why_not(u.ext), "leverancier": u.ext.leverancier})
+                row.update({"tempo": self._tempo_van(u), "kan_sturen": aansturing.can_steer(u.ext), "reden_niet": aansturing.why_not(u.ext), "leverancier": u.ext.leverancier})
             elif u is not None:  # Marstek: written as before; without its four control entities only read (shown as "read only")
                 kan = bool(u.ctl_mode and u.ctl_action and u.ctl_charge_w and u.ctl_discharge_w)
-                row.update({"tempo": {"soort": 1, "reactie_s": profielen.KINDS[1]["reactie_s"], "min_interval_s": profielen.KINDS[1]["min_interval_s"], "per_seconde": True, "bron": "ontwerp"}, "kan_sturen": kan, "reden_niet": "" if kan else "entiteiten_ontbreken", "leverancier": False})
+                row.update({"tempo": self._tempo_van(u), "kan_sturen": kan, "reden_niet": "" if kan else "entiteiten_ontbreken", "leverancier": False})
                 if u.gevonden and getattr(f, "vermogen_bron", None) == "alt":  # a power entity whose sign is not certain: the user sees the present reading and can turn it round
                     row["vermogen_teken"] = "-laden" if u.power_sign < 0 else "+laden"
+            if row.get("tempo") and not row.get("kan_sturen"):
+                row["tempo"]["elke_s"] = None  # Pro cannot steer it: no pace to show
             if row.get("reden_niet") == "instelpunt_ontbreekt" and f.via and f.profiel == profielen.HUB_KEY:
                 row["reden_niet"] = "stapel"  # a battery in a stack: only the master can be steered
             if row.get("reden_niet") in ("entiteiten_ontbreken", "instelpunt_ontbreekt") and (off := self._besturing_uit(f.device_id)):
@@ -1963,14 +1976,21 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             w = float(new.state)
         except (TypeError, ValueError):
+            old = event.data.get("old_state")
+            if new.state in ("unavailable", "unknown") and old is not None and old.state not in ("unavailable", "unknown"):
+                for u in getattr(eng.adapter, "units", ()):
+                    if eid in (battery.power_ids(u) or [u.soc]):
+                        eng.nr.weg(time.time(), u.key)
             return
         ts = _ts(new)
         if eid in eng.sources.net_ids():
             eng.nr.meter(ts, w)
             return
         for u in getattr(eng.adapter, "units", ()):
-            if u.power == eid and (u.ext is None or u.ext.profiel == profielen.MARSTEK_TCP):
-                eng.nr.meting(u.key, ts, w)
+            if eid in battery.power_ids(u):
+                v = w * u.power_sign if u.ext is None else battery.ext_power(u, self._state, self._attrs)  # (1.2.1) plus = charging, as the ask: a sensor that counts the other way round could never be measured
+                if v is not None:
+                    eng.nr.meting(u.key, ts, v)
                 return
 
     @callback
@@ -1984,10 +2004,16 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         eng = self.engine
         if eng is None or not eid:
             return
+        ext = eng.exts()
+        tcp = {k for k, e in ext.items() if e.profiel == profielen.MARSTEK_TCP}
         for key, ctl in eng.control_map().items():
+            if key in ext and (self._steering or key not in tcp):  # while Pro steers, its own order is noted just before it is sent (``vraag_noteren``): the entity itself can be late
+                continue
+            if key in tcp:  # (1.2.1) over Modbus TCP the same three entities have another role name: until 1.2.0 their asks never reached the measurement
+                ctl = {r: ctl.get(f"ctl_{r}") for r in ("action", "charge_w", "discharge_w")}
             if eid not in (ctl.get("action"), ctl.get("charge_w"), ctl.get("discharge_w")):
                 continue
-            act = self._state(ctl.get("action") or "")
+            act = str(self._state(ctl.get("action") or "") or "").lower()
             num = lambda e: float(self._state(e) or 0) if e else 0.0  # noqa: E731
             try:
                 w = num(ctl.get("charge_w")) if act == "charge" else -num(ctl.get("discharge_w")) if act == "discharge" else 0.0
@@ -2002,7 +2028,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if eng is None or not self._steering or self._fast_busy or not eng.nom_meter():
             return
         now = time.monotonic()
-        if now - self._fast_last >= eng.nom_ronde() - 0.3:
+        if now - self._fast_last >= eng.nom_ronde() - 0.3 or (now - self._fast_last >= FAST_MIN_S and eng.nom_klaar(time.time())):
             self._fast_busy, self._fast_last = True, now
             await self._fast_control()
 
@@ -2015,9 +2041,9 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         net = sorted(eng.sources.net_ids())
         e = ent.async_get(net[0]) if net else None
         eng.nr.platform = e.platform if e is not None else None
+        eng.koppelingen()
         zien: dict[str, str | None] = {}
         for u in getattr(eng.adapter, "units", ()):
-            eng.nr.koppeling[u.key] = "modbus" if (u.ext is None or u.ext.profiel == profielen.MARSTEK_TCP) else "cloud"  # Marstek over RS485 and  are fast; an integration of another brand may go through an app or cloud: cautious until measured
             d = dev.async_get(u.device_id) if getattr(u, "device_id", None) else None
             if d is None:
                 pe = ent.async_get(u.power) if u.power else None

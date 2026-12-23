@@ -198,6 +198,16 @@ def ext_power(u: "UnitSpec", state: StateGetter, attrs: "AttrGetter | None") -> 
     return None if v is None else v * e.power_sign
 
 
+def power_ids(u: "UnitSpec") -> list[str]:
+    """The entities that hold the power of a unit Pro can use (none when the unit reports no power or its sign is unknown)."""
+    e = u.ext
+    if e is None:
+        return [u.power] if u.power else []
+    if e.power_charge or e.power_discharge:
+        return [e.power_charge, e.power_discharge] if e.power_charge and e.power_discharge else []
+    return [u.power] if u.power and e.power_sign else []
+
+
 def number(state: StateGetter, entity_id: str | None) -> float | None:
     """State of an entity as a number; None when missing, unknown, unavailable or not numeric."""
     if not entity_id:
