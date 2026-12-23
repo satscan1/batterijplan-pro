@@ -29,12 +29,6 @@ The amounts in the picture are sample figures.
 
 Each screen is explained in [02 · The screen](docs/02-screen.md).
 
-**Settings: one tile per subject**
-
-Nine tiles, a search field and only the lines that apply to you. Every tile shows at a glance how things stand, and the line at the top says whether your installation is in order.
-
-<p align="center"><img src="docs/screenshots/en/02-basis.webp" width="95%" alt="Settings in nine tiles"></p>
-
 <p align="center"><img src="docs/infographic-en.webp" width="100%" alt="Batterijplan Pro in ten points"></p>
 
 ## What it does
@@ -52,6 +46,10 @@ Nine tiles, a search field and only the lines that apply to you. Every tile show
 - **Together with other SatScan apps.** Via the EMS with EV-Control Pro and Battery Capacity Pro. Without those apps Pro works entirely on its own.
 
 **Other screens**
+
+**Settings.** Nine tiles, a search field and only the lines that apply to you. Every tile shows at a glance how things stand, and the line at the top says whether your installation is in order.
+
+<p align="center"><img src="docs/screenshots/en/02-basis.webp" width="95%" alt="Settings in nine tiles"></p>
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Contract and prices"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Settings, model and version per battery"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
 

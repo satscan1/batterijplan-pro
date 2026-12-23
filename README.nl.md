@@ -29,12 +29,6 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 
 De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
-**Instellingen: één tegel per onderwerp**
-
-Negen tegels, een zoekveld en alleen de regels die voor jou gelden. Op elke tegel zie je meteen hoe het ervoor staat, en bovenaan of je installatie in orde is.
-
-<p align="center"><img src="docs/screenshots/nl/02-basis.webp" width="95%" alt="Instellingen in negen tegels"></p>
-
 <p align="center"><img src="docs/infographic-nl.webp" width="100%" alt="Batterijplan Pro in tien punten"></p>
 
 ## Wat Batterijplan Pro doet
@@ -52,6 +46,10 @@ Negen tegels, een zoekveld en alleen de regels die voor jou gelden. Op elke tege
 - **Samen met andere SatScan-apps.** Via EMS met EV-Control Pro en Battery Capacity Pro. Zonder die apps werkt Pro volledig zelfstandig.
 
 **Andere schermen**
+
+**Instellingen.** Negen tegels, een zoekveld en alleen de regels die voor jou gelden. Op elke tegel zie je meteen hoe het ervoor staat, en bovenaan of je installatie in orde is.
+
+<p align="center"><img src="docs/screenshots/nl/02-basis.webp" width="95%" alt="Instellingen in negen tegels"></p>
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Contract en prijzen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Instellingen, model en versie per batterij"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
 

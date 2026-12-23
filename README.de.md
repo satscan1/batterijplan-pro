@@ -29,12 +29,6 @@ Die Beträge im Bild sind Beispielwerte.
 
 Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
-**Einstellungen: eine Kachel pro Thema**
-
-Neun Kacheln, ein Suchfeld und nur die Zeilen, die für dich gelten. Auf jeder Kachel siehst du sofort, wie es steht, und ganz oben, ob deine Installation in Ordnung ist.
-
-<p align="center"><img src="docs/screenshots/de/02-basis.webp" width="95%" alt="Einstellungen in neun Kacheln"></p>
-
 <p align="center"><img src="docs/infographic-de.webp" width="100%" alt="Batterijplan Pro in zehn Punkten"></p>
 
 ## Was Batterijplan Pro tut
@@ -52,6 +46,10 @@ Neun Kacheln, ein Suchfeld und nur die Zeilen, die für dich gelten. Auf jeder K
 - **Mit anderen SatScan-Apps.** Über das EMS mit EV-Control Pro und Battery Capacity Pro. Ohne diese Apps arbeitet Pro völlig selbstständig.
 
 **Weitere Ansichten**
+
+**Einstellungen.** Neun Kacheln, ein Suchfeld und nur die Zeilen, die für dich gelten. Auf jeder Kachel siehst du sofort, wie es steht, und ganz oben, ob deine Installation in Ordnung ist.
+
+<p align="center"><img src="docs/screenshots/de/02-basis.webp" width="95%" alt="Einstellungen in neun Kacheln"></p>
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Vertrag und Preise"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Einstellungen, Modell und Version je Batterie"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
 
