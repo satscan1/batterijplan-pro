@@ -10,6 +10,8 @@
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
+✨ **[Wat maakt Pro zo bijzonder?](docs/why-pro.nl.md)** Lees de zes kenmerken →
+
 <p align="center"><img src="docs/screenshots/nl/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: het hoofdscherm met nummers"></p>
 
 De bedragen in het plaatje zijn voorbeeldcijfers.
@@ -100,6 +102,7 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 
 | | |
 |---|---|
+| [Wat maakt Pro zo bijzonder?](docs/why-pro.nl.md) | De zes kenmerken van Pro |
 | [01 · Installatie](docs/01-installation.nl.md) | Wat je nodig hebt, installeren, de eerste dagen |
 | [02 · Het scherm](docs/02-screen.nl.md) | Wat elk scherm laat zien en wat je doet |
 | [03 · Hoe het werkt](docs/03-how-it-works.nl.md) | Het plan, slijtage, meer batterijen, leren, veiligheid |

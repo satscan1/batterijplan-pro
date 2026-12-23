@@ -10,6 +10,8 @@
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
+✨ **[Was macht Pro so besonders?](docs/why-pro.de.md)** Lies die sechs Merkmale →
+
 <p align="center"><img src="docs/screenshots/de/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: die Hauptansicht mit Nummern"></p>
 
 Die Beträge im Bild sind Beispielwerte.
@@ -100,6 +102,7 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 
 | | |
 |---|---|
+| [Was macht Pro so besonders?](docs/why-pro.de.md) | Die sechs Merkmale von Pro |
 | [01 · Installation](docs/01-installation.de.md) | Was du brauchst, installieren, die ersten Tage |
 | [02 · Die Ansichten](docs/02-screen.de.md) | Was jede Ansicht zeigt und was du tust |
 | [03 · So funktioniert es](docs/03-how-it-works.de.md) | Der Plan, Verschleiß, mehrere Speicher, Lernen, Sicherheit |

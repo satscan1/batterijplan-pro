@@ -10,6 +10,8 @@
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
+✨ **[What makes Pro so special?](docs/why-pro.md)** Read the six features →
+
 <p align="center"><img src="docs/screenshots/en/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: the main screen with numbers"></p>
 
 The amounts in the picture are sample figures.
@@ -100,6 +102,7 @@ Details and what you need: [01 · Installation](docs/01-installation.md).
 
 | | |
 |---|---|
+| [What makes Pro so special?](docs/why-pro.md) | The six features of Pro |
 | [01 · Installation](docs/01-installation.md) | What you need, installing, the first days |
 | [02 · The screen](docs/02-screen.md) | What every screen shows and what you do |
 | [03 · How it works](docs/03-how-it-works.md) | The plan, wear, several batteries, learning, safety |
