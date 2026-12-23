@@ -22,7 +22,7 @@
     "lz": "Hoogste kwartier alleen net",
     "fl": "Gemiddelde dat Fluvius rekent (laatste 12 maandpieken, elke maand minstens {min} kW): met batterij {g} kW; alleen net {z} kW (over {nz} {mnd}).",
     "fl2": "Met batterij is dat ongeveer € {k} per jaar capaciteitstarief. De batterij scheelt ongeveer € {b} per jaar (verschil in kW × € {t} per kW per jaar).",
-    "uitleg": "Maandpiek = het hoogste kwartiergemiddelde van je netafname in die maand. Alleen net = netafname + ontladen − laden, met dezelfde kwartierberekening. Besparing per maand = verschil in kW × tarief / 12; beide pieken tellen minstens 2,5 kW. ▲ = hoger dan de maand ervoor, ▼ = lager.",
+    "uitleg": "De maandpiek is het kwartier waarin je die maand het meeste stroom van het net haalde. Alleen net is wat die piek zonder je batterijen was geweest. Voorbeeld: een piek die 2 kW lager is, scheelt bij € 50 per kW per jaar ongeveer € 8 per maand. Een piek telt altijd voor minstens 2,5 kW. ▲ is hoger dan de maand ervoor, ▼ is lager.",
     "maand1": "maand",
     "maand2": "maanden"
   },
@@ -44,7 +44,7 @@
     "lz": "Highest quarter grid only",
     "fl": "Average Fluvius calculates (last 12 monthly peaks, each month at least {min} kW): with battery {g} kW; grid only {z} kW (over {nz} {mnd}).",
     "fl2": "With the battery that is about € {k} per year capacity tariff. The battery saves about € {b} per year (difference in kW × € {t} per kW per year).",
-    "uitleg": "Monthly peak = the highest quarter-hour average of your grid import in that month. Grid only = grid import + discharge − charge, with the same quarter calculation. Saving per month = difference in kW × tariff / 12; both peaks count at least 2.5 kW. ▲ = higher than the month before, ▼ = lower.",
+    "uitleg": "The monthly peak is the quarter in which you took the most power from the grid that month. Grid only is what that peak would have been without your batteries. Example: a peak that is 2 kW lower saves about € 8 per month at € 50 per kW per year. A peak always counts for at least 2.5 kW. ▲ is higher than the month before, ▼ is lower.",
     "maand1": "month",
     "maand2": "months"
   },
@@ -66,7 +66,7 @@
     "lz": "Höchste Viertelstunde nur Netz",
     "fl": "Durchschnitt, den Fluvius rechnet (letzte 12 Monatsspitzen, jeder Monat mindestens {min} kW): mit Batterie {g} kW; nur Netz {z} kW (über {nz} {mnd}).",
     "fl2": "Mit Batterie sind das etwa € {k} pro Jahr Kapazitätstarif. Die Batterie spart etwa € {b} pro Jahr (Unterschied in kW × € {t} pro kW und Jahr).",
-    "uitleg": "Monatsspitze = der höchste Viertelstundenmittelwert deines Netzbezugs in diesem Monat. Nur Netz = Netzbezug + Entladen − Laden, mit derselben Viertelstundenberechnung. Ersparnis pro Monat = Unterschied in kW × Tarif / 12; beide Spitzen zählen mindestens 2,5 kW. ▲ = höher als der Monat davor, ▼ = niedriger.",
+    "uitleg": "Die Monatsspitze ist die Viertelstunde, in der du in dem Monat am meisten Strom aus dem Netz geholt hast. Nur Netz ist, was diese Spitze ohne deine Batterien gewesen wäre. Beispiel: eine Spitze, die 2 kW niedriger ist, spart bei 50 € je kW und Jahr etwa 8 € im Monat. Eine Spitze zählt immer für mindestens 2,5 kW. ▲ ist höher als im Monat davor, ▼ ist niedriger.",
     "maand1": "Monat",
     "maand2": "Monate"
   }
@@ -74,23 +74,23 @@
   // Kleuren zoals de capaciteitskaart: paars = wat nodig is/was, geel = grens, groen = ruimte
   var PAARS = '#8B5CF6', GEEL = '#F59E0B', GROEN = '#22C55E', ROOD = '#EF4444';
   var CSS = ':host{display:block}.kop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}' +
-    '.titel{font-size:18px;font-weight:600;color:var(--primary-text-color,#fff)}' +
+    '.titel{font-size:18px;font-weight:600;color:var(--bpp-tekst,var(--primary-text-color,#fff))}' +
     '.exp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#f59e0b;border:1px solid #f59e0b;border-radius:10px;padding:1px 8px}' +
-    '.sub{font-size:12.5px;color:var(--secondary-text-color,#9ca3af);margin:2px 0 8px}' +
-    '.leg{display:flex;gap:16px;font-size:12px;color:var(--secondary-text-color,#9ca3af);margin:4px 0 8px;flex-wrap:wrap}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}' +
-    '.tekst{font-size:13px;line-height:1.5;color:var(--primary-text-color,#fff);margin:6px 0}' +
-    '.ptit{margin-top:14px;font-weight:600;color:var(--primary-text-color,#fff)}' +
-    'table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px;color:var(--primary-text-color,#fff)}' +
+    '.sub{font-size:12.5px;color:var(--bpp-gedempt,var(--secondary-text-color,#9ca3af));margin:2px 0 8px}' +
+    '.leg{display:flex;gap:16px;font-size:12px;color:var(--bpp-gedempt,var(--secondary-text-color,#9ca3af));margin:4px 0 8px;flex-wrap:wrap}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}' +
+    '.tekst{font-size:13px;line-height:1.5;color:var(--bpp-tekst,var(--primary-text-color,#fff));margin:6px 0}' +
+    '.ptit{margin-top:14px;font-weight:600;color:var(--bpp-tekst,var(--primary-text-color,#fff))}' +
+    'table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px;color:var(--bpp-tekst,var(--primary-text-color,#fff))}' +
     'th,td{padding:5px 8px;border-bottom:1px solid #ffffff14;text-align:right;font-weight:400}th:first-child,td:first-child{text-align:center;width:28px}' +
-    'td.m,th.m{text-align:left}tr.hd th{font-size:11.5px;color:var(--secondary-text-color,#9ca3af)}tr.nu td{font-weight:600}' +
+    'td.m,th.m{text-align:left}tr.hd th{font-size:11.5px;color:var(--bpp-gedempt,var(--secondary-text-color,#9ca3af))}tr.nu td{font-weight:600}' +
     '.up{color:#f59e0b}.down{color:#22c55e}' +
-    '.voet{font-size:11.5px;line-height:1.5;color:var(--secondary-text-color,#9ca3af);border-top:1px solid #ffffff14;margin-top:10px;padding-top:8px}' +
-    '.fl{font-size:13px;line-height:1.55;color:var(--primary-text-color,#fff);margin-top:10px}' +
+    '.voet{font-size:11.5px;line-height:1.5;color:var(--bpp-gedempt,var(--secondary-text-color,#9ca3af));border-top:1px solid #ffffff14;margin-top:10px;padding-top:8px}' +
+    '.fl{font-size:13px;line-height:1.55;color:var(--bpp-tekst,var(--primary-text-color,#fff));margin-top:10px}' +
     '.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0}' +
-    '.box{background:#ffffff0d;border-radius:12px;padding:10px 12px}.box b{display:block;font-size:22px;color:var(--primary-text-color,#fff)}' +
-    '.box span{font-size:11.5px;color:var(--secondary-text-color,#9ca3af)}' +
+    '.box{background:#ffffff0d;border-radius:12px;padding:10px 12px}.box b{display:block;font-size:22px;color:var(--bpp-tekst,var(--primary-text-color,#fff))}' +
+    '.box span{font-size:11.5px;color:var(--bpp-gedempt,var(--secondary-text-color,#9ca3af))}' +
     '.bar{height:8px;border-radius:4px;background:#ffffff14;margin:4px 0 10px;overflow:hidden}.bar i{display:block;height:100%}' +
-    '.bl{font-size:12px;color:var(--secondary-text-color,#9ca3af);display:flex;justify-content:space-between}';
+    '.bl{font-size:12px;color:var(--bpp-gedempt,var(--secondary-text-color,#9ca3af));display:flex;justify-content:space-between}';
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fill(s, o) { return s.replace(/\{(\w+)\}/g, function (m, k) { return o[k] !== undefined ? o[k] : m; }); }
 
@@ -197,7 +197,7 @@
       var sig = (s ? s.last_updated + s.state : '-') + '|' + extra + '|' + this._lng();
       if (sig === this._sig) return;
       this._sig = sig;
-      this.shadowRoot.innerHTML = '<style>' + CSS + '</style><ha-card>' + this._body(s, h) + '</ha-card>';
+      this.shadowRoot.innerHTML = '<style>' + CSS + '</style><style>ha-card{background:var(--bpp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--bpp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--bpp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card>' + this._body(s, h) + '</ha-card>';
     }
     _kop(titel, sub) {
       return '<div class="kop"><span class="titel">' + esc(titel) + '</span></div><div class="sub">' + esc(sub) + '</div>';

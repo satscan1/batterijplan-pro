@@ -67,11 +67,11 @@
     }
     _geld(v) {
       var t = this._t();
-      if (v === null || v === undefined || !isFinite(v)) return { tx: '–', kl: 'var(--secondary-text-color)' };
+      if (v === null || v === undefined || !isFinite(v)) return { tx: '–', kl: 'var(--bpp-gedempt,var(--secondary-text-color))' };
       var f = function (x) { return Math.abs(x).toLocaleString(t.loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
       if (v > 0.005) return { tx: '+ € ' + f(v), kl: GROEN };
       if (v < -0.005) return { tx: '– € ' + f(v), kl: ORANJE };
-      return { tx: '€ 0' + (0.5).toLocaleString(t.loc).charAt(1) + '00', kl: 'var(--secondary-text-color)' };
+      return { tx: '€ 0' + (0.5).toLocaleString(t.loc).charAt(1) + '00', kl: 'var(--bpp-gedempt,var(--secondary-text-color))' };
     }
     // Fixed contract (2.0.0-dev1): value of the battery today at your prices and the battery flows (self-consumption), no plan texts
     _renderVast(t, bespaard, a0) {
@@ -81,11 +81,11 @@
       var g = this._geld(bespaard);
       var blok = function (tx, kl, lab, sub) { return '<div class="b"><div class="g" style="color:' + kl + '">' + esc(tx) + '</div><div class="o">' + esc(lab) + '</div><div class="s">' + esc(sub) + '</div></div>'; };
       var datum = d0.toLocaleDateString(t.loc, { weekday: 'long', day: 'numeric', month: 'long' });
-      this.shadowRoot.innerHTML = '<style>ha-card{padding:12px 14px}.k{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-bottom:6px}.tt{font-size:16px;font-weight:600;color:var(--primary-text-color)}.dt{font-size:13px;color:var(--secondary-text-color)}' +
-        '.r{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media (max-width:560px){.r{grid-template-columns:1fr}}.b{border:1px solid rgba(148,163,184,.25);border-radius:10px;padding:8px 12px}.g{font-size:22px;line-height:1.2}.o{font-size:12px;color:var(--primary-text-color);margin-top:2px}.s{font-size:11px;color:var(--secondary-text-color)}.w{font-size:11.5px;line-height:1.5;color:var(--secondary-text-color);margin-top:10px}</style>' +
-        '<ha-card><div class="k"><span class="tt">' + esc(t.titel) + '</span><span class="dt">' + esc(datum) + ' · 00:00–24:00</span></div><div class="r">' +
-        blok(g.tx, g.kl, t.vWaarde, t.vWaardeSub) + blok(kw(huis), 'var(--primary-text-color)', t.vHuis, t.vHuisSub) +
-        blok(kw(zon) + ' · ' + kw(net), 'var(--primary-text-color)', t.vLaad, t.vLaadSub) + '</div><div class="w">' + esc(t.vNoot) + '</div></ha-card>';
+      this.shadowRoot.innerHTML = '<style>ha-card{padding:12px 14px}.k{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-bottom:6px}.tt{font-size:16px;font-weight:600;color:var(--bpp-tekst,var(--primary-text-color))}.dt{font-size:13px;color:var(--bpp-gedempt,var(--secondary-text-color))}' +
+        '.r{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media (max-width:560px){.r{grid-template-columns:1fr}}.b{border:1px solid rgba(148,163,184,.25);border-radius:10px;padding:8px 12px}.g{font-size:22px;line-height:1.2}.o{font-size:12px;color:var(--bpp-tekst,var(--primary-text-color));margin-top:2px}.s{font-size:11px;color:var(--bpp-gedempt,var(--secondary-text-color))}.w{font-size:11.5px;line-height:1.5;color:var(--bpp-gedempt,var(--secondary-text-color));margin-top:10px}</style>' +
+        '<style>ha-card{background:var(--bpp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--bpp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--bpp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class="k"><span class="tt">' + esc(t.titel) + '</span><span class="dt">' + esc(datum) + ' · 00:00–24:00</span></div><div class="r">' +
+        blok(g.tx, g.kl, t.vWaarde, t.vWaardeSub) + blok(kw(huis), 'var(--bpp-tekst,var(--primary-text-color))', t.vHuis, t.vHuisSub) +
+        blok(kw(zon) + ' · ' + kw(net), 'var(--bpp-tekst,var(--primary-text-color))', t.vLaad, t.vLaadSub) + '</div><div class="w">' + esc(t.vNoot) + '</div></ha-card>';
     }
     // PRO: where reality departs from what Nul op de Meter assumes, the card says so (the car charges, battery or measurement unknown, quarters missing)
     _aant(t) {
@@ -107,8 +107,8 @@
       var pct = (tot !== null && tot > 0.005 && bespaard !== null) ? Math.max(0, Math.min(100, Math.round(bespaard / tot * 100))) : null;
       var blok = function (g, lab, sub, groot) { return '<div class="b' + (groot ? ' t' : '') + '"><div class="g" style="color:' + g.kl + '">' + esc(g.tx) + '</div><div class="o">' + esc(lab) + '</div><div class="s">' + esc(sub) + '</div></div>'; };
       var d = new Date(); var datum = d.toLocaleDateString(t.loc, { weekday: 'long', day: 'numeric', month: 'long' });
-      var html = '<style>ha-card{padding:12px 14px}.k{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-bottom:6px}.tt{font-size:16px;font-weight:600;color:var(--primary-text-color)}.dt{font-size:13px;color:var(--secondary-text-color)}.r{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;text-align:center}.b{min-width:120px;padding:6px 4px}.g{font-size:26px;font-weight:600;line-height:1.2}.b.t .g{font-size:30px}.o{font-size:13px;color:var(--primary-text-color);margin-top:2px}.s{font-size:12px;color:var(--secondary-text-color)}.bar{height:6px;border-radius:3px;background:var(--divider-color,#444);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:' + GROEN + '}.w{font-size:12px;color:var(--secondary-text-color);margin-top:8px;text-align:center}</style>' +
-        '<ha-card><div class="k"><span class="tt">' + esc(t.titel) + '</span><span class="dt">' + esc(datum) + ' · 00:00–24:00</span></div>' +
+      var html = '<style>ha-card{padding:12px 14px}.k{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-bottom:6px}.tt{font-size:16px;font-weight:600;color:var(--bpp-tekst,var(--primary-text-color))}.dt{font-size:13px;color:var(--bpp-gedempt,var(--secondary-text-color))}.r{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;text-align:center}.b{min-width:120px;padding:6px 4px}.g{font-size:26px;font-weight:600;line-height:1.2}.b.t .g{font-size:30px}.o{font-size:13px;color:var(--bpp-tekst,var(--primary-text-color));margin-top:2px}.s{font-size:12px;color:var(--bpp-gedempt,var(--secondary-text-color))}.bar{height:6px;border-radius:3px;background:var(--bpp-lijn,var(--divider-color,#444));margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:' + GROEN + '}.w{font-size:12px;color:var(--bpp-gedempt,var(--secondary-text-color));margin-top:8px;text-align:center}</style>' +
+        '<style>ha-card{background:var(--bpp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--bpp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--bpp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class="k"><span class="tt">' + esc(t.titel) + '</span><span class="dt">' + esc(datum) + ' · 00:00–24:00</span></div>' +
         '<div class="r">' + blok(gB, t.bespaard, t.subB, false) + blok(gN, t.nog, t.subN, false) + blok(gT, t.totaal, t.subT, true) + '</div>' +
         (pct !== null ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
         (rest === null ? '<div class="w">' + esc(t.wacht) + '</div>' : '') + this._aant(t) + '</ha-card>';
