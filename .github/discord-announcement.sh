@@ -32,7 +32,7 @@ desc=""
 [ -n "$intro" ] && desc+="${intro}"$'\n'
 [ -n "$highlights" ] && desc+=$'\n'"${highlights}"$'\n'
 [ -n "$desc" ] || desc="${body:0:600}"$'\n'
-desc+=$'\n'"⬆ Update in HACS · [Release notes](${url})"
+desc+=$'\n'"⬆ Update in the Marketplace · [Release notes](${url})"
 
 jq -n --arg t "${title:0:256}" --arg d "${desc:0:4000}" --arg u "$url" --arg w "$when" --arg f "${bold:-$project $tag}" --arg l "$logo" --arg a "$avatar" '{
   username: "SatScan",
