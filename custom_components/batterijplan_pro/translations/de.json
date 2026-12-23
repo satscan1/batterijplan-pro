@@ -1,173 +1,6 @@
 {
   "config": {
     "step": {
-      "bronnen": {
-        "title": "Quellen",
-        "description": "Wähle die Leistungssensoren deiner Anlage. Pro liest sie nur.",
-        "data": {
-          "sensor_net": "Sensor Netzleistung (+ = Bezug)",
-          "sensor_zon": "Sensor Solarleistung (optional)",
-          "sensor_ev": "Sensor Ladestation (optional)",
-          "sensor_ev_aan": "Auto lädt: Ein/Aus-Sensor (optional; Hauptquelle, an = lädt)",
-          "sensor_zon_vandaag": "Sensor Solarprognose heute (optional)",
-          "sensor_zon_morgen": "Sensor Solarprognose morgen (optional)",
-          "sensor_net_eigen": "Eigener Netzsensor, Rückfall bei EMS-Ausfall (optional)",
-          "sensor_zon_eigen": "Eigener Solarsensor, Rückfall bei EMS-Ausfall (optional)",
-          "sensor_ev_eigen": "Eigener Ladestations-Sensor, Rückfall bei EMS-Ausfall (optional)"
-        }
-      },
-      "batterij": {
-        "title": "Batterie",
-        "description": "Pro steuert die Batterie nie, außer du wählst Steuern. Je Einheit eine eigene Zeile; 0 = aus den eigenen Entitäten der Einheit. Die Summe wird berechnet.",
-        "data": {
-          "rendement": "Wirkungsgrad hin und zurück",
-          "prijsverschil": "Entladen und Einspeisen ab einem Preisunterschied von mindestens (ct)",
-          "marge": "Sicherheitsmarge (kWh in Reserve)",
-          "minimale_reserve_kwh": "Mindestreserve (kWh, 0 = keine Reserve)",
-          "standaard_vermogen_w": "Leistung je Einheit ohne Limit-Entität",
-          "mt1_capaciteit_kwh": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt1_max_laden_w": "Batterie 1 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt1_max_ontladen_w": "Batterie 1 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt1_soc_min": "Batterie 1 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt1_soc_max": "Batterie 1 – höchster Ladestand (%, 0 = 100)",
-          "mt1_garantie_cycli": "Batterie 1 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt1_garantie_jaren": "Batterie 1 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt1_standby_w": "Batterie 1 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt1_rendement": "Batterie 1 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt2_capaciteit_kwh": "Batterie 2 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt2_max_laden_w": "Batterie 2 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt2_max_ontladen_w": "Batterie 2 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt2_soc_min": "Batterie 2 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt2_soc_max": "Batterie 2 – höchster Ladestand (%, 0 = 100)",
-          "mt2_garantie_cycli": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt2_garantie_jaren": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt2_standby_w": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt3_capaciteit_kwh": "Batterie 3 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt3_max_laden_w": "Batterie 3 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt3_max_ontladen_w": "Batterie 3 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt3_soc_min": "Batterie 3 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt3_soc_max": "Batterie 3 – höchster Ladestand (%, 0 = 100)",
-          "mt3_garantie_cycli": "Batterie 3 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt3_garantie_jaren": "Batterie 3 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt3_standby_w": "Batterie 3 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt3_rendement": "Batterie 3 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt4_capaciteit_kwh": "Batterie 4 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt4_max_laden_w": "Batterie 4 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt4_max_ontladen_w": "Batterie 4 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt4_soc_min": "Batterie 4 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt4_soc_max": "Batterie 4 – höchster Ladestand (%, 0 = 100)",
-          "mt4_garantie_cycli": "Batterie 4 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt4_garantie_jaren": "Batterie 4 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt4_standby_w": "Batterie 4 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt4_rendement": "Batterie 4 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt5_capaciteit_kwh": "Batterie 5 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt5_max_laden_w": "Batterie 5 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt5_max_ontladen_w": "Batterie 5 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt5_soc_min": "Batterie 5 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt5_soc_max": "Batterie 5 – höchster Ladestand (%, 0 = 100)",
-          "mt5_garantie_cycli": "Batterie 5 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt5_garantie_jaren": "Batterie 5 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt5_standby_w": "Batterie 5 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt5_rendement": "Batterie 5 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt6_capaciteit_kwh": "Batterie 6 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt6_max_laden_w": "Batterie 6 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt6_max_ontladen_w": "Batterie 6 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt6_soc_min": "Batterie 6 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt6_soc_max": "Batterie 6 – höchster Ladestand (%, 0 = 100)",
-          "mt6_garantie_cycli": "Batterie 6 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt6_garantie_jaren": "Batterie 6 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt6_standby_w": "Batterie 6 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt6_rendement": "Batterie 6 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt7_capaciteit_kwh": "Batterie 7 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt7_max_laden_w": "Batterie 7 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt7_max_ontladen_w": "Batterie 7 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt7_soc_min": "Batterie 7 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt7_soc_max": "Batterie 7 – höchster Ladestand (%, 0 = 100)",
-          "mt7_garantie_cycli": "Batterie 7 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt7_garantie_jaren": "Batterie 7 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt7_standby_w": "Batterie 7 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt7_rendement": "Batterie 7 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt8_capaciteit_kwh": "Batterie 8 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt8_max_laden_w": "Batterie 8 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt8_max_ontladen_w": "Batterie 8 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt8_soc_min": "Batterie 8 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt8_soc_max": "Batterie 8 – höchster Ladestand (%, 0 = 100)",
-          "mt8_garantie_cycli": "Batterie 8 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt8_garantie_jaren": "Batterie 8 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt8_standby_w": "Batterie 8 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt8_rendement": "Batterie 8 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt9_capaciteit_kwh": "Batterie 9 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt9_max_laden_w": "Batterie 9 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt9_max_ontladen_w": "Batterie 9 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt9_soc_min": "Batterie 9 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt9_soc_max": "Batterie 9 – höchster Ladestand (%, 0 = 100)",
-          "mt9_garantie_cycli": "Batterie 9 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt9_garantie_jaren": "Batterie 9 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt9_standby_w": "Batterie 9 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt9_rendement": "Batterie 9 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
-        }
-      },
-      "contract": {
-        "title": "Vertrag",
-        "description": "Fest oder dynamisch. Das Land kommt aus Home Assistant.",
-        "data": {
-          "contract_soort": "Vertrag",
-          "vlaanderen": "Flämischer Kapazitätstarif",
-          "contract_start": "Startdatum des Energievertrags (TT.MM.JJJJ, leer = unbekannt)"
-        }
-      },
-      "vast": {
-        "title": "Festvertrag",
-        "description": "Ein- oder Zweitarif und was du für Einspeisung bekommst.",
-        "data": {
-          "tarief": "Tarif",
-          "terugleverprijs_vast": "Einspeisevergütung (EUR/kWh)"
-        }
-      },
-      "vast_enkel": {
-        "title": "Fester Preis",
-        "description": "Dein Preis je kWh inklusive MwSt.",
-        "data": {
-          "prijs_vast": "Preis je kWh"
-        }
-      },
-      "vast_dubbel": {
-        "title": "Zweitarif",
-        "description": "Preise je kWh inklusive MwSt. und die Niedertarifzeiten.",
-        "data": {
-          "prijs_dag": "Normaltarif je kWh",
-          "prijs_nacht": "Niedertarif je kWh"
-        }
-      },
-      "dynamisch": {
-        "title": "Dynamischer Vertrag",
-        "description": "Preise kommen von Nord Pool. Wähle, was der Preis enthält.",
-        "data": {
-          "prijs_sensor": "Preissensor (leer = automatisch)",
-          "prijs_basis": "Was der Preis enthält",
-          "btw": "MwSt.",
-          "marktprijs_factor": "Faktor auf den Marktpreis (Bezug)",
-          "marktprijs_factor_terug": "Faktor auf den Marktpreis (Einspeisung)",
-          "opslag": "Einkaufsaufschlag des Lieferanten je kWh ohne MwSt.",
-          "energiebelasting": "Energiesteuer je kWh ohne MwSt. (0 = schon im Preis)",
-          "teruglever_toeslag": "Einspeisezuschlag (EUR/kWh)",
-          "teruglever_opslag_pct": "Einspeisung = Marktpreis plus ein Prozentsatz (%, 0 = keiner)",
-          "teruglever_bonus": "Einspeisebonus tagsüber",
-          "bonus_van": "Tagsüber ab (Stunde)",
-          "bonus_tot": "Tagsüber bis (Stunde)",
-          "teruglever_vast": "Fester Einspeisetarif, nur Deutschland (EUR/kWh)"
-        }
-      },
-      "vlaanderen": {
-        "title": "Flandern",
-        "description": "Kapazitätstarif auf die Monatsspitze des Viertelstundenbezugs.",
-        "data": {
-          "capaciteitstarief": "Kapazitätstarif (EUR/kW/Jahr)",
-          "eigen_grens_w": "Eigene Bezugsgrenze (kW, 0 = keine)",
-          "sensor_maandpiek": "Sensor Monatsspitze (optional; leer = Pro führt die Spitze selbst)"
-        }
-      },
       "user": {
         "title": "Batterijplan Pro einrichten",
         "description": "Eine Vorversion ist vorhanden. Einstellungen einmalig übernehmen (Vertrag, Preise, Niedertarifzeiten, Flandern, Sensoren) oder neu beginnen? Danach liest Pro die Einstellungen der Vorversion nicht mehr.",
@@ -191,410 +24,9 @@
   },
   "options": {
     "step": {
-      "bronnen": {
-        "title": "Quellen",
-        "description": "Wähle die Leistungssensoren deiner Anlage. Pro liest sie nur.",
-        "data": {
-          "sensor_net": "Sensor Netzleistung (+ = Bezug)",
-          "sensor_zon": "Sensor Solarleistung (optional)",
-          "sensor_ev": "Sensor Ladestation (optional)",
-          "sensor_ev_aan": "Auto lädt: Ein/Aus-Sensor (optional; Hauptquelle, an = lädt)",
-          "sensor_zon_vandaag": "Sensor Solarprognose heute (optional)",
-          "sensor_zon_morgen": "Sensor Solarprognose morgen (optional)",
-          "sensor_net_eigen": "Eigener Netzsensor, Rückfall bei EMS-Ausfall (optional)",
-          "sensor_zon_eigen": "Eigener Solarsensor, Rückfall bei EMS-Ausfall (optional)",
-          "sensor_ev_eigen": "Eigener Ladestations-Sensor, Rückfall bei EMS-Ausfall (optional)"
-        }
-      },
-      "batterij": {
-        "title": "Batterie",
-        "description": "Pro steuert die Batterie nie, außer du wählst Steuern. Je Einheit eine eigene Zeile; 0 = aus den eigenen Entitäten der Einheit. Die Summe wird berechnet.",
-        "data": {
-          "rendement": "Wirkungsgrad hin und zurück",
-          "prijsverschil": "Entladen und Einspeisen ab einem Preisunterschied von mindestens (ct)",
-          "marge": "Sicherheitsmarge (kWh in Reserve)",
-          "minimale_reserve_kwh": "Mindestreserve (kWh, 0 = keine Reserve)",
-          "standaard_vermogen_w": "Leistung je Einheit ohne Limit-Entität",
-          "mt1_capaciteit_kwh": "Batterie 1 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt1_max_laden_w": "Batterie 1 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt1_max_ontladen_w": "Batterie 1 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt1_soc_min": "Batterie 1 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt1_soc_max": "Batterie 1 – höchster Ladestand (%, 0 = 100)",
-          "mt1_garantie_cycli": "Batterie 1 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt1_garantie_jaren": "Batterie 1 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt1_standby_w": "Batterie 1 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt1_rendement": "Batterie 1 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt2_capaciteit_kwh": "Batterie 2 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt2_max_laden_w": "Batterie 2 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt2_max_ontladen_w": "Batterie 2 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt2_soc_min": "Batterie 2 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt2_soc_max": "Batterie 2 – höchster Ladestand (%, 0 = 100)",
-          "mt2_garantie_cycli": "Batterie 2 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt2_garantie_jaren": "Batterie 2 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt2_standby_w": "Batterie 2 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt2_rendement": "Batterie 2 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt3_capaciteit_kwh": "Batterie 3 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt3_max_laden_w": "Batterie 3 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt3_max_ontladen_w": "Batterie 3 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt3_soc_min": "Batterie 3 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt3_soc_max": "Batterie 3 – höchster Ladestand (%, 0 = 100)",
-          "mt3_garantie_cycli": "Batterie 3 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt3_garantie_jaren": "Batterie 3 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt3_standby_w": "Batterie 3 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt3_rendement": "Batterie 3 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt4_capaciteit_kwh": "Batterie 4 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt4_max_laden_w": "Batterie 4 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt4_max_ontladen_w": "Batterie 4 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt4_soc_min": "Batterie 4 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt4_soc_max": "Batterie 4 – höchster Ladestand (%, 0 = 100)",
-          "mt4_garantie_cycli": "Batterie 4 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt4_garantie_jaren": "Batterie 4 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt4_standby_w": "Batterie 4 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt4_rendement": "Batterie 4 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt5_capaciteit_kwh": "Batterie 5 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt5_max_laden_w": "Batterie 5 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt5_max_ontladen_w": "Batterie 5 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt5_soc_min": "Batterie 5 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt5_soc_max": "Batterie 5 – höchster Ladestand (%, 0 = 100)",
-          "mt5_garantie_cycli": "Batterie 5 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt5_garantie_jaren": "Batterie 5 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt5_standby_w": "Batterie 5 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt5_rendement": "Batterie 5 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt6_capaciteit_kwh": "Batterie 6 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt6_max_laden_w": "Batterie 6 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt6_max_ontladen_w": "Batterie 6 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt6_soc_min": "Batterie 6 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt6_soc_max": "Batterie 6 – höchster Ladestand (%, 0 = 100)",
-          "mt6_garantie_cycli": "Batterie 6 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt6_garantie_jaren": "Batterie 6 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt6_standby_w": "Batterie 6 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt6_rendement": "Batterie 6 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt7_capaciteit_kwh": "Batterie 7 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt7_max_laden_w": "Batterie 7 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt7_max_ontladen_w": "Batterie 7 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt7_soc_min": "Batterie 7 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt7_soc_max": "Batterie 7 – höchster Ladestand (%, 0 = 100)",
-          "mt7_garantie_cycli": "Batterie 7 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt7_garantie_jaren": "Batterie 7 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt7_standby_w": "Batterie 7 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt7_rendement": "Batterie 7 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt8_capaciteit_kwh": "Batterie 8 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt8_max_laden_w": "Batterie 8 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt8_max_ontladen_w": "Batterie 8 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt8_soc_min": "Batterie 8 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt8_soc_max": "Batterie 8 – höchster Ladestand (%, 0 = 100)",
-          "mt8_garantie_cycli": "Batterie 8 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt8_garantie_jaren": "Batterie 8 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt8_standby_w": "Batterie 8 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt8_rendement": "Batterie 8 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)",
-          "mt9_capaciteit_kwh": "Batterie 9 – Nennkapazität (kWh, 0 = aus der Einheit)",
-          "mt9_max_laden_w": "Batterie 9 – Ladeleistung (W, 0 = aus der Einheit)",
-          "mt9_max_ontladen_w": "Batterie 9 – Entladeleistung (W, 0 = aus der Einheit)",
-          "mt9_soc_min": "Batterie 9 – niedrigster Ladestand (%, 0 = aus der Einheit)",
-          "mt9_soc_max": "Batterie 9 – höchster Ladestand (%, 0 = 100)",
-          "mt9_garantie_cycli": "Batterie 9 – Garantiezyklen (0 = automatisch aus dem Modell)",
-          "mt9_garantie_jaren": "Batterie 9 – Garantiejahre (0 = automatisch aus dem Modell)",
-          "mt9_standby_w": "Batterie 9 – Standby-Verbrauch (W, 0 = kein Filter)",
-          "mt9_rendement": "Batterie 9 – Wirkungsgrad hin und zurück (%, 0 = automatisch aus den eigenen Zählern)"
-        }
-      },
-      "contract": {
-        "title": "Vertrag",
-        "description": "Fest oder dynamisch. Das Land kommt aus Home Assistant.",
-        "data": {
-          "contract_soort": "Vertrag",
-          "vlaanderen": "Flämischer Kapazitätstarif",
-          "contract_start": "Startdatum des Energievertrags (TT.MM.JJJJ, leer = unbekannt)"
-        }
-      },
-      "vast": {
-        "title": "Festvertrag",
-        "description": "Ein- oder Zweitarif und was du für Einspeisung bekommst.",
-        "data": {
-          "tarief": "Tarif",
-          "terugleverprijs_vast": "Einspeisevergütung (EUR/kWh)"
-        }
-      },
-      "vast_enkel": {
-        "title": "Fester Preis",
-        "description": "Dein Preis je kWh inklusive MwSt.",
-        "data": {
-          "prijs_vast": "Preis je kWh"
-        }
-      },
-      "vast_dubbel": {
-        "title": "Zweitarif",
-        "description": "Preise je kWh inklusive MwSt. und die Niedertarifzeiten.",
-        "data": {
-          "prijs_dag": "Normaltarif je kWh",
-          "prijs_nacht": "Niedertarif je kWh"
-        }
-      },
-      "dynamisch": {
-        "title": "Dynamischer Vertrag",
-        "description": "Preise kommen von Nord Pool. Wähle, was der Preis enthält.",
-        "data": {
-          "prijs_sensor": "Preissensor (leer = automatisch)",
-          "prijs_basis": "Was der Preis enthält",
-          "btw": "MwSt.",
-          "marktprijs_factor": "Faktor auf den Marktpreis (Bezug)",
-          "marktprijs_factor_terug": "Faktor auf den Marktpreis (Einspeisung)",
-          "opslag": "Einkaufsaufschlag des Lieferanten je kWh ohne MwSt.",
-          "energiebelasting": "Energiesteuer je kWh ohne MwSt. (0 = schon im Preis)",
-          "teruglever_toeslag": "Einspeisezuschlag (EUR/kWh)",
-          "teruglever_opslag_pct": "Einspeisung = Marktpreis plus ein Prozentsatz (%, 0 = keiner)",
-          "teruglever_bonus": "Einspeisebonus tagsüber",
-          "bonus_van": "Tagsüber ab (Stunde)",
-          "bonus_tot": "Tagsüber bis (Stunde)",
-          "teruglever_vast": "Fester Einspeisetarif, nur Deutschland (EUR/kWh)"
-        }
-      },
-      "vlaanderen": {
-        "title": "Flandern",
-        "description": "Kapazitätstarif auf die Monatsspitze des Viertelstundenbezugs.",
-        "data": {
-          "capaciteitstarief": "Kapazitätstarif (EUR/kW/Jahr)",
-          "eigen_grens_w": "Eigene Bezugsgrenze (kW, 0 = keine)",
-          "sensor_maandpiek": "Sensor Monatsspitze (optional; leer = Pro führt die Spitze selbst)"
-        }
-      }
-    }
-  },
-  "selector": {
-    "daluren_van": {
-      "options": {
-        "auto": "Standard des Landes",
-        "00": "00:00",
-        "01": "01:00",
-        "02": "02:00",
-        "03": "03:00",
-        "04": "04:00",
-        "05": "05:00",
-        "06": "06:00",
-        "07": "07:00",
-        "08": "08:00",
-        "09": "09:00",
-        "10": "10:00",
-        "11": "11:00",
-        "12": "12:00",
-        "13": "13:00",
-        "14": "14:00",
-        "15": "15:00",
-        "16": "16:00",
-        "17": "17:00",
-        "18": "18:00",
-        "19": "19:00",
-        "20": "20:00",
-        "21": "21:00",
-        "22": "22:00",
-        "23": "23:00"
-      }
-    },
-    "daluren_tot": {
-      "options": {
-        "auto": "Standard des Landes",
-        "00": "00:00",
-        "01": "01:00",
-        "02": "02:00",
-        "03": "03:00",
-        "04": "04:00",
-        "05": "05:00",
-        "06": "06:00",
-        "07": "07:00",
-        "08": "08:00",
-        "09": "09:00",
-        "10": "10:00",
-        "11": "11:00",
-        "12": "12:00",
-        "13": "13:00",
-        "14": "14:00",
-        "15": "15:00",
-        "16": "16:00",
-        "17": "17:00",
-        "18": "18:00",
-        "19": "19:00",
-        "20": "20:00",
-        "21": "21:00",
-        "22": "22:00",
-        "23": "23:00"
-      }
-    },
-    "prijs_land": {
-      "options": {
-        "auto": "Automatisch (aus Home Assistant)",
-        "nl": "Niederlande",
-        "be": "Belgien",
-        "de": "Deutschland",
-        "at": "Österreich",
-        "fr": "Frankreich",
-        "es": "Spanien",
-        "fi": "Finnland"
-      }
-    },
-    "contract_soort": {
-      "options": {
-        "vast": "Fest",
-        "dynamisch": "Dynamisch"
-      }
-    },
-    "tarief": {
-      "options": {
-        "enkel": "Eintarif",
-        "dubbel": "Zweitarif (normal / Niedertarif)"
-      }
-    },
-    "prijs_basis": {
-      "options": {
-        "excl": "Ohne MwSt.",
-        "incl": "Inklusive MwSt.",
-        "all-in": "All-in (alles inklusive)"
-      }
-    },
-    "stuurmodus": {
-      "options": {
-        "schaduw": "Schatten: steuert nichts",
-        "sturen": "Steuern: Pro steuert die Batterien"
-      }
-    },
-    "vast_soort": {
-      "options": {
-        "vast": "Fest (ein Preis für die Laufzeit)",
-        "variabel": "Variabel (der Lieferant ändert den Preis)"
-      }
-    },
-    "teruglever_basis": {
-      "options": {
-        "automatisch": "Automatisch (folgt deinem Land)",
-        "markt": "Marktpreis",
-        "markt_opslag": "Marktpreis plus Zuschlag",
-        "vast": "Fester Betrag",
-        "maandindex": "Monatsindex",
-        "afname_zonder_eb": "Bezugspreis ohne Energiesteuer"
-      }
-    },
-    "bij_auto_laden": {
-      "options": {
-        "niet_ontladen": "Nicht entladen",
-        "huis": "Haus aus der Batterie"
-      }
-    },
-    "fase_mt1": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt2": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt3": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt4": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt5": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt6": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt7": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt8": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt9": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "aansluiting_fasen": {
-      "options": {
-        "weet_niet": "Weiß nicht",
-        "1": "1 Phase",
-        "3": "3 Phasen"
-      }
-    },
-    "hoofdzekering": {
-      "options": {
-        "niet_gekozen": "Nicht gewählt",
-        "16": "16 A",
-        "20": "20 A",
-        "25": "25 A",
-        "35": "35 A",
-        "40": "40 A",
-        "50": "50 A",
-        "63": "63 A",
-        "eigen": "Eigener Wert"
-      }
-    },
-    "onderhoudslading": {
-      "options": {
-        "uit": "Aus",
-        "1": "1 Woche",
-        "2": "2 Wochen",
-        "3": "3 Wochen",
-        "4": "4 Wochen"
-      }
-    },
-    "reserve_modus": {
-      "options": {
-        "vast": "Fest",
-        "dynamisch": "Dynamisch"
-      }
-    },
-    "bonus_jaar": {
-      "options": {
-        "kalender": "Kalenderjahr",
-        "contract": "Vertragsjahr"
-      }
-    },
-    "slijtage_wissel": {
-      "options": {
-        "dag": "Pro Tag",
-        "week": "Pro Woche"
+      "init": {
+        "title": "Alles stellst du in der App ein",
+        "description": "Alle Einstellungen sind in der App Batterijplan Pro: Öffne Batterijplan Pro in der Seitenleiste und wähle Einstellungen. Hier musst du nichts eintragen, und dieses Fenster ändert nichts."
       }
     }
   },
@@ -693,6 +125,9 @@
       "ems_waarde_opslaan_nu": {
         "name": "EMS: Wert des Speicherns jetzt"
       },
+      "ems_prijs_contract": {
+        "name": "EMS: Energievertrag"
+      },
       "ems_vrij_voor_auto": {
         "name": "EMS: frei für das Auto"
       },
@@ -717,6 +152,9 @@
       "ems_waarde_opslaan_nu_health": {
         "name": "EMS: Wert des Speicherns jetzt (Zustand)"
       },
+      "ems_prijs_contract_health": {
+        "name": "EMS: Energievertrag (Zustand)"
+      },
       "ems_vrij_voor_auto_health": {
         "name": "EMS: frei für das Auto (Zustand)"
       },
@@ -724,7 +162,7 @@
         "name": "Letzte Sicherung"
       },
       "eenheid_mt1": {
-        "name": "Batterie 1 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 1 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt1": {
         "name": "Batterie 1 – In Gebrauch"
@@ -742,7 +180,7 @@
         "name": "Batterie 1 – Zelltemperatur"
       },
       "eenheid_mt2": {
-        "name": "Batterie 2 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 2 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt2": {
         "name": "Batterie 2 – In Gebrauch"
@@ -760,7 +198,7 @@
         "name": "Batterie 2 – Zelltemperatur"
       },
       "eenheid_mt3": {
-        "name": "Batterie 3 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 3 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt3": {
         "name": "Batterie 3 – In Gebrauch"
@@ -778,7 +216,7 @@
         "name": "Batterie 3 – Zelltemperatur"
       },
       "eenheid_mt4": {
-        "name": "Batterie 4 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 4 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt4": {
         "name": "Batterie 4 – In Gebrauch"
@@ -796,7 +234,7 @@
         "name": "Batterie 4 – Zelltemperatur"
       },
       "eenheid_mt5": {
-        "name": "Batterie 5 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 5 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt5": {
         "name": "Batterie 5 – In Gebrauch"
@@ -814,7 +252,7 @@
         "name": "Batterie 5 – Zelltemperatur"
       },
       "eenheid_mt6": {
-        "name": "Batterie 6 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 6 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt6": {
         "name": "Batterie 6 – In Gebrauch"
@@ -832,7 +270,7 @@
         "name": "Batterie 6 – Zelltemperatur"
       },
       "eenheid_mt7": {
-        "name": "Batterie 7 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 7 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt7": {
         "name": "Batterie 7 – In Gebrauch"
@@ -850,7 +288,7 @@
         "name": "Batterie 7 – Zelltemperatur"
       },
       "eenheid_mt8": {
-        "name": "Batterie 8 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 8 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt8": {
         "name": "Batterie 8 – In Gebrauch"
@@ -868,7 +306,7 @@
         "name": "Batterie 8 – Zelltemperatur"
       },
       "eenheid_mt9": {
-        "name": "Batterie 9 – Pro lässt ihn jetzt tun"
+        "name": "Batterie 9 – Pro lässt sie jetzt tun"
       },
       "grenzen_mt9": {
         "name": "Batterie 9 – In Gebrauch"
@@ -1091,6 +529,64 @@
           "23": "23:00"
         }
       },
+      "auto_nacht_van": {
+        "name": "Nachtfenster Auto: von",
+        "state": {
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
+      "auto_nacht_tot": {
+        "name": "Nachtfenster Auto: bis",
+        "state": {
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
       "aansluiting_fasen": {
         "name": "Anzahl Phasen",
         "state": {
@@ -1212,6 +708,9 @@
       "stuur_mt9": {
         "name": "Batterie 9 steuern"
       },
+      "ev_aan_gebruiken": {
+        "name": "Auto lädt: Ein/Aus-Sensor verwenden"
+      },
       "vlaanderen": {
         "name": "Flämischer Kapazitätstarif"
       },
@@ -1241,6 +740,9 @@
       },
       "alles_tonen": {
         "name": "Jeden Teil des Vertrags zeigen"
+      },
+      "volg_ha_kleuren": {
+        "name": "Den Farben von Home Assistant folgen"
       },
       "ems_aansluiten": {
         "name": "Mit dem EMS verbinden"
@@ -1314,7 +816,7 @@
         "name": "Sensor Ladestation (optional)"
       },
       "sensor_ev_aan": {
-        "name": "Auto lädt: Ein/Aus-Sensor (optional; Hauptquelle, an = lädt)"
+        "name": "Auto lädt: Ein/Aus-Sensor oder Schalter (optional; Hauptquelle, an = lädt wirklich)"
       },
       "sensor_zon_vandaag": {
         "name": "Sensor Solarprognose heute (optional)"

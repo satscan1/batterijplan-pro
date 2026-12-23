@@ -1,173 +1,6 @@
 {
   "config": {
     "step": {
-      "bronnen": {
-        "title": "Sources",
-        "description": "Choose the power sensors of your installation. Pro only reads them.",
-        "data": {
-          "sensor_net": "Grid power sensor (+ = import)",
-          "sensor_zon": "Solar power sensor (optional)",
-          "sensor_ev": "EV charger power sensor (optional)",
-          "sensor_ev_aan": "Car charges: on/off sensor (optional; main source, on = charging)",
-          "sensor_zon_vandaag": "Solar forecast sensor today (optional)",
-          "sensor_zon_morgen": "Solar forecast sensor tomorrow (optional)",
-          "sensor_net_eigen": "Own grid sensor, fallback when an EMS source fails (optional)",
-          "sensor_zon_eigen": "Own solar sensor, fallback when an EMS source fails (optional)",
-          "sensor_ev_eigen": "Own EV charger sensor, fallback when an EMS source fails (optional)"
-        }
-      },
-      "batterij": {
-        "title": "Battery",
-        "description": "Pro never controls the battery unless you choose Steer. One line per unit; 0 = from that unit's own entities. The total is calculated.",
-        "data": {
-          "rendement": "Round-trip efficiency",
-          "prijsverschil": "Discharge and feed in at a price difference of at least (ct)",
-          "marge": "Safety margin (kWh kept in reserve)",
-          "minimale_reserve_kwh": "Minimum reserve (kWh, 0 = no reserve)",
-          "standaard_vermogen_w": "Power per unit without a limit entity",
-          "mt1_capaciteit_kwh": "Battery 1 – nominal capacity (kWh, 0 = from the unit)",
-          "mt1_max_laden_w": "Battery 1 – charge power (W, 0 = from the unit)",
-          "mt1_max_ontladen_w": "Battery 1 – discharge power (W, 0 = from the unit)",
-          "mt1_soc_min": "Battery 1 – lowest charge level (%, 0 = from the unit)",
-          "mt1_soc_max": "Battery 1 – highest charge level (%, 0 = 100)",
-          "mt1_garantie_cycli": "Battery 1 – warranty cycles (0 = automatic from the model)",
-          "mt1_garantie_jaren": "Battery 1 – warranty years (0 = automatic from the model)",
-          "mt1_standby_w": "Battery 1 – standby use (W, 0 = no filter)",
-          "mt1_rendement": "Battery 1 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt2_capaciteit_kwh": "Battery 2 – nominal capacity (kWh, 0 = from the unit)",
-          "mt2_max_laden_w": "Battery 2 – charge power (W, 0 = from the unit)",
-          "mt2_max_ontladen_w": "Battery 2 – discharge power (W, 0 = from the unit)",
-          "mt2_soc_min": "Battery 2 – lowest charge level (%, 0 = from the unit)",
-          "mt2_soc_max": "Battery 2 – highest charge level (%, 0 = 100)",
-          "mt2_garantie_cycli": "Battery 2 – warranty cycles (0 = automatic from the model)",
-          "mt2_garantie_jaren": "Battery 2 – warranty years (0 = automatic from the model)",
-          "mt2_standby_w": "Battery 2 – standby use (W, 0 = no filter)",
-          "mt2_rendement": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt3_capaciteit_kwh": "Battery 3 – nominal capacity (kWh, 0 = from the unit)",
-          "mt3_max_laden_w": "Battery 3 – charge power (W, 0 = from the unit)",
-          "mt3_max_ontladen_w": "Battery 3 – discharge power (W, 0 = from the unit)",
-          "mt3_soc_min": "Battery 3 – lowest charge level (%, 0 = from the unit)",
-          "mt3_soc_max": "Battery 3 – highest charge level (%, 0 = 100)",
-          "mt3_garantie_cycli": "Battery 3 – warranty cycles (0 = automatic from the model)",
-          "mt3_garantie_jaren": "Battery 3 – warranty years (0 = automatic from the model)",
-          "mt3_standby_w": "Battery 3 – standby use (W, 0 = no filter)",
-          "mt3_rendement": "Battery 3 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt4_capaciteit_kwh": "Battery 4 – nominal capacity (kWh, 0 = from the unit)",
-          "mt4_max_laden_w": "Battery 4 – charge power (W, 0 = from the unit)",
-          "mt4_max_ontladen_w": "Battery 4 – discharge power (W, 0 = from the unit)",
-          "mt4_soc_min": "Battery 4 – lowest charge level (%, 0 = from the unit)",
-          "mt4_soc_max": "Battery 4 – highest charge level (%, 0 = 100)",
-          "mt4_garantie_cycli": "Battery 4 – warranty cycles (0 = automatic from the model)",
-          "mt4_garantie_jaren": "Battery 4 – warranty years (0 = automatic from the model)",
-          "mt4_standby_w": "Battery 4 – standby use (W, 0 = no filter)",
-          "mt4_rendement": "Battery 4 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt5_capaciteit_kwh": "Battery 5 – nominal capacity (kWh, 0 = from the unit)",
-          "mt5_max_laden_w": "Battery 5 – charge power (W, 0 = from the unit)",
-          "mt5_max_ontladen_w": "Battery 5 – discharge power (W, 0 = from the unit)",
-          "mt5_soc_min": "Battery 5 – lowest charge level (%, 0 = from the unit)",
-          "mt5_soc_max": "Battery 5 – highest charge level (%, 0 = 100)",
-          "mt5_garantie_cycli": "Battery 5 – warranty cycles (0 = automatic from the model)",
-          "mt5_garantie_jaren": "Battery 5 – warranty years (0 = automatic from the model)",
-          "mt5_standby_w": "Battery 5 – standby use (W, 0 = no filter)",
-          "mt5_rendement": "Battery 5 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt6_capaciteit_kwh": "Battery 6 – nominal capacity (kWh, 0 = from the unit)",
-          "mt6_max_laden_w": "Battery 6 – charge power (W, 0 = from the unit)",
-          "mt6_max_ontladen_w": "Battery 6 – discharge power (W, 0 = from the unit)",
-          "mt6_soc_min": "Battery 6 – lowest charge level (%, 0 = from the unit)",
-          "mt6_soc_max": "Battery 6 – highest charge level (%, 0 = 100)",
-          "mt6_garantie_cycli": "Battery 6 – warranty cycles (0 = automatic from the model)",
-          "mt6_garantie_jaren": "Battery 6 – warranty years (0 = automatic from the model)",
-          "mt6_standby_w": "Battery 6 – standby use (W, 0 = no filter)",
-          "mt6_rendement": "Battery 6 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt7_capaciteit_kwh": "Battery 7 – nominal capacity (kWh, 0 = from the unit)",
-          "mt7_max_laden_w": "Battery 7 – charge power (W, 0 = from the unit)",
-          "mt7_max_ontladen_w": "Battery 7 – discharge power (W, 0 = from the unit)",
-          "mt7_soc_min": "Battery 7 – lowest charge level (%, 0 = from the unit)",
-          "mt7_soc_max": "Battery 7 – highest charge level (%, 0 = 100)",
-          "mt7_garantie_cycli": "Battery 7 – warranty cycles (0 = automatic from the model)",
-          "mt7_garantie_jaren": "Battery 7 – warranty years (0 = automatic from the model)",
-          "mt7_standby_w": "Battery 7 – standby use (W, 0 = no filter)",
-          "mt7_rendement": "Battery 7 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt8_capaciteit_kwh": "Battery 8 – nominal capacity (kWh, 0 = from the unit)",
-          "mt8_max_laden_w": "Battery 8 – charge power (W, 0 = from the unit)",
-          "mt8_max_ontladen_w": "Battery 8 – discharge power (W, 0 = from the unit)",
-          "mt8_soc_min": "Battery 8 – lowest charge level (%, 0 = from the unit)",
-          "mt8_soc_max": "Battery 8 – highest charge level (%, 0 = 100)",
-          "mt8_garantie_cycli": "Battery 8 – warranty cycles (0 = automatic from the model)",
-          "mt8_garantie_jaren": "Battery 8 – warranty years (0 = automatic from the model)",
-          "mt8_standby_w": "Battery 8 – standby use (W, 0 = no filter)",
-          "mt8_rendement": "Battery 8 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt9_capaciteit_kwh": "Battery 9 – nominal capacity (kWh, 0 = from the unit)",
-          "mt9_max_laden_w": "Battery 9 – charge power (W, 0 = from the unit)",
-          "mt9_max_ontladen_w": "Battery 9 – discharge power (W, 0 = from the unit)",
-          "mt9_soc_min": "Battery 9 – lowest charge level (%, 0 = from the unit)",
-          "mt9_soc_max": "Battery 9 – highest charge level (%, 0 = 100)",
-          "mt9_garantie_cycli": "Battery 9 – warranty cycles (0 = automatic from the model)",
-          "mt9_garantie_jaren": "Battery 9 – warranty years (0 = automatic from the model)",
-          "mt9_standby_w": "Battery 9 – standby use (W, 0 = no filter)",
-          "mt9_rendement": "Battery 9 – round-trip efficiency (%, 0 = automatic from its own counters)"
-        }
-      },
-      "contract": {
-        "title": "Contract",
-        "description": "Fixed or dynamic. The country comes from Home Assistant.",
-        "data": {
-          "contract_soort": "Contract",
-          "vlaanderen": "Flemish capacity tariff",
-          "contract_start": "Start date of the energy contract (DD/MM/YYYY, empty = unknown)"
-        }
-      },
-      "vast": {
-        "title": "Fixed contract",
-        "description": "Single or dual rate, and what you receive for feed-in.",
-        "data": {
-          "tarief": "Rate",
-          "terugleverprijs_vast": "Feed-in price (EUR/kWh)"
-        }
-      },
-      "vast_enkel": {
-        "title": "Fixed price",
-        "description": "Your price per kWh including VAT.",
-        "data": {
-          "prijs_vast": "Price per kWh"
-        }
-      },
-      "vast_dubbel": {
-        "title": "Dual rate",
-        "description": "Prices per kWh including VAT and the off-peak hours.",
-        "data": {
-          "prijs_dag": "Normal rate price per kWh",
-          "prijs_nacht": "Off-peak rate price per kWh"
-        }
-      },
-      "dynamisch": {
-        "title": "Dynamic contract",
-        "description": "Prices come from Nord Pool. Choose what that price contains.",
-        "data": {
-          "prijs_sensor": "Price sensor (empty = automatic)",
-          "prijs_basis": "What the price contains",
-          "btw": "VAT",
-          "marktprijs_factor": "Factor on the market price (purchase)",
-          "marktprijs_factor_terug": "Factor on the market price (feed-in)",
-          "opslag": "Purchase mark-up of the supplier per kWh excl. VAT",
-          "energiebelasting": "Energy tax per kWh excl. VAT (0 = already in the price)",
-          "teruglever_toeslag": "Feed-in add-on (EUR/kWh)",
-          "teruglever_opslag_pct": "Feed-in = market price plus a percentage (%, 0 = none)",
-          "teruglever_bonus": "Daytime feed-in bonus",
-          "bonus_van": "Daytime from (hour)",
-          "bonus_tot": "Daytime until (hour)",
-          "teruglever_vast": "Fixed feed-in tariff, Germany only (EUR/kWh)"
-        }
-      },
-      "vlaanderen": {
-        "title": "Flanders",
-        "description": "Capacity tariff on the monthly peak of the quarter-hour import.",
-        "data": {
-          "capaciteitstarief": "Capacity tariff (EUR/kW/year)",
-          "eigen_grens_w": "Own import limit (kW, 0 = none)",
-          "sensor_maandpiek": "Monthly peak sensor (optional; empty = Pro keeps the peak itself)"
-        }
-      },
       "user": {
         "title": "Set up Batterijplan Pro",
         "description": "A previous version is present. Take over its settings once (contract, prices, off-peak hours, Flanders, sensors), or start fresh? After this Pro never reads the settings of the previous version again.",
@@ -191,410 +24,9 @@
   },
   "options": {
     "step": {
-      "bronnen": {
-        "title": "Sources",
-        "description": "Choose the power sensors of your installation. Pro only reads them.",
-        "data": {
-          "sensor_net": "Grid power sensor (+ = import)",
-          "sensor_zon": "Solar power sensor (optional)",
-          "sensor_ev": "EV charger power sensor (optional)",
-          "sensor_ev_aan": "Car charges: on/off sensor (optional; main source, on = charging)",
-          "sensor_zon_vandaag": "Solar forecast sensor today (optional)",
-          "sensor_zon_morgen": "Solar forecast sensor tomorrow (optional)",
-          "sensor_net_eigen": "Own grid sensor, fallback when an EMS source fails (optional)",
-          "sensor_zon_eigen": "Own solar sensor, fallback when an EMS source fails (optional)",
-          "sensor_ev_eigen": "Own EV charger sensor, fallback when an EMS source fails (optional)"
-        }
-      },
-      "batterij": {
-        "title": "Battery",
-        "description": "Pro never controls the battery unless you choose Steer. One line per unit; 0 = from that unit's own entities. The total is calculated.",
-        "data": {
-          "rendement": "Round-trip efficiency",
-          "prijsverschil": "Discharge and feed in at a price difference of at least (ct)",
-          "marge": "Safety margin (kWh kept in reserve)",
-          "minimale_reserve_kwh": "Minimum reserve (kWh, 0 = no reserve)",
-          "standaard_vermogen_w": "Power per unit without a limit entity",
-          "mt1_capaciteit_kwh": "Battery 1 – nominal capacity (kWh, 0 = from the unit)",
-          "mt1_max_laden_w": "Battery 1 – charge power (W, 0 = from the unit)",
-          "mt1_max_ontladen_w": "Battery 1 – discharge power (W, 0 = from the unit)",
-          "mt1_soc_min": "Battery 1 – lowest charge level (%, 0 = from the unit)",
-          "mt1_soc_max": "Battery 1 – highest charge level (%, 0 = 100)",
-          "mt1_garantie_cycli": "Battery 1 – warranty cycles (0 = automatic from the model)",
-          "mt1_garantie_jaren": "Battery 1 – warranty years (0 = automatic from the model)",
-          "mt1_standby_w": "Battery 1 – standby use (W, 0 = no filter)",
-          "mt1_rendement": "Battery 1 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt2_capaciteit_kwh": "Battery 2 – nominal capacity (kWh, 0 = from the unit)",
-          "mt2_max_laden_w": "Battery 2 – charge power (W, 0 = from the unit)",
-          "mt2_max_ontladen_w": "Battery 2 – discharge power (W, 0 = from the unit)",
-          "mt2_soc_min": "Battery 2 – lowest charge level (%, 0 = from the unit)",
-          "mt2_soc_max": "Battery 2 – highest charge level (%, 0 = 100)",
-          "mt2_garantie_cycli": "Battery 2 – warranty cycles (0 = automatic from the model)",
-          "mt2_garantie_jaren": "Battery 2 – warranty years (0 = automatic from the model)",
-          "mt2_standby_w": "Battery 2 – standby use (W, 0 = no filter)",
-          "mt2_rendement": "Battery 2 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt3_capaciteit_kwh": "Battery 3 – nominal capacity (kWh, 0 = from the unit)",
-          "mt3_max_laden_w": "Battery 3 – charge power (W, 0 = from the unit)",
-          "mt3_max_ontladen_w": "Battery 3 – discharge power (W, 0 = from the unit)",
-          "mt3_soc_min": "Battery 3 – lowest charge level (%, 0 = from the unit)",
-          "mt3_soc_max": "Battery 3 – highest charge level (%, 0 = 100)",
-          "mt3_garantie_cycli": "Battery 3 – warranty cycles (0 = automatic from the model)",
-          "mt3_garantie_jaren": "Battery 3 – warranty years (0 = automatic from the model)",
-          "mt3_standby_w": "Battery 3 – standby use (W, 0 = no filter)",
-          "mt3_rendement": "Battery 3 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt4_capaciteit_kwh": "Battery 4 – nominal capacity (kWh, 0 = from the unit)",
-          "mt4_max_laden_w": "Battery 4 – charge power (W, 0 = from the unit)",
-          "mt4_max_ontladen_w": "Battery 4 – discharge power (W, 0 = from the unit)",
-          "mt4_soc_min": "Battery 4 – lowest charge level (%, 0 = from the unit)",
-          "mt4_soc_max": "Battery 4 – highest charge level (%, 0 = 100)",
-          "mt4_garantie_cycli": "Battery 4 – warranty cycles (0 = automatic from the model)",
-          "mt4_garantie_jaren": "Battery 4 – warranty years (0 = automatic from the model)",
-          "mt4_standby_w": "Battery 4 – standby use (W, 0 = no filter)",
-          "mt4_rendement": "Battery 4 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt5_capaciteit_kwh": "Battery 5 – nominal capacity (kWh, 0 = from the unit)",
-          "mt5_max_laden_w": "Battery 5 – charge power (W, 0 = from the unit)",
-          "mt5_max_ontladen_w": "Battery 5 – discharge power (W, 0 = from the unit)",
-          "mt5_soc_min": "Battery 5 – lowest charge level (%, 0 = from the unit)",
-          "mt5_soc_max": "Battery 5 – highest charge level (%, 0 = 100)",
-          "mt5_garantie_cycli": "Battery 5 – warranty cycles (0 = automatic from the model)",
-          "mt5_garantie_jaren": "Battery 5 – warranty years (0 = automatic from the model)",
-          "mt5_standby_w": "Battery 5 – standby use (W, 0 = no filter)",
-          "mt5_rendement": "Battery 5 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt6_capaciteit_kwh": "Battery 6 – nominal capacity (kWh, 0 = from the unit)",
-          "mt6_max_laden_w": "Battery 6 – charge power (W, 0 = from the unit)",
-          "mt6_max_ontladen_w": "Battery 6 – discharge power (W, 0 = from the unit)",
-          "mt6_soc_min": "Battery 6 – lowest charge level (%, 0 = from the unit)",
-          "mt6_soc_max": "Battery 6 – highest charge level (%, 0 = 100)",
-          "mt6_garantie_cycli": "Battery 6 – warranty cycles (0 = automatic from the model)",
-          "mt6_garantie_jaren": "Battery 6 – warranty years (0 = automatic from the model)",
-          "mt6_standby_w": "Battery 6 – standby use (W, 0 = no filter)",
-          "mt6_rendement": "Battery 6 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt7_capaciteit_kwh": "Battery 7 – nominal capacity (kWh, 0 = from the unit)",
-          "mt7_max_laden_w": "Battery 7 – charge power (W, 0 = from the unit)",
-          "mt7_max_ontladen_w": "Battery 7 – discharge power (W, 0 = from the unit)",
-          "mt7_soc_min": "Battery 7 – lowest charge level (%, 0 = from the unit)",
-          "mt7_soc_max": "Battery 7 – highest charge level (%, 0 = 100)",
-          "mt7_garantie_cycli": "Battery 7 – warranty cycles (0 = automatic from the model)",
-          "mt7_garantie_jaren": "Battery 7 – warranty years (0 = automatic from the model)",
-          "mt7_standby_w": "Battery 7 – standby use (W, 0 = no filter)",
-          "mt7_rendement": "Battery 7 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt8_capaciteit_kwh": "Battery 8 – nominal capacity (kWh, 0 = from the unit)",
-          "mt8_max_laden_w": "Battery 8 – charge power (W, 0 = from the unit)",
-          "mt8_max_ontladen_w": "Battery 8 – discharge power (W, 0 = from the unit)",
-          "mt8_soc_min": "Battery 8 – lowest charge level (%, 0 = from the unit)",
-          "mt8_soc_max": "Battery 8 – highest charge level (%, 0 = 100)",
-          "mt8_garantie_cycli": "Battery 8 – warranty cycles (0 = automatic from the model)",
-          "mt8_garantie_jaren": "Battery 8 – warranty years (0 = automatic from the model)",
-          "mt8_standby_w": "Battery 8 – standby use (W, 0 = no filter)",
-          "mt8_rendement": "Battery 8 – round-trip efficiency (%, 0 = automatic from its own counters)",
-          "mt9_capaciteit_kwh": "Battery 9 – nominal capacity (kWh, 0 = from the unit)",
-          "mt9_max_laden_w": "Battery 9 – charge power (W, 0 = from the unit)",
-          "mt9_max_ontladen_w": "Battery 9 – discharge power (W, 0 = from the unit)",
-          "mt9_soc_min": "Battery 9 – lowest charge level (%, 0 = from the unit)",
-          "mt9_soc_max": "Battery 9 – highest charge level (%, 0 = 100)",
-          "mt9_garantie_cycli": "Battery 9 – warranty cycles (0 = automatic from the model)",
-          "mt9_garantie_jaren": "Battery 9 – warranty years (0 = automatic from the model)",
-          "mt9_standby_w": "Battery 9 – standby use (W, 0 = no filter)",
-          "mt9_rendement": "Battery 9 – round-trip efficiency (%, 0 = automatic from its own counters)"
-        }
-      },
-      "contract": {
-        "title": "Contract",
-        "description": "Fixed or dynamic. The country comes from Home Assistant.",
-        "data": {
-          "contract_soort": "Contract",
-          "vlaanderen": "Flemish capacity tariff",
-          "contract_start": "Start date of the energy contract (DD/MM/YYYY, empty = unknown)"
-        }
-      },
-      "vast": {
-        "title": "Fixed contract",
-        "description": "Single or dual rate, and what you receive for feed-in.",
-        "data": {
-          "tarief": "Rate",
-          "terugleverprijs_vast": "Feed-in price (EUR/kWh)"
-        }
-      },
-      "vast_enkel": {
-        "title": "Fixed price",
-        "description": "Your price per kWh including VAT.",
-        "data": {
-          "prijs_vast": "Price per kWh"
-        }
-      },
-      "vast_dubbel": {
-        "title": "Dual rate",
-        "description": "Prices per kWh including VAT and the off-peak hours.",
-        "data": {
-          "prijs_dag": "Normal rate price per kWh",
-          "prijs_nacht": "Off-peak rate price per kWh"
-        }
-      },
-      "dynamisch": {
-        "title": "Dynamic contract",
-        "description": "Prices come from Nord Pool. Choose what that price contains.",
-        "data": {
-          "prijs_sensor": "Price sensor (empty = automatic)",
-          "prijs_basis": "What the price contains",
-          "btw": "VAT",
-          "marktprijs_factor": "Factor on the market price (purchase)",
-          "marktprijs_factor_terug": "Factor on the market price (feed-in)",
-          "opslag": "Purchase mark-up of the supplier per kWh excl. VAT",
-          "energiebelasting": "Energy tax per kWh excl. VAT (0 = already in the price)",
-          "teruglever_toeslag": "Feed-in add-on (EUR/kWh)",
-          "teruglever_opslag_pct": "Feed-in = market price plus a percentage (%, 0 = none)",
-          "teruglever_bonus": "Daytime feed-in bonus",
-          "bonus_van": "Daytime from (hour)",
-          "bonus_tot": "Daytime until (hour)",
-          "teruglever_vast": "Fixed feed-in tariff, Germany only (EUR/kWh)"
-        }
-      },
-      "vlaanderen": {
-        "title": "Flanders",
-        "description": "Capacity tariff on the monthly peak of the quarter-hour import.",
-        "data": {
-          "capaciteitstarief": "Capacity tariff (EUR/kW/year)",
-          "eigen_grens_w": "Own import limit (kW, 0 = none)",
-          "sensor_maandpiek": "Monthly peak sensor (optional; empty = Pro keeps the peak itself)"
-        }
-      }
-    }
-  },
-  "selector": {
-    "daluren_van": {
-      "options": {
-        "auto": "Standard of the country",
-        "00": "00:00",
-        "01": "01:00",
-        "02": "02:00",
-        "03": "03:00",
-        "04": "04:00",
-        "05": "05:00",
-        "06": "06:00",
-        "07": "07:00",
-        "08": "08:00",
-        "09": "09:00",
-        "10": "10:00",
-        "11": "11:00",
-        "12": "12:00",
-        "13": "13:00",
-        "14": "14:00",
-        "15": "15:00",
-        "16": "16:00",
-        "17": "17:00",
-        "18": "18:00",
-        "19": "19:00",
-        "20": "20:00",
-        "21": "21:00",
-        "22": "22:00",
-        "23": "23:00"
-      }
-    },
-    "daluren_tot": {
-      "options": {
-        "auto": "Standard of the country",
-        "00": "00:00",
-        "01": "01:00",
-        "02": "02:00",
-        "03": "03:00",
-        "04": "04:00",
-        "05": "05:00",
-        "06": "06:00",
-        "07": "07:00",
-        "08": "08:00",
-        "09": "09:00",
-        "10": "10:00",
-        "11": "11:00",
-        "12": "12:00",
-        "13": "13:00",
-        "14": "14:00",
-        "15": "15:00",
-        "16": "16:00",
-        "17": "17:00",
-        "18": "18:00",
-        "19": "19:00",
-        "20": "20:00",
-        "21": "21:00",
-        "22": "22:00",
-        "23": "23:00"
-      }
-    },
-    "prijs_land": {
-      "options": {
-        "auto": "Automatic (from Home Assistant)",
-        "nl": "Netherlands",
-        "be": "Belgium",
-        "de": "Germany",
-        "at": "Austria",
-        "fr": "France",
-        "es": "Spain",
-        "fi": "Finland"
-      }
-    },
-    "contract_soort": {
-      "options": {
-        "vast": "Fixed",
-        "dynamisch": "Dynamic"
-      }
-    },
-    "tarief": {
-      "options": {
-        "enkel": "Single rate",
-        "dubbel": "Dual rate (normal / off-peak)"
-      }
-    },
-    "prijs_basis": {
-      "options": {
-        "excl": "Excluding VAT",
-        "incl": "Including VAT",
-        "all-in": "All-in (everything included)"
-      }
-    },
-    "stuurmodus": {
-      "options": {
-        "schaduw": "Shadow: controls nothing",
-        "sturen": "Steer: Pro controls the batteries"
-      }
-    },
-    "vast_soort": {
-      "options": {
-        "vast": "Fixed (one price for the term)",
-        "variabel": "Variable (the supplier changes the price)"
-      }
-    },
-    "teruglever_basis": {
-      "options": {
-        "automatisch": "Automatic (follows your country)",
-        "markt": "Market price",
-        "markt_opslag": "Market price plus add-on",
-        "vast": "Fixed amount",
-        "maandindex": "Monthly index",
-        "afname_zonder_eb": "Purchase price without energy tax"
-      }
-    },
-    "bij_auto_laden": {
-      "options": {
-        "niet_ontladen": "Do not discharge",
-        "huis": "House from the battery"
-      }
-    },
-    "fase_mt1": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt2": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt3": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt4": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt5": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt6": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt7": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt8": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "fase_mt9": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "Phase 1",
-        "2": "Phase 2",
-        "3": "Phase 3"
-      }
-    },
-    "aansluiting_fasen": {
-      "options": {
-        "weet_niet": "Don't know",
-        "1": "1 phase",
-        "3": "3 phases"
-      }
-    },
-    "hoofdzekering": {
-      "options": {
-        "niet_gekozen": "Not chosen",
-        "16": "16 A",
-        "20": "20 A",
-        "25": "25 A",
-        "35": "35 A",
-        "40": "40 A",
-        "50": "50 A",
-        "63": "63 A",
-        "eigen": "Own value"
-      }
-    },
-    "onderhoudslading": {
-      "options": {
-        "uit": "Off",
-        "1": "1 week",
-        "2": "2 weeks",
-        "3": "3 weeks",
-        "4": "4 weeks"
-      }
-    },
-    "reserve_modus": {
-      "options": {
-        "vast": "Fixed",
-        "dynamisch": "Dynamic"
-      }
-    },
-    "bonus_jaar": {
-      "options": {
-        "kalender": "Calendar year",
-        "contract": "Contract year"
-      }
-    },
-    "slijtage_wissel": {
-      "options": {
-        "dag": "Per day",
-        "week": "Per week"
+      "init": {
+        "title": "Everything is set in the app",
+        "description": "All settings are in the Batterijplan Pro app: open Batterijplan Pro in the sidebar and choose Settings. There is nothing to fill in here, and this window changes nothing."
       }
     }
   },
@@ -693,6 +125,9 @@
       "ems_waarde_opslaan_nu": {
         "name": "EMS: value of storing now"
       },
+      "ems_prijs_contract": {
+        "name": "EMS: energy contract"
+      },
       "ems_vrij_voor_auto": {
         "name": "EMS: free for the car"
       },
@@ -716,6 +151,9 @@
       },
       "ems_waarde_opslaan_nu_health": {
         "name": "EMS: value of storing now (health)"
+      },
+      "ems_prijs_contract_health": {
+        "name": "EMS: energy contract (health)"
       },
       "ems_vrij_voor_auto_health": {
         "name": "EMS: free for the car (health)"
@@ -1091,6 +529,64 @@
           "23": "23:00"
         }
       },
+      "auto_nacht_van": {
+        "name": "Car night window: from",
+        "state": {
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
+      "auto_nacht_tot": {
+        "name": "Car night window: to",
+        "state": {
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
       "aansluiting_fasen": {
         "name": "Number of phases",
         "state": {
@@ -1212,6 +708,9 @@
       "stuur_mt9": {
         "name": "Steer Battery 9"
       },
+      "ev_aan_gebruiken": {
+        "name": "Car charges: use the on/off sensor"
+      },
       "vlaanderen": {
         "name": "Flemish capacity tariff"
       },
@@ -1241,6 +740,9 @@
       },
       "alles_tonen": {
         "name": "Show every block of the contract"
+      },
+      "volg_ha_kleuren": {
+        "name": "Follow the colours of Home Assistant"
       },
       "ems_aansluiten": {
         "name": "Connect to the EMS"
@@ -1314,7 +816,7 @@
         "name": "EV charger power sensor (optional)"
       },
       "sensor_ev_aan": {
-        "name": "Car charges: on/off sensor (optional; main source, on = charging)"
+        "name": "Car charges: on/off sensor or switch (optional; main source, on = really charging)"
       },
       "sensor_zon_vandaag": {
         "name": "Solar forecast sensor today (optional)"
