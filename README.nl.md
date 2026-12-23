@@ -29,6 +29,12 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 
 De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
+**Instellingen: één tegel per onderwerp**
+
+Negen tegels, een zoekveld en alleen de regels die voor jou gelden. Op elke tegel zie je meteen hoe het ervoor staat, en bovenaan of je installatie in orde is.
+
+<p align="center"><img src="docs/screenshots/nl/02-basis.webp" width="95%" alt="Instellingen in negen tegels"></p>
+
 <p align="center"><img src="docs/infographic-nl.webp" width="100%" alt="Batterijplan Pro in tien punten"></p>
 
 ## Wat Batterijplan Pro doet
@@ -47,27 +53,35 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 **Andere schermen**
 
-<p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Instellingen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Instellingen, model en versie per batterij"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
+<p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Contract en prijzen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Instellingen, model en versie per batterij"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
 
 ## Nieuw in 1.2.0
 
-- Nieuw: de regels van 2027. Salderen stopt op 1-1-2027 (je leverancier vergoedt daarna tot 2030 minstens 50 % van het kale leveringstarief), en Pro rekent elk kwartier met de regels van die dag, ook in een plan over de jaarwisseling.
-- Nieuw: de leveranciersprofielen vanaf 1-1-2027 (stand 22-12-2026), met Vattenfall. Pro verandert niets vanzelf: wie al een profiel gebruikt krijgt een keer een voorstel en neemt het over met **Opnieuw toepassen**.
-- Nieuw: Pro kent de energiebelasting van België, Duitsland en Oostenrijk, en een nieuwe installatie in België begint met 6 % btw. Een bestaande installatie houdt haar eigen bedragen.
-- Nieuw: "Controleer mijn installatie", een balk met het bruikbare deel per batterij, en een melding als Sturen aanstaat maar geen batterij wordt gestuurd.
-- Nieuw: de instellingen staan nu per onderwerp, in negen tegels, met een zoekveld en alleen de regels die voor jou gelden. Je instellingen blijven staan; alleen de plek verandert. Zie [02 · Het scherm](docs/02-screen.nl.md#instellingen).
-- Nieuw: een knop die meer dan één ding verandert, laat eerst zien wat er verandert, van oud naar nieuw. Na een gewone wijziging kun je ongeveer 10 seconden op **Ongedaan maken** tikken. Een gekozen sensor blijft staan tot je echt een andere kiest.
-- Nieuw: onder veel instellingen staat wat Pro zeker weet, zoals de DSMR-versie van je slimme meter. De eerste start vraagt ook hoeveel kWp je zonnepanelen samen hebben.
-- Nieuw: **Contract en prijzen** is eenvoudiger: je leverancier, het soort contract (Dynamisch, Variabel of Vast) en de ingangsdatum. Daaronder staat in gewone woorden wat je nu betaalt en terugkrijgt, wat er op 1 januari verandert en wat er nog mist.
-- Nieuw: met een donker thema is Pro donkerblauw. Je thema zelf verandert niet. Zie je liever de kleuren van je thema, zet dan bij Systeem **Volg de kleuren van Home Assistant** aan.
-- Nieuw: **Iets melden** voegt anonieme gegevens toe waarmee een probleem snel te vinden is. Je leest ze vooraf, je kunt ze weglaten en je verstuurt de melding zelf. Zie [05 · Problemen oplossen](docs/05-troubleshooting.nl.md#melden).
-- Nieuw: in het venster Batterijen heeft elke batterij een knop **Instellen**, die je meteen bij de goede batterij brengt.
-- Veranderd: alle uitleg achter de (i) is opnieuw geschreven in gewone woorden, met een voorbeeld. Je leest alleen wat voor jou geldt.
-- Veranderd: bij weinig vraag blijven niet meer alle batterijen ontladen, en de batterij met het laagste vermogen gaat voor.
-- Veranderd: bij een Marstek Venus E die 12 % als laagste lading meldt, rekent Pro met 11 % als laagste lading in plaats van 12 %. Een veiligheidsmarge of reserve komt daar nog bovenop.
-- Opgelost: **Terug naar standaard** bij de belastingen volgt weer de tabel van jouw land. Eerder werd de energiebelasting 0 en de btw 21 %. Gebruikte je die knop, tik er dan nog een keer op.
-- Opgelost: een iPhone zoomt niet meer in als je in een veld typt, en Terug en het kruisje blijven in beeld, onder de klok.
-- Veranderd: de experimenten "Auto uit thuisbatterij" en "Batterijen afwisselen" staan standaard uit. Ze staan samen in de nieuwe tegel Experimenten.
+### Nieuw
+
+- De regels van 2027. Salderen stopt op 1-1-2027 (je leverancier vergoedt daarna tot 2030 minstens 50 % van het kale leveringstarief), en Pro rekent elk kwartier met de regels van die dag, ook in een plan over de jaarwisseling.
+- De leveranciersprofielen vanaf 1-1-2027 (stand 22-12-2026), met Vattenfall. Pro verandert niets vanzelf: wie al een profiel gebruikt krijgt een keer een voorstel en neemt het over met **Opnieuw toepassen**.
+- Pro kent de energiebelasting van België, Duitsland en Oostenrijk, en een nieuwe installatie in België begint met 6 % btw. Een bestaande installatie houdt haar eigen bedragen.
+- "Controleer mijn installatie", een balk met het bruikbare deel per batterij, en een melding als Sturen aanstaat maar geen batterij wordt gestuurd.
+- De instellingen staan nu per onderwerp, in negen tegels, met een zoekveld en alleen de regels die voor jou gelden. Je instellingen blijven staan; alleen de plek verandert. Zie [02 · Het scherm](docs/02-screen.nl.md#instellingen).
+- Een knop die meer dan één ding verandert, laat eerst zien wat er verandert, van oud naar nieuw. Na een gewone wijziging kun je ongeveer 10 seconden op **Ongedaan maken** tikken. Een gekozen sensor blijft staan tot je echt een andere kiest.
+- Onder veel instellingen staat wat Pro zeker weet, zoals de DSMR-versie van je slimme meter. De eerste start vraagt ook hoeveel kWp je zonnepanelen samen hebben.
+- **Contract en prijzen** is eenvoudiger: je leverancier, het soort contract (Dynamisch, Variabel of Vast) en de ingangsdatum. Daaronder staat in gewone woorden wat je nu betaalt en terugkrijgt, wat er op 1 januari verandert en wat er nog mist.
+- Met een donker thema is Pro donkerblauw. Je thema zelf verandert niet. Zie je liever de kleuren van je thema, zet dan bij Systeem **Volg de kleuren van Home Assistant** aan.
+- **Iets melden** voegt anonieme gegevens toe waarmee een probleem snel te vinden is. Je leest ze vooraf, je kunt ze weglaten en je verstuurt de melding zelf. Zie [05 · Problemen oplossen](docs/05-troubleshooting.nl.md#melden).
+- In het venster Batterijen heeft elke batterij een knop **Instellen**, die je meteen bij de goede batterij brengt.
+
+### Veranderd
+
+- Alle uitleg achter de (i) is opnieuw geschreven in gewone woorden, met een voorbeeld. Je leest alleen wat voor jou geldt.
+- Bij een Marstek Venus E die 12 % als laagste lading meldt, rekent Pro met 11 % als laagste lading in plaats van 12 %. Een veiligheidsmarge of reserve komt daar nog bovenop.
+- De experimenten "Auto uit thuisbatterij" en "Batterijen afwisselen" staan standaard uit. Ze staan samen in de nieuwe tegel Experimenten.
+
+### Opgelost
+
+- Bij weinig vraag blijven niet meer alle batterijen ontladen, en de batterij met het laagste vermogen gaat voor.
+- **Terug naar standaard** bij de belastingen volgt weer de tabel van jouw land. Eerder werd de energiebelasting 0 en de btw 21 %. Gebruikte je die knop, tik er dan nog een keer op.
+- Een iPhone zoomt niet meer in als je in een veld typt, en Terug en het kruisje blijven in beeld, onder de klok.
 
 Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.2.0.md) (Engels).
 

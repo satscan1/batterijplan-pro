@@ -29,6 +29,12 @@ Die Beträge im Bild sind Beispielwerte.
 
 Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
+**Einstellungen: eine Kachel pro Thema**
+
+Neun Kacheln, ein Suchfeld und nur die Zeilen, die für dich gelten. Auf jeder Kachel siehst du sofort, wie es steht, und ganz oben, ob deine Installation in Ordnung ist.
+
+<p align="center"><img src="docs/screenshots/de/02-basis.webp" width="95%" alt="Einstellungen in neun Kacheln"></p>
+
 <p align="center"><img src="docs/infographic-de.webp" width="100%" alt="Batterijplan Pro in zehn Punkten"></p>
 
 ## Was Batterijplan Pro tut
@@ -47,27 +53,35 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 **Weitere Ansichten**
 
-<p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Einstellungen"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Einstellungen, Modell und Version je Batterie"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
+<p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Vertrag und Preise"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Einstellungen, Modell und Version je Batterie"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
 
 ## Neu in 1.2.0
 
-- Neu: die Regeln von 2027. Die Saldierung in den Niederlanden endet am 1.1.2027 (dein Lieferant vergütet danach bis 2030 mindestens 50 % des reinen Liefertarifs), und Pro rechnet jede Viertelstunde mit den Regeln dieses Tages, auch in einem Plan über den Jahreswechsel.
-- Neu: die Lieferantenprofile ab dem 1.1.2027 (Stand 22.12.2026), mit Vattenfall. Pro ändert nichts von selbst: wer schon ein Profil benutzt, bekommt einmal einen Vorschlag und übernimmt ihn mit **Erneut anwenden**.
-- Neu: Pro kennt die Energiesteuer von Belgien, Deutschland und Österreich, und eine neue Installation in Belgien beginnt mit 6 % MwSt. Eine bestehende Installation behält ihre eigenen Beträge.
-- Neu: "Meine Installation prüfen", ein Balken mit dem nutzbaren Bereich je Batterie, und eine Meldung, wenn Steuern an ist, aber keine Batterie gesteuert wird.
-- Neu: die Einstellungen stehen jetzt nach Thema geordnet, in neun Kacheln, mit einem Suchfeld und nur den Zeilen, die für dich gelten. Deine Einstellungen bleiben; nur der Platz ändert sich. Siehe [02 · Die Ansichten](docs/02-screen.de.md#einstellungen).
-- Neu: eine Schaltfläche, die mehr als eine Sache ändert, zeigt zuerst, was sich ändert, von alt nach neu. Nach einer normalen Änderung kannst du etwa 10 Sekunden lang auf **Rückgängig machen** tippen. Ein gewählter Sensor bleibt stehen, bis du wirklich einen anderen wählst.
-- Neu: unter vielen Einstellungen steht, was Pro sicher weiß, zum Beispiel die DSMR-Version deines Stromzählers. Der erste Start fragt auch, wie viel kWp deine Solarmodule zusammen haben.
-- Neu: **Vertrag und Preise** ist einfacher: dein Lieferant, die Art des Vertrags (Dynamisch, Variabel oder Fest) und das Startdatum. Darunter steht in einfachen Worten, was du jetzt zahlst und zurückbekommst, was sich am 1. Januar ändert und was noch fehlt.
-- Neu: mit einem dunklen Theme ist Pro dunkelblau. Dein Theme selbst ändert sich nicht. Möchtest du lieber die Farben deines Themes, dann schalte bei System **Den Farben von Home Assistant folgen** ein.
-- Neu: **Etwas melden** fügt anonyme Angaben hinzu, mit denen ein Problem schnell zu finden ist. Du liest sie vorher, du kannst sie weglassen und du sendest die Meldung selbst. Siehe [05 · Probleme lösen](docs/05-troubleshooting.de.md#melden).
-- Neu: im Fenster Batterien hat jede Batterie eine Schaltfläche **Einstellen**, die dich sofort zur richtigen Batterie bringt.
-- Geändert: jede Erklärung hinter einem (i) ist in einfachen Worten neu geschrieben, mit einem Beispiel. Du liest nur, was für dich gilt.
-- Geändert: bei wenig Bedarf entladen nicht mehr alle Batterien weiter, und die Batterie mit der niedrigsten Leistung geht vor.
-- Geändert: bei einer Marstek Venus E, die 12 % als niedrigsten Ladestand meldet, rechnet Pro mit 11 % als niedrigstem Ladestand statt mit 12 %. Eine Sicherheitsmarge oder Reserve kommt noch obendrauf.
-- Behoben: **Zurück auf Standard** bei den Steuern folgt wieder der Tabelle deines Landes. Vorher wurde die Energiesteuer 0 und die MwSt. 21 %. Hast du diese Schaltfläche benutzt, tippe noch einmal darauf.
-- Behoben: ein iPhone zoomt nicht mehr hinein, wenn du in einem Feld tippst, und Zurück und das Kreuz bleiben sichtbar, unter der Uhr.
-- Geändert: die Experimente "Auto aus Heimspeicher" und "Batterien abwechseln" sind standardmäßig aus. Sie stehen zusammen in der neuen Kachel Experimente.
+### Neu
+
+- Die Regeln von 2027. Die Saldierung in den Niederlanden endet am 1.1.2027 (dein Lieferant vergütet danach bis 2030 mindestens 50 % des reinen Liefertarifs), und Pro rechnet jede Viertelstunde mit den Regeln dieses Tages, auch in einem Plan über den Jahreswechsel.
+- Die Lieferantenprofile ab dem 1.1.2027 (Stand 22.12.2026), mit Vattenfall. Pro ändert nichts von selbst: wer schon ein Profil benutzt, bekommt einmal einen Vorschlag und übernimmt ihn mit **Erneut anwenden**.
+- Pro kennt die Energiesteuer von Belgien, Deutschland und Österreich, und eine neue Installation in Belgien beginnt mit 6 % MwSt. Eine bestehende Installation behält ihre eigenen Beträge.
+- "Meine Installation prüfen", ein Balken mit dem nutzbaren Bereich je Batterie, und eine Meldung, wenn Steuern an ist, aber keine Batterie gesteuert wird.
+- Die Einstellungen stehen jetzt nach Thema geordnet, in neun Kacheln, mit einem Suchfeld und nur den Zeilen, die für dich gelten. Deine Einstellungen bleiben; nur der Platz ändert sich. Siehe [02 · Die Ansichten](docs/02-screen.de.md#einstellungen).
+- Eine Schaltfläche, die mehr als eine Sache ändert, zeigt zuerst, was sich ändert, von alt nach neu. Nach einer normalen Änderung kannst du etwa 10 Sekunden lang auf **Rückgängig machen** tippen. Ein gewählter Sensor bleibt stehen, bis du wirklich einen anderen wählst.
+- Unter vielen Einstellungen steht, was Pro sicher weiß, zum Beispiel die DSMR-Version deines Stromzählers. Der erste Start fragt auch, wie viel kWp deine Solarmodule zusammen haben.
+- **Vertrag und Preise** ist einfacher: dein Lieferant, die Art des Vertrags (Dynamisch, Variabel oder Fest) und das Startdatum. Darunter steht in einfachen Worten, was du jetzt zahlst und zurückbekommst, was sich am 1. Januar ändert und was noch fehlt.
+- Mit einem dunklen Theme ist Pro dunkelblau. Dein Theme selbst ändert sich nicht. Möchtest du lieber die Farben deines Themes, dann schalte bei System **Den Farben von Home Assistant folgen** ein.
+- **Etwas melden** fügt anonyme Angaben hinzu, mit denen ein Problem schnell zu finden ist. Du liest sie vorher, du kannst sie weglassen und du sendest die Meldung selbst. Siehe [05 · Probleme lösen](docs/05-troubleshooting.de.md#melden).
+- Im Fenster Batterien hat jede Batterie eine Schaltfläche **Einstellen**, die dich sofort zur richtigen Batterie bringt.
+
+### Geändert
+
+- Jede Erklärung hinter einem (i) ist in einfachen Worten neu geschrieben, mit einem Beispiel. Du liest nur, was für dich gilt.
+- Bei einer Marstek Venus E, die 12 % als niedrigsten Ladestand meldet, rechnet Pro mit 11 % als niedrigstem Ladestand statt mit 12 %. Eine Sicherheitsmarge oder Reserve kommt noch obendrauf.
+- Die Experimente "Auto aus Heimspeicher" und "Batterien abwechseln" sind standardmäßig aus. Sie stehen zusammen in der neuen Kachel Experimente.
+
+### Behoben
+
+- Bei wenig Bedarf entladen nicht mehr alle Batterien weiter, und die Batterie mit der niedrigsten Leistung geht vor.
+- **Zurück auf Standard** bei den Steuern folgt wieder der Tabelle deines Landes. Vorher wurde die Energiesteuer 0 und die MwSt. 21 %. Hast du diese Schaltfläche benutzt, tippe noch einmal darauf.
+- Ein iPhone zoomt nicht mehr hinein, wenn du in einem Feld tippst, und Zurück und das Kreuz bleiben sichtbar, unter der Uhr.
 
 Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.2.0.md) (Englisch).
 
