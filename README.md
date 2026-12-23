@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.1.1*
+*Version 1.2.0*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -16,12 +16,12 @@ The amounts in the picture are sample figures.
 
 1. **Steer**: Shadow or Steer (orange = waiting for batteries).
 2. **Connect to EMS**: the coupling with other SatScan apps.
-3. **Buttons**: Meters, Earnings, Report, Advice, Settings and Capacity.
+3. **Buttons**: Meters, Batteries, Earnings, Report, Advice, Settings and Capacity.
 4. **Status card**: does Pro get more out of the battery than Zero Grid?
 5. **Briefing and plan**: what Pro does, what it brings and why.
 6. **Rules**: what Pro may and may not do.
 7. **Where Pro steers**: where the plan differs from Zero Grid.
-8. **Price now** (per kWh, without fixed costs) and the electricity cost.
+8. **Price this quarter** (or **this hour**, when your price source gives hourly prices; per kWh, without fixed costs) and the electricity cost.
 9. **Still to save** compared with Zero Grid.
 10. **In the battery now**.
 11. **Chart**: 24 hours back and the plan ahead.
@@ -47,16 +47,29 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 **Other screens**
 
-<p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Battery profiles"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
+<p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Settings"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Settings, model and version per battery"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
 
-## New in 1.1.1
+## New in 1.2.0
 
-- New: alternate batteries on temperature ("Too warm from"), the cell temperature in the window Batteries.
-- New: Pro shares the profile and the cell temperature of each battery with the other apps of the suite (Connect to EMS), and reads capacity and cycles of Battery Capacity Pro through the device.
-- New: the message "Battery does not follow Pro"; the control mode of a steered battery now also stays on at rest.
-- Fix: the message "more expensive than Zero Grid" counts the value of stored charge (threshold 0.25 euro for two days).
+- New: the rules of 2027. Net metering in the Netherlands stops on 1-1-2027 (your supplier then pays at least 50 % of the bare supply tariff until 2030), and Pro calculates every quarter with the rules of its own day, also in a plan over New Year.
+- New: the supplier profiles from 1-1-2027 (as of 22-12-2026), with Vattenfall. Pro changes nothing by itself: who already uses a profile gets one proposal and takes it over with **Apply again**.
+- New: Pro knows the energy tax of Belgium, Germany and Austria, and a new installation in Belgium starts with 6 % VAT. An existing installation keeps its own amounts.
+- New: "Check my installation", a bar with the usable range per battery, and a message when Steer is on but no battery is steered.
+- New: the settings are now grouped by subject, in nine tiles, with a search field and only the lines that apply to you. Your settings stay; only the place changes. See [02 · The screen](docs/02-screen.md#settings).
+- New: a button that changes more than one thing first shows what changes, from old to new. After a normal change you can tap **Undo** for about 10 seconds. A sensor you chose stays until you really choose another one.
+- New: under many settings you see what Pro knows for certain, such as the DSMR version of your smart meter. The first start also asks how many kWp your solar panels have together.
+- New: **Contract and prices** is simpler: your supplier, the kind of contract (Dynamic, Variable or Fixed) and the start date. Below that you read in plain words what you pay and get back now, what changes on 1 January and what is still missing.
+- New: with a dark theme, Pro is dark blue. Your theme itself does not change. If you prefer the colours of your theme, switch on **Follow the colours of Home Assistant** in System.
+- New: **Report something** adds anonymous details that make a problem quick to find. You read them beforehand, you can leave them out, and you send the report yourself. See [05 · Troubleshooting](docs/05-troubleshooting.md#reporting).
+- New: in the window Batteries every battery has a button **Settings** that brings you to the right battery at once.
+- Change: every explanation behind an (i) is written again in plain words, with an example. You only read what applies to you.
+- Change: at a low demand the batteries no longer all keep discharging, and the battery with the lowest power goes first.
+- Change: for a Marstek Venus E that reports 12 % as its lowest charge, Pro counts with 11 % as the lowest charge instead of 12 %. A safety margin or reserve comes on top of that.
+- Fix: **Back to standard** at the taxes follows the table of your country again. Before, the energy tax became 0 and the VAT 21 %. If you used that button, use it once more.
+- Fix: an iPhone no longer zooms in when you type in a field, and Back and the cross stay in view, below the clock.
+- Change: the experiments "Car from home battery" and "Alternate batteries" are off by default. They are together in the new tile Experiments.
 
-All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.1.1.md).
+All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.2.0.md).
 
 ## Installation
 
