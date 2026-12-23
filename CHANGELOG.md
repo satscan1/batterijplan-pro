@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — 23-12-2026
+
+### Changed
+
+- Learning how your battery reacts, and following it, is further optimised for all batteries. Pro now adjusts at the pace that suits your battery.
+
 ## 1.2.0 — 23-12-2026
 
 ### New

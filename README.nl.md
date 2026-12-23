@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.2.0*
+*Versie 1.2.1*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -53,6 +53,12 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Contract en prijzen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Instellingen, model en versie per batterij"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
 
+## Nieuw in 1.2.1
+
+### Veranderd
+
+- Leren hoe je batterij reageert, en dat volgen, is verder geoptimaliseerd voor alle batterijen. Zo stuurt Pro bij in het tempo dat bij jouw batterij past.
+
 ## Nieuw in 1.2.0
 
 ### Nieuw
@@ -81,7 +87,7 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 - **Terug naar standaard** bij de belastingen volgt weer de tabel van jouw land. Eerder werd de energiebelasting 0 en de btw 21 %. Gebruikte je die knop, tik er dan nog een keer op.
 - Een iPhone zoomt niet meer in als je in een veld typt, en Terug en het kruisje blijven in beeld, onder de klok.
 
-Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de [release notes](docs/release-notes-1.2.0.md) (Engels).
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de release notes van [1.2.1](docs/release-notes-1.2.1.md) en [1.2.0](docs/release-notes-1.2.0.md) (Engels).
 
 ## Installatie
 

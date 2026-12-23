@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.2.0*
+*Version 1.2.1*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -53,6 +53,12 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Contract and prices"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Settings, model and version per battery"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
 
+## New in 1.2.1
+
+### Changed
+
+- Learning how your battery reacts, and following it, is further optimised for all batteries. Pro now adjusts at the pace that suits your battery.
+
 ## New in 1.2.0
 
 ### New
@@ -81,7 +87,7 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 - **Back to standard** at the taxes follows the table of your country again. Before, the energy tax became 0 and the VAT 21 %. If you used that button, use it once more.
 - An iPhone no longer zooms in when you type in a field, and Back and the cross stay in view, below the clock.
 
-All changes are in the [CHANGELOG](CHANGELOG.md) and the [release notes](docs/release-notes-1.2.0.md).
+All changes are in the [CHANGELOG](CHANGELOG.md) and the release notes of [1.2.1](docs/release-notes-1.2.1.md) and [1.2.0](docs/release-notes-1.2.0.md).
 
 ## Installation
 

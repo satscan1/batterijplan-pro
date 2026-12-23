@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.2.0*
+*Version 1.2.1*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -53,6 +53,12 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Vertrag und Preise"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Einstellungen, Modell und Version je Batterie"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
 
+## Neu in 1.2.1
+
+### Geändert
+
+- Das Lernen, wie deine Batterie reagiert, und das Folgen darauf sind für alle Batterien weiter optimiert. So steuert Pro in dem Tempo nach, das zu deiner Batterie passt.
+
 ## Neu in 1.2.0
 
 ### Neu
@@ -81,7 +87,7 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 - **Zurück auf Standard** bei den Steuern folgt wieder der Tabelle deines Landes. Vorher wurde die Energiesteuer 0 und die MwSt. 21 %. Hast du diese Schaltfläche benutzt, tippe noch einmal darauf.
 - Ein iPhone zoomt nicht mehr hinein, wenn du in einem Feld tippst, und Zurück und das Kreuz bleiben sichtbar, unter der Uhr.
 
-Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den [Release Notes](docs/release-notes-1.2.0.md) (Englisch).
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den Release Notes von [1.2.1](docs/release-notes-1.2.1.md) und [1.2.0](docs/release-notes-1.2.0.md) (Englisch).
 
 ## Installation
 
