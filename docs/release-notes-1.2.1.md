@@ -4,15 +4,7 @@
 
 **Batterijplan Pro · v1.2.1 · quickfix**
 
-> ### ⚡ Learning, further optimised for all batteries
-> Pro learns how fast your battery reacts and adjusts at the pace that suits it.
-
-| ⚡ **Learning** | Learning how your battery reacts, and following it, is further optimised for all batteries. |
-|---|---|
-| ✅ **Nothing to set** | Your settings stay as they are. |
-
-### ⚡ Changed
-- Learning how your battery reacts, and following it, is further optimised for all batteries. Pro now adjusts at the pace that suits your battery.
+The renewed steering was not in v1.2.0 yet. This quickfix adds it, for all batteries. Pro learns how fast your battery reacts and adjusts at the pace that suits it.
 
 You do not have to set anything. All changes are in the [CHANGELOG](../CHANGELOG.md).
 
