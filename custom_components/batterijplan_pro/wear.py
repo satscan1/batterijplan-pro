@@ -8,6 +8,7 @@ switch back and forth. Decision 20-11-2026: one unit works at low demand, the se
 """
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -102,11 +103,12 @@ class Stager:
         self.low_since: dict[bool, float | None] = {True: None, False: None}  # since when the demand is below the leave level of the last unit that joined, without a break
 
     def choose(self, now: float, charge: bool, demand_w: float, items: list[tuple], edge: set[str] | None = None) -> list[str]:
-        """``items``: (key, rated power W) or (key, rated power W, what the unit can take now W): the third value is the power a unit near full (or near empty) really still takes (``Edges``);
+        """``items``: (key, rated power W) or (key, rated power W, what the unit can take now W, its last measured limit W while that is not proven gone): the third value is the power a unit near full (or near empty) really still takes (``Edges``);
         the shortage of power counts with it, the limits for the second unit stay on the rated power. ``edge``: units near full (charging) or near empty (discharging) :
         when only such units work while another unit can, the other one joins at once (no 10 minutes); the near-full unit leaves at the next change, and works only while the others cannot give the demand."""
         keys = [it[0] for it in items]
         mx = {it[0]: (it[2] if len(it) > 2 and it[2] is not None else it[1]) for it in items}
+        was = {it[0]: float(it[3]) for it in items if len(it) > 3 and it[3] is not None}
         act, t = self.mem[charge]
         prev = [k for k in keys if k in act]
         edge = edge or set()
@@ -147,7 +149,9 @@ class Stager:
                 self.low_since[charge] = None
             desired = spare(keys[:target])
             handover = set(desired) < set(prev) and all(k in edge for k in prev if k not in desired) and now - t >= HANDOVER_S
-            if set(desired) == set(prev):
+            # (22-12-2026, L) a limit that lapsed and is not proven gone still counts when another unit wants to leave (no swapping between two units near full)
+            twijfel = set(desired) < set(prev) and sum(min(mx[k], was.get(k, mx[k])) for k in desired) < demand_w <= sum(mx[k] for k in desired)
+            if set(desired) == set(prev) or twijfel:
                 chosen = list(prev)
             elif by_demand and set(desired) < set(prev) and not handover:  # a peak is over: the extra units go after LEAVE_WAIT_S below the leave level, whatever the last change was
                 chosen = desired if leave_ok else list(prev)
@@ -175,6 +179,10 @@ SHORT_S = 10.0  # the meter and the shortfall must hold this long without a brea
 SHORT_RUN_S = 20.0  # the unit must have worked this long in the direction (starting up is no shortage)
 RELEASE_SOC = 2.0  # the limit is dropped when the charge level moved this many % away from where it was measured (charging: lower, discharging: higher)
 RELEASE_REST_S = 900.0  # ... or when the unit did not work in that direction for this long
+# A limit is only measured after the learned reaction time of that battery (what it gives is compared with the LOWEST ask of that time: a slow battery that still follows
+# is no shortage), and it lapses after a few minutes. Then Pro tries again, one battery at a time per direction, the one farthest from its edge first.
+CAP_LIFE_S = 240.0  # a measured limit lasts this long
+RETRY_EXTRA_S = 30.0  # the next battery may try again this long (plus the reaction time) after the one before it
 RATIO_LO = 0.8  # what a unit normally gives of what is asked is counted at least at this (a learned ratio that is too low does not hide a shortage)
 
 
@@ -184,19 +192,52 @@ class Edges:
     ``update(now, rows, meter)``: ``meter`` = (grid W + import, the target of zero on the meter W, band W) while Pro regulates zero on the meter, else None (then nothing is measured).
     ``rows`` per unit: key, soc, lo (lowest level %), hi (highest level for charging %), asked_w (+ charge, - discharge: what was asked the step before; 0 = nothing),
     measured_w (+ charging), run_s (seconds it has been working in the direction it was asked; None = not working), ratio (what it normally gives of what is asked in that direction; None = unknown),
-    steering (only while Pro steers is asked against measured compared)."""
+    steering (only while Pro steers is asked against measured compared), react_s (the reaction time of this battery, s; None or absent = at once)."""
 
     def __init__(self) -> None:
         self.edge: dict[tuple[str, bool], bool] = {}
         self._since: dict[tuple[str, bool], float] = {}
-        self.caps: dict[tuple[str, bool], dict[str, float]] = {}  # (key, charge) -> {"w": asked W it can take, "soc": where measured, "t": last time it worked in this direction}
+        self._top: dict[tuple[str, bool], float] = {}  # the most it gave since the shortage began
+        self._asks: dict[str, deque[tuple[float, float]]] = {}  # per unit (when, asked W with its sign), as far back as its reaction time
+        self._was: dict[tuple[str, bool], tuple[float, float]] = {}  # (when it lapsed, W): the last limit, until the unit gives more than that again, or ``MIN_SWITCH_S`` later
+        self._retry: dict[bool, float] = {True: -1e18, False: -1e18}  # until when a battery is trying again, per direction
+        self.caps: dict[tuple[str, bool], dict[str, float]] = {}  # (key, charge) -> {"w": asked W it can take, "soc": where measured, "t": last time it worked in this direction, "t0": when it was measured}
+
+    def _lapse(self, now: float, rows: list[dict[str, Any]]) -> None:
+        """A limit that is older than ``CAP_LIFE_S`` lapses: one battery at a time per direction, the one farthest from its edge first, so the others keep carrying the demand while it tries again."""
+        for c in (True, False):
+            if now < self._retry[c]:
+                continue
+            old = []
+            for r in rows:
+                cap = self.caps.get((str(r["key"]), c))
+                if cap is not None and r.get("soc") is not None and now - cap.setdefault("t0", now) >= CAP_LIFE_S:
+                    old.append((-((float(r.get("hi", 100.0)) - float(r["soc"])) if c else (float(r["soc"]) - float(r.get("lo", 0.0)))), str(r["key"]), float(r.get("react_s") or 0.0)))
+            if old:
+                _, key, react = min(old)
+                self._was[(key, c)] = (now, self.caps.pop((key, c))["w"])
+                self._since.pop((key, c), None)
+                self._retry[c] = now + react + RETRY_EXTRA_S
+
+    def _lowest_ask(self, now: float, key: str, asked: float, react: float) -> float | None:
+        """The lowest ask (W, without its sign) of the last ``react`` seconds in this direction; None when it was not asked in this direction all that time."""
+        d = self._asks.setdefault(key, deque())
+        if d and (d[-1][1] > 0) != (asked > 0):
+            d.clear()
+        d.append((now, asked))
+        while len(d) > 1 and d[1][0] <= now - react:  # the ask before the last one that is old enough still counted at the start of the window
+            d.popleft()
+        return min(abs(a) for _, a in d) if d[0][0] <= now - react else None
 
     def update(self, now: float, rows: list[dict[str, Any]], meter: tuple[float, float, float] | None = None) -> None:
         band = float(meter[2]) if meter is not None else METER_BAND_W
         off = None if meter is None else (float(meter[0]) - float(meter[1]))  # + import beyond the target, - feed-in beyond it
+        self._lapse(now, rows)
+        self._was = {k: v for k, v in self._was.items() if now - v[0] < MIN_SWITCH_S}
         for r in rows:
             key, soc = str(r["key"]), r.get("soc")
             if soc is None:
+                self._asks.pop(key, None)
                 for c in (True, False):
                     self._since.pop((key, c), None)
                 continue
@@ -215,24 +256,35 @@ class Edges:
             if asked == 0 or meas is None or run is None:
                 self._since.pop((key, True), None)
                 self._since.pop((key, False), None)
+                self._asks.pop(key, None)
                 continue
+            react = float(r.get("react_s") or 0.0)
+            low = self._lowest_ask(now, key, asked, react)
             if k in self.caps:
                 self.caps[k]["t"] = now
             self._since.pop((key, not c), None)
             ratio = min(max(float(r.get("ratio") or 1.0), RATIO_LO), 1.0)
-            want, got = abs(asked) * ratio, (float(meas) if c else -float(meas))
+            want, got = (abs(asked) if low is None else low) * ratio, (float(meas) if c else -float(meas))
+            if k in self._was and got / ratio > self._was[k][1] + band:
+                self._was.pop(k)  # it gives more than its last limit: that limit is gone
             meter_off = off is not None and ((c and off < -band) or (not c and off > band))  # the grid outside the band on the side this unit should close
-            if not r.get("steering", True) or run < SHORT_RUN_S or not meter_off or want - got <= band:
+            if not r.get("steering", True) or low is None or run < SHORT_RUN_S + react or not meter_off or want - got <= band:
                 self._since.pop(k, None)
                 if k in self.caps and got / ratio > self.caps[k]["w"] + band:
                     self.caps[k]["w"] = got / ratio  # it takes more again than its limit: the limit goes up with it
                 continue
             t0 = self._since.setdefault(k, now)
+            self._top[k] = got if t0 == now else max(self._top.get(k, got), got)
             if now - t0 >= SHORT_S:
-                self.caps[k] = {"w": max(got, 0.0) / ratio, "soc": soc, "t": now}
+                self.caps[k] = {"w": max(self._top[k], 0.0) / ratio, "soc": soc, "t": now, "t0": self.caps.get(k, {}).get("t0", now)}
 
     def near(self, key: str, charge: bool) -> bool:
         return self.edge.get((key, charge), False)
+
+    def was(self, key: str, charge: bool) -> float | None:
+        """The last measured limit (asked W) that lapsed and is not proven gone yet; None = nothing in doubt."""
+        v = self._was.get((key, charge))
+        return None if v is None else v[1]
 
     def cap(self, key: str, charge: bool) -> float | None:
         c = self.caps.get((key, charge))
@@ -409,6 +461,17 @@ def lead_shares(units: list[UnitWear], totals: dict[str, float] | None) -> dict[
     w = {k: min(max(1 + (mean - v) / max(mean, 50.0), LEAD_W_MIN), LEAD_W_MAX) for k, v in c.items()}
     tot = sum(w.values())
     return {k: v / tot for k, v in w.items()}
+
+
+def power_groups(units: list[UnitWear]) -> list[list[UnitWear]]:
+    """The units in groups of equal discharge power (less than ``EQUAL_W`` apart), the lowest power first."""
+    out: list[list[UnitWear]] = []
+    for u in sorted(units, key=lambda x: (x.power_class, x.key)):
+        if out and u.power_class - out[-1][-1].power_class < EQUAL_W:
+            out[-1].append(u)
+        else:
+            out.append([u])
+    return out
 
 
 def leaders(units: list[UnitWear], lead: int | None, totals: dict[str, float] | None = None) -> list[str]:

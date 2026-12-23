@@ -19,12 +19,13 @@ from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
     from . import const as C
-    from . import contractmodel, leveranciers, meldingen
+    from . import contractmodel, indeling, leveranciers, meldingen
     from . import settings as SET
     from . import tegels_tekst as TT
 except ImportError:  # pragma: no cover
     import const as C  # type: ignore[no-redef]
     import contractmodel  # type: ignore[no-redef]
+    import indeling  # type: ignore[no-redef]
     import leveranciers  # type: ignore[no-redef]
     import meldingen  # type: ignore[no-redef]
     import settings as SET  # type: ignore[no-redef]
@@ -35,10 +36,9 @@ OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'},
 
 TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het proefbord; het echte scherm gebruikt "custom:batterijplanpro-tegels" (zie ECHT_TEGELS)
 ECHT_TEGELS = "custom:batterijplanpro-tegels"
-VOET = {"naam": "Instelscherm van Home Assistant", "pad": "/config/integrations/integration/batterijplan_pro"}
 KORT = {  # korte naam voor de samenvattingsregel en de waarschuwing (alleen waar de volledige naam te lang is)
     "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor", "text.batterijplan_pro_sensor_warmtepomp": "Warmtepompsensor",
-    "text.batterijplan_pro_sensor_ev_aan": "Aan/uit-sensor", "text.batterijplan_pro_sensor_zon_vandaag": "Zonvoorspelling vandaag", "text.batterijplan_pro_sensor_zon_morgen": "Zonvoorspelling morgen",
+    "text.batterijplan_pro_sensor_ev_aan": "Aan/uit-sensor of schakelaar", "text.batterijplan_pro_sensor_zon_vandaag": "Zonvoorspelling vandaag", "text.batterijplan_pro_sensor_zon_morgen": "Zonvoorspelling morgen",
     "text.batterijplan_pro_prijs_sensor": "Prijssensor", "text.batterijplan_pro_sensor_net_eigen": "Eigen netsensor", "text.batterijplan_pro_sensor_zon_eigen": "Eigen zonsensor",
     "text.batterijplan_pro_sensor_ev_eigen": "Eigen laadpaalsensor", "text.batterijplan_pro_sensor_maandpiek": "Maandpiek-sensor", "text.batterijplan_pro_eigen_prijs_inkoop": "Eigen sensor inkoopprijs", "text.batterijplan_pro_eigen_prijs_teruglever": "Eigen sensor terugleverprijs",
 }
@@ -55,37 +55,34 @@ FEITEN = {  # per blok: de belangrijkste waarden op de tegel (entiteit, korte na
 
 PLAN = "sensor.batterijplan_pro_plan"
 EXP_AUTO, EXP_SLIJT = "switch.batterijplan_pro_experiment_auto_thuisbatterij", "switch.batterijplan_pro_experiment_slijtage"
+AUTO_UREN_LABELS = {f"{h:02d}": f"{h:02d}:00" for h in range(24)}  # the hours of the night window of the car (21-12-2026, 1.2)
 EXPERIMENTEN_TEGEL = {"type": "tegel", "naam": "Experimenten", "som": "regels", "rows": [
-    {"entity": EXP_AUTO, "name": "Auto uit thuisbatterij (knop in het menu)", "hint": "Aan en Pro op Sturen: de thuisbatterij ontlaadt 's nachts echt voor het huis en de auto, als EV-Control Pro de auto zo plant. Uit of in Schaduw: Pro rekent alleen."},
-    {"entity": EXP_SLIJT, "name": "Batterijen afwisselen (tegel in Instellingen)", "hint": "De verdeling over de batterijen is nieuw (20-11-2026)."}],
+    {"entity": EXP_AUTO, "name": "Auto uit thuisbatterij (knop in het menu)", "hint": "Je auto krijgt 's nachts stroom uit de thuisbatterij, als de zon die de volgende dag weer aanvult. Dat werkt alleen als Pro op Sturen staat en EV-Control Pro de auto dan laat laden. Staat dit uit of staat Pro op Schaduw, dan laat Pro alleen zien wat er had gekund."},
+    {"entity": "select.batterijplan_pro_auto_nacht_van", "name": "Nachtvenster auto: van", "labels": AUTO_UREN_LABELS, "hint": "Buiten de uren die je hier kiest, krijgt de auto niets. Ze staan los van de uren waarin je stroom goedkoper is."},
+    {"entity": "select.batterijplan_pro_auto_nacht_tot", "name": "Nachtvenster auto: tot", "labels": AUTO_UREN_LABELS},
+    {"entity": EXP_SLIJT, "name": "Batterijen afwisselen (tegel in Instellingen)"}],
     "info": "Onderdelen die Pro nog uitprobeert. Met de schakelaar bepaal je of zo'n onderdeel in het menu staat. Alleen het menu verandert: het onderdeel zelf blijft werken. Staat een schakelaar uit, dan verdwijnt de knop of tegel; zet je hem weer aan, dan is hij terug. Uitzondering: bij Auto uit thuisbatterij zet de schakelaar ook het sturen aan. Experimenten nu: de knop Auto uit thuisbatterij en de tegel Batterijen afwisselen."}
-WISSEL_TEGEL = {"type": "tegel", "naam": "Batterijen afwisselen", "som": "wissel", "element": "wissel", "experiment": EXP_SLIJT,
-                "info": "Bij weinig vraag werkt één batterij; bij meer vraag komen er batterijen bij. Welke batterij voorgaat, wisselt per dag of per week (jouw keuze). Kent Pro de cycli van alle batterijen en kunnen ze evenveel vermogen leveren, dan gaat de batterij met de minste cycli vaker voorop."}
+WISSEL_TEGEL = {"type": "tegel", "naam": "Batterijen afwisselen", "som": "wissel", "element": "wissel", "experiment": EXP_SLIJT, "stijl": "exp",
+                "info": "@uWissel"}
 
 
-APPARATEN_INFO = ("Per batterij die Pro vindt: welk profiel erbij hoort, hoe Pro hem aanstuurt (instelpunt, geforceerd laden of ontladen, werkmodus met grenzen, of alleen uitlezen), hoe snel hij reageert en of Nul op de Meter per seconde kan of alleen per kwartier. "
-                  "Wat Pro niet weet, staat er als onbekend, vul in; Pro rekent nooit met een verzonnen getal. Een apparaat van een onbekend model beschrijf je hier zelf")
+APPARATEN_INFO = ("Per batterij zie je welk type Pro herkent, of Pro hem bedient of alleen meekijkt, en hoe snel hij reageert. Een snelle batterij houdt je meter elke seconde bij nul, een trage alleen gemiddeld over een kwartier. Weet Pro iets niet, dan staat er onbekend. Vul het dan zelf in; Pro verzint nooit een getal. Staat je batterij er niet bij, voeg hem dan toe onder Meer, bij Batterijen toevoegen of weghalen")
 APPARATEN_EXT = ", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)"
 APPARATEN_INFO_PROEF = APPARATEN_INFO + APPARATEN_EXT
 APPARATEN_INFO_ECHT = APPARATEN_INFO + "."  # (21-11-2026) the simulation (imitation batteries) stays on the demo board only
 APPARATEN_TEGEL = {"type": "tegel", "naam": "Batterijprofielen", "som": "apparaten", "element": "apparaten", "info": APPARATEN_INFO_PROEF}
 
 MELDINGEN_TEGEL = {"type": "tegel", "naam": "Meldingen", "som": "meldingen", "element": "meldingen", "breed": 900,
-                   "info": ("Pro stuurt meldingen naar de mobiele app: bij problemen (sensor of bron weg, netmeter weg, batterij niet bereikbaar, opdracht niet uitgevoerd, besparing onder Nul op de Meter) en elke dag een korte update. "
-                            "Je kiest de toestellen, zet elke soort melding apart aan of uit en stelt het tijdstip van de update in. Elke melding komt één keer, daarna volgt een melding als het weer goed is. "
-                            "Zonder gekozen toestel wordt er niets verstuurd. Tik op een melding en het juiste venster van Pro opent.")}
+                   "info": ("Pro stuurt een bericht naar je telefoon als er iets mis is, bijvoorbeeld als een batterij of je stroommeter niet meer antwoordt. Je kunt ook elke dag een korte samenvatting krijgen, op een tijd die jij kiest. Elke soort zet je apart aan of uit.\n\nBij een storing krijg je één bericht, en nog een als het weer goed is. Tik je erop, dan opent het juiste venster. Kies je geen telefoon, dan stuurt Pro niets.")}
 
 EMS_TEGEL = {"type": "tegel", "naam": "Aansluiten op EMS", "som": "ems", "element": "ems",  # koppeling v1.1 stap A : alleen op het proefbord
-             "info": ("Pro kan zijn gegevens delen met andere SatScan-apps (het EMS) en de capaciteit en de cycli van de batterijen daar lezen. Standaard staat dit uit: dan werkt Pro zoals altijd, zonder extra sensoren en zonder iets van andere apps te lezen. "
-                      "Vindt Pro een andere SatScan-app, dan vraagt hij of hij mag aansluiten; bij nee blijft het uit en vraagt hij het niet nog eens. Pro publiceert en leest alleen: er wordt niets mee aangestuurd.")}
+             "info": ("Gebruik je nog een SatScan-app, dan kunnen die app en Pro gegevens delen. Dat heet het EMS. Voorbeeld: Battery Capacity Pro meet hoeveel stroom er echt in je batterij past, en Pro rekent dan met dat getal.\n\nStandaard staat dit uit en werkt Pro helemaal zelfstandig. Vindt Pro zo'n app, dan vraagt Pro één keer of het mag aansluiten. Er worden alleen gegevens gedeeld: die app bedient je batterijen niet. Pro kan met die gegevens wel iets anders kiezen.")}
 
 LAADPAAL_NAAM = "Laadpaal / auto"
-LAADPAAL_INFO = ("Heb je een laadpaal of een elektrische auto? Zet dit dan op ja: Pro houdt er dan rekening mee dat de batterij niet leegloopt in je auto zolang die laadt. Heb je geen auto, zet het dan op nee. "
-                 "Welke sensor de laadpaal meldt kies je onder Sensoren, de drempels (wanneer de auto \"laadt\") staan onder Expert, Auto laadt.")
+LAADPAAL_INFO = ("Zet dit op ja als je een elektrische auto of een laadpaal hebt. Je thuisbatterij loopt dan niet leeg in je auto. Voorbeeld: een batterij van 5 kWh is al na ongeveer twee uur leeg als hij 2,5 kW aan de auto geeft. Heb je geen auto, zet het dan op nee. In deze tegel kies je ook waaraan Pro ziet dat de auto laadt.")
 
 NOM_NAAM = "Nul op de Meter"
-NOM_UITLEG = ("**NOM (Nul op de Meter)** is een begrip en een streven, geen norm die altijd gehaald wordt. De batterij probeert wat het huis van het net haalt zo dicht mogelijk bij nul te houden. "
-              "Het verbruik van een huis is niet fijn te voorspellen en de regeling reageert pas als het verbruik verandert. De meter schommelt dus rond nul en dat is normaal.")
+NOM_UITLEG = ("**Nul op de Meter** betekent: de batterij geeft of neemt precies zoveel stroom dat je bijna niets van het net haalt en bijna niets teruglevert. Voorbeeld: je huis vraagt 600 W, dan geeft de batterij 600 W.\n\nHelemaal nul lukt nooit. Zet je een waterkoker aan, dan merkt Pro dat pas als hij aan staat. Je meter schommelt dan even, en dat is normaal.")
 
 
 STANDAARD_ENT = ("entity", "auto", "tot", "lev", "contract", "soort", "vl")  # de sleutels van een rij waarin een instelling staat (ook de samengestelde rijen: prijsverschil, bonus, contract)
@@ -138,9 +135,12 @@ def standaard_knop(rows, naam=None, t=None, naam_nl=None):
     naam = naam or NOM_NAAM
     t = t or (lambda s: s)
     naam_nl = naam_nl or naam  # de Nederlandse naam van de tegel beslist of het om het contract gaat; ``naam`` is de naam zoals de tegel hem toont
-    acties = []
+    acties, land = [], []
     for e in standaard_ids(rows):
         dom, _, n = e.partition(".")
+        if n.removeprefix("batterijplan_pro_") in SET.LAND_KEYS:  # (22-12-2026, P) the standard depends on the country (energy tax: empty, Pro's own table): together, through Pro's own service
+            land.append(n.removeprefix("batterijplan_pro_"))
+            continue
         v = C.DEFAULTS[n.removeprefix("batterijplan_pro_")]
         if dom == "switch":
             acties.append({"domein": "switch", "dienst": "turn_on" if v else "turn_off", "data": {"entity_id": e}})
@@ -148,6 +148,8 @@ def standaard_knop(rows, naam=None, t=None, naam_nl=None):
             acties.append({"domein": "select", "dienst": "select_option", "data": {"entity_id": e, "option": v}})
         else:
             acties.append({"domein": "number", "dienst": "set_value", "data": {"entity_id": e, "value": v}})
+    if land:
+        acties.append({"domein": C.DOMAIN, "dienst": "automatisch", "data": {"velden": land}})
     if naam_nl == NOM_NAAM and acties:  # the values Pro learned himself go back too: the standard values, learning from the beginning
         acties.append({"domein": "button", "dienst": "press", "data": {"entity_id": "button.batterijplan_pro_nom_leren_reset"}})
     if not acties:
@@ -284,10 +286,11 @@ def _cm_hulp(oude_rijen, tr=None, t=None):
     def cm_rij():
         return {"type": "cm", "name": "Leverancier", "stand": leveranciers.STAND, "lev": ent("leverancier"), "tonen": ent("alles_tonen"), "contract": ent("contract_soort"), "vl": ent("vlaanderen"),
                 "volg": [ent("leverancier"), ent("alles_tonen"), ent("contract_soort"), ent("vlaanderen"), ent("prijs_land"), ent("vast_soort")],
-                "info": t("Een profiel zet alle onderdelen van het contract in een keer op de beginwaarden van die leverancier. De waarden zijn van {stand}; een leverancier past ze vaak aan. Pas een waarde aan als jouw contract anders is.").format(stand=leveranciers.STAND),
+                "info": t("@uLev").format(stand=leveranciers.STAND),
                 "blokken": cm_blokken(),
                 "belasting": {land: {str(j): w for j, w in jaren.items()} for land, jaren in C.TAXES.items()},  # (besluit B) wat Pro zelf invult bij Geen profiel (eigen invoer)
-                "profielen": [{"naam": n, **({"label": t(n)} if t(n) != n else {}), "land": p["land"], "notitie": t(leveranciers.NOTES.get(n, "")), "waarden": {ent(k): v for k, v in leveranciers.apply(n).items()}}  # naam = de sleutel van de keuze (die blijft in elke taal), label = de naam in de taal
+                "profielen": [{"naam": n, **({"label": t(n)} if t(n) != n else {}), **({"soort": leveranciers.SOORT[n]} if n in leveranciers.SOORT else {}), **({"kort": t(leveranciers.KORT[n])} if n in leveranciers.KORT else {}), **({"onzeker": True} if leveranciers.onzeker(n) else {}), **({"regel": leveranciers.eigen_regel(n)} if leveranciers.eigen_regel(n) else {}), "land": p["land"], "notitie": " ".join(x for x in (t(leveranciers.NOTES.get(n, "")), leveranciers.wijziging(n, getattr(t, "taal", "nl"))) if x), "waarden": {ent(k): v for k, v in leveranciers.apply(n).items()},
+                               **({"vanaf": {leveranciers.INGANG: {ent(k): v for k, v in leveranciers.VANAF_2027[n].items()}}} if n in leveranciers.VANAF_2027 else {})}  # naam = de sleutel van de keuze (die blijft in elke taal), label = de naam in de taal
                               for n, p in leveranciers.PROFIELEN.items()]}
 
     return oud, tr, t, rij, als, niet, cm_rij
@@ -295,14 +298,11 @@ def _cm_hulp(oude_rijen, tr=None, t=None):
 
 DYN = [[{"entity": "select.batterijplan_pro_contract_soort", "state": ["dynamisch"]}]]  # een rij alleen bij een dynamisch contract
 VAST = [[{"entity": "select.batterijplan_pro_contract_soort", "state": ["vast"]}]]  # een rij alleen bij een vast contract
-TXT_VOLGT = ("Bij een vast contract betaalt je leverancier soms een terugleverprijs die de beurs volgt. Zet dit aan als dat bij jou zo is: Pro rekent dan per kwartier met de marktprijs (zonder btw) maal de factor plus de opslag. "
-             "De prijs voor stroom die je afneemt blijft vast.")
+TXT_VOLGT = ("[[vast:Zet dit aan als je stroomprijs vast is, maar je voor teruglevering de beursprijs krijgt. Pro kijkt dan elk kwartier wat je krijgt: de beursprijs zonder btw, met het deel en het bedrag die je hieronder invult. Wat je zelf voor stroom betaalt, blijft gelijk.]]")
 TXT_EIGEN = 'Voor een contract dat Pro nog niet kent. Kies een sensor met de prijzen per uur of per kwartier voor vandaag en morgen (zoals Nord Pool of ENTSO-e). Pro neemt de prijs over zoals de sensor hem geeft, alles inbegrepen, en rekent er geen belasting, opslag of btw bij. Heeft de sensor geen prijzen vooruit, dan gebruikt Pro hem niet en rekent het gewoon zelf. Leeg laten = Pro rekent zelf.'
-TXT_FACTOR = "De factor op de marktprijs. 1,00 is de marktprijs zelf; 0,94 betekent 94 % van de marktprijs. Je vindt hem in de voorwaarden van je contract."
-TXT_OPSLAG_CT = ("Het bedrag in cent per kWh dat erbij komt (plus) of eraf gaat (min), bijvoorbeeld −1,133. Pro rekent per kwartier: marktprijs maal factor plus opslag. "
-                 "Is de uitkomst negatief, dan levert de batterij niet terug en gaat het zonne-overschot de batterij in.")
-PRO_BRON = ("Pro vult dit zelf in: het land uit Home Assistant, wat de prijs bevat uit de instelling van Nord Pool, de btw en de energiebelasting uit de tabel van Pro voor jouw land en dit jaar. "
-            "Pas het alleen aan als je contract echt anders is; dan staat er eigen waarde.")
+TXT_FACTOR = "[[vast:Het deel van de beursprijs dat je krijgt. 1,00 is de hele beursprijs, 0,94 is 94 %. Voorbeeld: bij 0,94 en een beursprijs van 10 ct krijg je 9,4 ct. Je vindt dit in de voorwaarden van je contract.]]"
+TXT_OPSLAG_CT = ("[[vast:Het bedrag in cent dat er voor elke kWh bij komt, of met een min eraf gaat, bijvoorbeeld −1,133. Kom je daarmee onder nul, dan levert de batterij niet terug. Zonnestroom die je over hebt, gaat dan de batterij in.]]")
+PRO_BRON = ("Dit vult Pro zelf in: je land, de btw, de belasting van dit jaar, en of je prijsbron al de hele prijs geeft. Pas het alleen aan als het bij jou echt anders is. Dan staat er eigen waarde bij.")
 
 
 def contract_stap1(rows0, tr=None, t=None):
@@ -320,7 +320,7 @@ def contract_stap1(rows0, tr=None, t=None):
     eigen = [*vrij, rij("opslag", "", geen_profiel), rij("teruglever_basis", "", geen_profiel, name="Waarover je betaald wordt"),
              rij("teruglever_toeslag", "", [[*g, als("teruglever_basis", "markt_opslag", "afname_zonder_eb", "automatisch")] for g in geen_profiel])]
     regio = {"type": "regio", "name": "Regio", "vl": ent("vlaanderen"), "volg": [ent("vlaanderen")], "toon": {"als": [[{"entity": "@land", "state": ["be"]}]]},
-             "info": "Vlaanderen betaalt mee op de maandpiek (capaciteitstarief); Wallonië heeft een tijdsafhankelijk nettarief."}
+             "info": "@uVl"}
     knop = {"type": "knop", "stijl": "stippel", "name": "Contract aanpassen", "knop": "Contract aanpassen", "tegel": t("Contractmodel"),
             "uitleg": t("Alle onderdelen van je contract: afname, teruglevering, bonus, bodem, nettarief, vaste vergoeding en wat Pro zelf invult. Alleen nodig als je contract afwijkt van het profiel.")}
     vast_volgt = [[*VAST[0], als("teruglever_volgt_beurs", "on")]]
@@ -346,49 +346,49 @@ def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
     bonus_aan = [[als("bonus_aan", "on")]]
     met_plafond = [[als("bonus_aan", "on"), niet("bonus_max_kwh", 0)], [niet("toeslag_trap_kwh", 0)]]  # a limit in kWh is in use: the year and the start value matter
     bonusvenster = {"type": "bonus", "name": "Wanneer geldt de bonus", "entity": ent("bonus_van"), "tot": ent("bonus_tot"), "auto": ent("bonus_auto"), "plan": PLAN, "toon": {"blok": "bonus", "als": bonus_aan},
-                    "info": "De bonus geldt overdag. Kies Overdag = zonsopkomst tot zonsondergang (Pro rekent die tijden zelf uit voor elke dag) of vaste uren."}
+                    "info": "Sommige leveranciers geven overdag een percentage extra op wat je teruglevert. Voorbeeld: bij 10 % bonus en een prijs van 8 ct krijg je 8,8 ct. De bonus geldt van zonsopkomst tot zonsondergang (die tijden weet Pro zelf) of in uren die jij kiest."}
     cm_rij = cm_rij_f()
     cm_rij["kolom"] = "l"  # on a wide screen the tile is in two columns: left the contract and what you pay for taking from the grid and what you are paid for feeding in (Teruglevering), right the bonus, the floor, the German rules, the network tariff, the region and the fixed fee; the rows after a row with a column stay in it
     # Soort contract staat in stap 1 (tegel Contract); hier een regel die zegt welk contract het is, en bij vast de keuze vast of variabel
     rows = [cm_rij,
             {"type": "cmkort", "name": "Je contract", "contract": ent("contract_soort"), "soort": ent("vast_soort"), "lev": ent("leverancier"), "volg": [ent("contract_soort"), ent("vast_soort"), ent("leverancier")],
              "info": "Het soort contract en de leverancier kies je in de tegel Contract (Basis). Wisselen van soort zet de regels op de standaard van dat contract."},
-            {"entity": ent("alles_tonen"), "name": tr["entity"]["switch"]["alles_tonen"]["name"], "info": "Pro toont alleen de onderdelen die voor jouw land, regio en contract gelden. Met deze schakelaar zie je ze allemaal."},
-            rij("vast_soort", "prijsbasis", VAST, info="Vast: een prijs voor de hele looptijd. Variabel: een prijs die de leverancier per periode aanpast; Pro rekent met de prijs die jij invult en jij houdt hem bij."),
+            {"entity": ent("alles_tonen"), "name": tr["entity"]["switch"]["alles_tonen"]["name"], "info": "Pro toont alleen wat bij jouw land en contract hoort. Met deze schakelaar zie je alles."},
+            rij("vast_soort", "prijsbasis", VAST, info="@uSoort"),
             kop("Wat je betaalt bij afname", "afname", "l"), rij("marktprijs_factor", "afname"), rij("opslag", "afname"),
-            kop("Tijdsafhankelijk nettarief", "nettarief", "r"), rij("nettarief_aan", "nettarief", info="Een bedrag per kWh bovenop de afnameprijs in bepaalde uren (hoog tarief) en een ander bedrag erbuiten. Alleen waar je netbeheerder dat rekent (bijvoorbeeld Wallonië of Duitsland met Modul 3)."),
+            kop("Tijdsafhankelijk nettarief", "nettarief", "r"), rij("nettarief_aan", "nettarief", info="Rekent je netbeheerder in drukke uren meer dan in rustige uren? Zet dit dan aan en vul beide bedragen in. Pro telt ze op bij je stroomprijs en laadt dus liever in de rustige uren. Voorbeeld: 8 ct per kWh in de drukke uren en 3 ct daarbuiten."),
             *[rij(k, "nettarief", [[als("nettarief_aan", "on")]]) for k in ("nettarief_hoog", "nettarief_laag", "nettarief_van", "nettarief_tot")],
-            kop("Teruglevering", "teruglever", "l"), rij("teruglever_basis", "teruglever", name="Waarover je betaald wordt", info="Marktprijs: de kale marktprijs. Marktprijs plus toeslag: een vast bedrag erbij (of eraf: terugleverkosten). Vast: een vast bedrag per kWh. Maandindex: een bedrag dat de hele maand gelijk is. Afnameprijs zonder energiebelasting: de marktprijs met btw plus de toeslag; tot en met 31-12-2026 komt de energiebelasting erbij tot je eigen verbruik (saldering)."),
+            kop("Teruglevering", "teruglever", "l"), rij("teruglever_basis", "teruglever", name="Waarover je betaald wordt", info="[[dyn:**Automatisch**: Pro kiest wat bij je land hoort.\n\n**Marktprijs**: je krijgt de beursprijs.\n\n**Toeslag**: de beursprijs, met een vast bedrag erbij of eraf.\n\n**Maandindex**: de hele maand hetzelfde bedrag.\n\n**Vast bedrag**: altijd hetzelfde bedrag per kWh.\n\n**Afnameprijs zonder energiebelasting**: de beursprijs met btw, plus of min het bedrag dat je hieronder invult.[[nl: Tot je eigen verbruik krijg je ook de energiebelasting terug (salderen).\n\nSalderen stopt op 1-1-2027. Daarna vergoedt je leverancier tot 2030 minstens 50 % van het kale leveringstarief: de stroomprijs zonder belasting.]]]]"),
             rij("marktprijs_factor_terug", "teruglever", [*basis_toeslag, [als("teruglever_basis", "markt")]]),
-            rij("teruglever_toeslag", "teruglever", basis_toeslag), rij("toeslag_trap_kwh", "teruglever", basis_toeslag, nul="geen plafond", info="Sommige contracten betalen tot een aantal kWh teruglevering per jaar een toeslag en daarboven een andere. Zonder plafond (een toeslag voor alle teruglevering) laat je dit op 0 staan; dan staat er geen plafond."),
+            rij("teruglever_toeslag", "teruglever", basis_toeslag), rij("toeslag_trap_kwh", "teruglever", basis_toeslag, nul="geen plafond", info="Sommige leveranciers geven tot een aantal kWh per jaar een ander bedrag dan daarna. Vul dat aantal hier in. Voorbeeld: tot 5.000 kWh krijg je 3 ct extra en daarna 1 ct. Krijg je altijd hetzelfde bedrag, laat dit dan op 0."),
             rij("toeslag_boven", "teruglever", [[als("teruglever_basis", "markt_opslag"), niet("toeslag_trap_kwh", 0)], [als("teruglever_basis", "automatisch"), niet_land("de"), niet("toeslag_trap_kwh", 0)]]),
-            rij("teruglever_opslag_pct", "teruglever", [[als("teruglever_basis", "markt", "markt_opslag", "automatisch"), als("bonus_aan", "off")]], info="Betaalt je contract bij teruglevering de marktprijs plus een percentage? Vul dat hier in. Staat de terugleverbonus hieronder aan, dan vul je het percentage daar in: deze regel verdwijnt dan, zodat het percentage maar een keer geteld wordt."),
-            rij("teruglever_maandindex", "teruglever", [[als("teruglever_basis", "maandindex")]], info="Het bedrag per kWh dat de maandindex van de beurs betaalt. Pro heeft daar geen bron voor: vul de laatste bekende waarde in."),
-            {**rij("teruglever_vast", "teruglever", basis_vast, info="Vast terugleveringstarief per kWh (Duitsland: de EEG-vergoeding)."), "landen": ["de"]},  # (26-11-2026) Alles tonen: alleen in Duitsland
-            kop("Bonus op de teruglevering", "bonus", "r"), rij("bonus_aan", "bonus", name="Bonus gebruiken", info="Een percentage extra op de terugleververgoeding, binnen een tijdvenster en onder voorwaarden (hieronder)."),
+            rij("teruglever_opslag_pct", "teruglever", [[als("teruglever_basis", "markt", "markt_opslag", "automatisch"), als("bonus_aan", "off")], [als("teruglever_basis", "markt", "markt_opslag", "automatisch"), niet("teruglever_opslag_pct", 0)]], info="@uPct"),
+            rij("teruglever_maandindex", "teruglever", [[als("teruglever_basis", "maandindex")]], info="Bij jouw contract krijg je de hele maand hetzelfde bedrag per kWh. Vul dat hier in, bijvoorbeeld 7 ct. Pro kan het niet zelf opzoeken: neem het laatste bedrag dat je leverancier noemt."),
+            {**rij("teruglever_vast", "teruglever", basis_vast, info="Het vaste bedrag dat je voor elke teruggeleverde kWh krijgt, bijvoorbeeld 7,8 ct.[[de: In Duitsland heet dit de EEG-vergoeding.]]"), "landen": ["de"]},  # (26-11-2026) Alles tonen: alleen in Duitsland
+            kop("Bonus op de teruglevering", "bonus", "r"), rij("bonus_aan", "bonus", name="Bonus gebruiken"),
             rij("teruglever_bonus", "bonus", bonus_aan, name="Bonus in procent"), bonusvenster,
-            rij("bonus_alleen_positief", "bonus", bonus_aan, info="Aan: de bonus telt alleen als de basis (marktprijs plus toeslag) positief is. Uit: het percentage telt over de grootte van de basis."),
-            rij("bonus_max_kwh", "bonus", bonus_aan, info="De bonus telt tot dit aantal kWh teruglevering per jaar. Staat dit op 0, dan is er geen plafond."),
-            rij("bonus_jaar", "bonus", met_plafond, info="Welk jaar telt voor de plafonds in kWh: het kalenderjaar of het contractjaar (vanaf de ingangsdatum van je contract)."),
-            rij("teruglever_beginstand_kwh", "bonus", met_plafond, info="Pro telt zelf wat je teruglevert vanaf de eerste keer dat Pro draait. Wat je daarvoor dit jaar al teruggeleverd hebt, vul je hier in."),
-            rij("bonus_max_basis", "bonus", bonus_aan, info="De bonus wordt berekend over de basis tot hoogstens dit bedrag per kWh. Staat dit op 0, dan is er geen maximum."),
-            rij("bonus_ook_batterij", "bonus", bonus_aan, info="Aan (standaard): de bonus telt ook als de stroom uit de batterij komt; de meter ziet het verschil niet. Uit: Pro telt de bonus alleen over het zonne-overschot."),
+            rij("bonus_alleen_positief", "bonus", bonus_aan, info="Aan: geen bonus als de prijs onder nul is. Uit: de bonus telt altijd."),
+            rij("bonus_max_kwh", "bonus", bonus_aan, info="Na zoveel kWh in een jaar stopt de bonus. 0 is geen grens."),
+            rij("bonus_jaar", "bonus", met_plafond, info="Kalenderjaar telt vanaf 1 januari, contractjaar vanaf de dag dat je contract begon."),
+            rij("teruglever_beginstand_kwh", "teruglever", met_plafond, info="Pro telt zelf wat je teruglevert, vanaf de dag dat je met Pro begon. Leverde je dit jaar daarvoor al terug, vul dat dan hier in. Voorbeeld: staat er op je eerste dag al 1.200 kWh voor dit jaar op de teller, dan is dat 1200."),
+            rij("bonus_max_basis", "bonus", bonus_aan, info="Is de prijs hoger dan dit bedrag, dan krijg je de bonus alleen over dit bedrag. 0 is geen maximum."),
+            rij("bonus_ook_batterij", "bonus", bonus_aan, info="Aan (standaard): ook stroom uit je batterij krijgt de bonus, want de meter ziet het verschil niet. Uit: alleen zonnestroom die je over hebt."),
             kop("Teruglevering bij vast contract", "vasteterug", "r"), rij("teruglever_volgt_beurs", "vasteterug", info=TXT_VOLGT),
             rij("teruglever_factor", "vasteterug", [[als("teruglever_volgt_beurs", "on")]], info=TXT_FACTOR), rij("teruglever_opslag_ct", "vasteterug", [[als("teruglever_volgt_beurs", "on")]], info=TXT_OPSLAG_CT),
             kop("Eigen prijssensoren", "eigenprijs"), rij("eigen_prijs_inkoop", "eigenprijs", pick=True, pick_kind="prijs", info=TXT_EIGEN), rij("eigen_prijs_teruglever", "eigenprijs", pick=True, pick_kind="prijs", info=TXT_EIGEN),
-            kop("Bodem bij negatieve terugleverprijs", "bodem", "r"), rij("teruglever_bodem_aan", "bodem", info="Sommige contracten betalen nooit minder dan een ondergrens, ook niet bij een negatieve marktprijs (België: nooit negatief, of minimaal 0,01)."),
+            kop("Bodem bij negatieve terugleverprijs", "bodem", "r"), rij("teruglever_bodem_aan", "bodem", info="Soms spreekt je leverancier af dat je nooit minder krijgt dan een bepaald bedrag. Voorbeeld: dat bedrag is 1 ct en de beursprijs zakt naar −3 ct. Dan krijg je toch 1 ct."),
             rij("teruglever_bodem", "bodem", [[als("teruglever_bodem_aan", "on")]]),
-            kop("Duitsland: vaste vergoeding en invoedgrens", "eeg", "r"), rij("eeg_geen_bij_negatief", "eeg", info="Voor nieuwe installaties: geen vergoeding in kwartieren met een negatieve marktprijs."),
-            rij("invoedgrens_pct", "eeg", info="De invoedgrens als percentage van het piekvermogen van je panelen (60 voor nieuwe installaties). 100 = geen grens."), rij("zon_kwp", "eeg"),
+            kop("Duitsland: vaste vergoeding en invoedgrens", "eeg", "r"), rij("eeg_geen_bij_negatief", "eeg", info="Dit geldt voor nieuwe installaties. Is de beursprijs onder nul, dan krijg je in dat kwartier niets voor teruglevering."),
+            rij("invoedgrens_pct", "eeg", info="Soms mag je maar een deel terugleveren van wat je panelen kunnen; bij nieuwe installaties is dat 60 %. Voorbeeld: met 10 kWp aan panelen mag je dan hooguit 6 kW terugleveren. 100 is geen grens."), rij("zon_kwp", "eeg", info="@uKwp"),
             {**kop("Door Pro ingevuld", "pro", "r"), "klap": True, "sub": "land, prijsbasis, btw en energiebelasting", "info": PRO_BRON},  # dicht tot je erop tikt
             rij("prijs_land", "pro"), rij("prijs_basis", "pro", DYN),
             rij("btw", "pro", DYN, pro="btw"), rij("energiebelasting", "pro", DYN, pro="energiebelasting"),
             kop("Regio in België", "regio", "r"), {"type": "regio", "name": "Regio", "vl": ent("vlaanderen"), "volg": [ent("vlaanderen")], "toon": {"blok": "regio"},
-                                                    "info": "Vlaanderen betaalt mee op de maandpiek (capaciteitstarief); Wallonië heeft een tijdsafhankelijk nettarief."},
-            kop("Vaste vergoeding", "vast", "r"), rij("vaste_kosten_maand", "vast", info="Wat je leverancier per maand vast rekent. Het verandert geen keuze van Pro en komt dus niet in het plan; het staat hier voor het overzicht.")]
+                                                    "info": "@uVl"},
+            kop("Vaste vergoeding", "vast", "r"), rij("vaste_kosten_maand", "vast", info="Het vaste bedrag dat je leverancier elke maand rekent, hoeveel stroom je ook gebruikt. Pro doet er niets anders door; het staat hier alleen zodat je alles bij elkaar hebt.")]
     feiten = [{"entity": ent("teruglever_basis"), "kort": "Teruglevering", "labels": dict(tr["entity"]["select"]["teruglever_basis"]["state"])}, {"entity": ent("btw"), "kort": "Btw"}, {"entity": ent("opslag"), "kort": "Opslag"}]
     return {"type": "tegel", "naam": "Contractmodel", "som": "algemeen", "breed": 1100, "rows": rows, "feiten": feiten,
-            "info": "Het contract in bouwstenen: wat je betaalt bij afname, waarover je betaald wordt bij teruglevering, de bonus en zijn voorwaarden, de bodem, het nettarief en de vaste vergoeding. Elk onderdeel is alleen zichtbaar als het voor jouw land en contract geldt (of bij Alles tonen). Kies eerst je leverancier: het profiel zet alles op de beginwaarden."}
+            "info": "Hier staat wat je betaalt voor stroom en wat je krijgt als je teruglevert. Kies eerst je leverancier; Pro vult dan de bedragen in. Je ziet alleen wat bij jouw land en contract hoort. Kloppen de bedragen, dan kiest Pro de beste momenten om te laden."}
 
 
 TABS_NL = ("Basis", "Standaard", "Expert")
@@ -449,11 +449,13 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
     apparaten = {**APPARATEN_TEGEL, "info": t(APPARATEN_INFO) + ("." if echt else t(APPARATEN_EXT))}  # (21-11-2026) op het echte scherm geen Simulatie
     meldingen_tegel = {**MELDINGEN_TEGEL, "standaard": standaard_element("Meldingen", t("Meldingen"), t, meldingen_std={"aan": {k: True for k in meldingen.SOORTEN}, "dag_aan": True, "dag_tijd": meldingen.DEFAULT_TIJD})}
     wissel_tegel = {**WISSEL_TEGEL, "standaard": standaard_element("Batterijen afwisselen", t("Batterijen afwisselen"), t, rows=[{"entity": ent("slijtage_aan")}, {"entity": ent("slijtage_wissel")}, {"entity": ent("te_warm_vanaf")}])}
+    check_tegel = {"type": "tegel", "naam": "Controleer mijn installatie", "element": "check", "som": "check",  # (1.1.2) looks only; since 22-12-2026 the sixth tile of Basis, next to Meldingen
+                   "info": "Pro kijkt je installatie voor je na. Groen is goed, oranje vraagt aandacht en rood moet je oplossen. Er staat bij waar je dat doet. Kijken verandert niets."}
     std = [{"type": "kop", "naam": "Sensoren en bronnen"},
            {"type": "tegel", "naam": "Bronnen", "element": "bronnen", "som": "bronnen"},
            {"type": "tegel", "naam": "Sensoren", "som": "sensoren", "breed": 900, "info": sens.get("info", ""), "rows": sensor_rows,
             "feiten": [{"entity": "sensor.batterijplan_pro_auto_bron", "kort": "Auto laadt via"}]},
-           {"type": "tegel", "naam": "Batterijen", "som": "eenheden", "rows": oud_mt_vertaald(mt, t), "info": "Per batterij: wat Pro hem nu laat doen, de bruikbare capaciteit, de slijtage, de grenzen waarmee Pro rekent en de celtemperatuur (de hoogste cel in °C, of geen sensor). Wordt een batterij te warm, dan staat er ontlast: te warm; de grens stel je in bij Batterijen afwisselen (Expert)."},
+           {"type": "tegel", "naam": "Batterijen", "som": "eenheden", "rows": oud_mt_vertaald(mt, t), "info": "Per batterij zie je wat Pro hem nu laat doen, hoeveel stroom erin past, hoeveel hij gebruikt is en hoe warm hij is. Wordt een batterij te warm, dan staat er 'ontlast: te warm' en neemt een andere batterij het over. Vanaf welke temperatuur dat gebeurt, kies je onder Meer, bij Te warm vanaf."},
            *([apparaten] if met_nieuw else []),
            *([meldingen_tegel] if met_nieuw else []),
            {"type": "kop", "naam": "Batterij, regels en back-up"}]
@@ -482,7 +484,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
     laadpaal = {"type": "tegel", "naam": LAADPAAL_NAAM, "som": "algemeen", "info": LAADPAAL_INFO, "rows": knop("Laadpaal / auto", LAADPAAL_NAAM, [laadpaal_rij, *auto_rijen])}
     stap1 = contract_stap1(rows0, tr, t) if met_nieuw else rows0  # stap 1 van het contract; de knop Contract aanpassen opent de tegel Contractmodel (stap 2)
     basis = [{"type": "tegel", "naam": s0["name"], "som": "algemeen", "rows": knop(n0, s0["name"], stap1), "feiten": feiten(s0["name"], FEITEN.get(n0), tr)}, laadpaal, bat_tegel,
-             *([EMS_TEGEL] if met_nieuw else []), *([meldingen_tegel] if met_nieuw else [])]
+             *([EMS_TEGEL] if met_nieuw else []), *([meldingen_tegel] if met_nieuw else []), check_tegel]
     nieuw.insert(0, {"naam": tabs["Basis"]["naam"], "sub": tabs["Basis"].get("sub", ""), "info": tabs["Basis"].get("info", ""), "items": basis})
     nieuw.append({"naam": tabs["Standaard"]["naam"], "sub": tabs["Standaard"].get("sub", ""), "info": tabs["Standaard"].get("info", ""), "items": std})
     # Expert: een tegel bij veel instellingen, een kaart bij een paar; de gestippelde knop onderaan
@@ -511,7 +513,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
         if n == "Vlaanderen":  # (UI-ronde punt 6) the tile Experimenten next to Vlaanderen
             exp.append({**EXPERIMENTEN_TEGEL, "rows": knop("Experimenten", t("Experimenten"), EXPERIMENTEN_TEGEL["rows"])})
     nieuw.append({"naam": tabs["Expert"]["naam"], "sub": tabs["Expert"].get("sub", ""), "info": tabs["Expert"].get("info", ""), "items": exp + stip})
-    kaart = {"type": soort, "title": inst["title"], "icon": inst["icon"], "taal": inst["taal"], "foot": VOET, "tabs": nieuw}
+    kaart = {"type": soort, "title": inst["title"], "icon": inst["icon"], "taal": inst["taal"], "tabs": nieuw}
     return kaart if lang == "nl" else TT.vertaal(kaart, t)
 
 
@@ -525,7 +527,8 @@ def rapport_kaart(taal: str, soort: str) -> dict[str, Any]:
     return {"type": soort + "rapport", "taal": taal, "uitvoering": "sensor.batterijplan_pro_uitvoering", "backup": "sensor.batterijplan_pro_laatste_backup"}
 
 
-def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, voorvoegsel: str, tegels: str, echt: bool = False, tr: dict[str, Any] | None = None, lang: str = "nl") -> None:
+def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, voorvoegsel: str, tegels: str, echt: bool = False, tr: dict[str, Any] | None = None, lang: str = "nl",
+            units: Any = ("MT1", "MT2")) -> None:
     """Zet de knoppenrij van ``cfg`` (de uitkomst van ``dashboard.build('nl')``) in de nieuwe vorm, ter plaatse: de knop Rapport opent het venster Rapport, de knop Instellingen toont de tegels, de knop
     Sensoren verdwijnt (alles ervan staat in de tegels; de stip bij een lege netsensor verhuist naar Instellingen) en de knop Capaciteit is een experiment. ``voorvoegsel``: "custom:batterijplanpro-" of
     "custom:batterijplan-pro-proef-" (de elementen)."""
@@ -539,12 +542,14 @@ def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, v
     kn_rap.pop("rapport", None)
     kn_rap["breed"] = 760
     kn_rap["kaarten"] = [rapport_kaart(inst["taal"], voorvoegsel)]
-    kn_inst["kaarten"] = [maak(inst, sens, nieuw, tegels, echt, tr, lang)]
+    kaart = maak(inst, sens, nieuw, tegels, echt, tr, lang)
+    kn_inst["kaarten"] = [indeling.maak(kaart, tr or TR_NL, lang, units) if echt else kaart]  # het echte scherm: negen tegels per onderwerp; de tegels van vroeger zijn de bron van de rijen
     kn_inst["breed"] = 1100
     kn_inst["melding"] = kn_sens.get("melding") or kn_inst.get("melding") or "text.batterijplan_pro_sensor_net"
     for b in knoppen:
         if b["naam"] == "auto_thuisbatterij":
             b["experiment"] = EXP_AUTO
+            b["auto_nodig"] = True  # (1.1.2) the button is not in the menu while Pro is sure there is no car
     knoppen[:] = [b for b in knoppen if b["naam"] != "sensoren"]
 
 
@@ -567,4 +572,4 @@ def echt(cfg: dict[str, Any], tr: dict[str, Any] | None = None, lang: str = "nl"
     """Het echte scherm: de nieuwe vorm met alle tegels van het proefbord , sinds 21-11-2026 ook in het Engels en het Duits."""
     if tr and lang == "nl":
         TR_NL.update(tr)  # the names of the settings of the tile Contractmodel come from the Dutch translation
-    pas_toe(cfg, oud_rijen(units), True, "custom:batterijplanpro-", ECHT_TEGELS, True, tr or TR_NL, lang)
+    pas_toe(cfg, oud_rijen(units), True, "custom:batterijplanpro-", ECHT_TEGELS, True, tr or TR_NL, lang, units)

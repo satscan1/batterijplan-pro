@@ -158,7 +158,7 @@ class DeviceBook:
             if prof is None:
                 continue
             ents = {r: eid for r, eid in d.get("entiteiten", {}).items() if eid}
-            f = batteries.Found(f"eigen:{k}", f"{prof.merk_label} {prof.model}", "eigen", prof.merk_label, prof.model, prof.capacity_kwh, ents, f"eigen:{k}")
+            f = batteries.Found(f"eigen:{k}", prof.label(), "eigen", prof.merk_label, prof.model, prof.capacity_kwh, ents, f"eigen:{k}")
             f.profiel_obj = prof  # the profile the user described (kept on the found battery: it has no key in profielen.PROFILES)
             out.append(f)
         return out

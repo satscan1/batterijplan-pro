@@ -67,7 +67,7 @@ UNRECORDED = frozenset({"per_kwartier", "vrij_voor_auto", "zon_dag", "zon_ruw", 
                         "besparing_geen", "besparing_zelf", "doel_w", "reden_eenheid", "gestuurd", "actie", "nu_kwh", "cycli_30d", "uren_hoog_30d", "uren_laag_30d", "weging", "bewaarniveau", "drempelkosten", "eindwaarde", "eindlading", "stap",
                         "acties_log", "capaciteit", "contractjaar", "perioden", "beste_dag", "acties", "dagboek", "dagen_zonder", "maanden", "verstreken_s", "verbruikt_kwh", "toegestaan_w", "instellingen", "commandos", "eenheden", "nom", "tijdschema", "redenen", "setpoint_w", "regels", "vergelijking", "leren", "onder_kwh", "bruikbaar",
                         "werkelijk_laden", "werkelijk_ontladen", "stroom", "historie", "net_in_max", "net_uit_max", "rest", "prijs", "kwartieren", "totaal", "tijd", "net_w", "zon_w", "huis_w", "ev_w", "batterij_w", "zelfvoorziening_pct", "referentie", "bronnen", "gevonden", "via_ems", "terugval", "auto",
-                        "huis_periodes", "huis_blokken", "samen", "standby_w", "per_batterij", "dure_uren", "ems", "laatst_berekend", "bron_tot", "uitbreidingen", "laatste_uitvoering", "laatste_succes", "foutmelding", "duur", "kaarten", "rapport", "nom_strak", "nom_dagen", "nom_leren", "nom_uren", "nom_regel", "nom_uitleg", "nom_situaties", "log", "waarden", "standaard", "grenzen", "laatste_ingreep"})
+                        "huis_periodes", "huis_blokken", "samen", "standby_w", "per_batterij", "dure_uren", "ems", "laatst_berekend", "bron_tot", "uitbreidingen", "laatste_uitvoering", "laatste_succes", "foutmelding", "duur", "kaarten", "rapport", "nom_strak", "nom_dagen", "nom_leren", "nom_uren", "nom_regel", "nom_uitleg", "nom_situaties", "log", "waarden", "standaard", "grenzen", "laatste_ingreep", "weet"})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -151,6 +151,7 @@ class ProBackupSensor(ProEntity, SensorEntity):
     """When the latest back-up of Pro's settings was made (unknown = none yet); how many settings and why are attributes."""
 
     _platform_domain = "sensor"
+    _unrecorded_attributes = frozenset({"vragen"})
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:content-save-cog-outline"
 
@@ -167,7 +168,7 @@ class ProBackupSensor(ProEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         m = self.coordinator.backup_meta
-        return {"aantal": m.get("aantal"), "reden": m.get("reden")} if m else None
+        return {**({"aantal": m.get("aantal"), "reden": m.get("reden")} if m else {}), "vragen": self.coordinator.vraag_view()}
 
     @property
     def available(self) -> bool:

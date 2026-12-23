@@ -105,7 +105,8 @@ class Profile:
         return self.soort != KIND_READONLY and self.schrijfwijze != "geen" and not self.leverancier
 
     def label(self) -> str:
-        return " ".join(x for x in (self.merk_label, self.model, self.variant) if x)
+        zelfde = self.model.strip().casefold() == self.merk_label.strip().casefold()  # make and model the same word: shown once ("Sessy", not "Sessy Sessy")
+        return " ".join(x for x in (self.merk_label, "" if zelfde else self.model, self.variant) if x)
 
     def as_dict(self) -> dict[str, Any]:
         """What the screens show: every field with its source; unknown stays None (the card says "unknown, fill in")."""

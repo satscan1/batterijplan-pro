@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, inputs, kostprijs, live, nom, nomhist, nomleer, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht
+    from . import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, hangt, inputs, kostprijs, leveranciers, live, nom, nomhist, nomleer, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht
     from . import const as C
     from .const import (
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
@@ -26,7 +26,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
         CONF_NOM_HIST, CONF_WARM_GRENS,
     )
 except ImportError:  # pragma: no cover
-    import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, inputs, kostprijs, live, nom, nomhist, nomleer, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht  # type: ignore[no-redef]  # noqa: E401
+    import aansturing, actions, afwezig, battery, blocks, capacity, consumption, daluren, ems_koppeling, ev, executor, fasegrens, fasetest, feedin, hangt, inputs, kostprijs, leveranciers, live, nom, nomhist, nomleer, nomregeling, nomstat, offgrid, onderhoud, peak, planner, powerlearn, prices, pricesrc, prijsverschil, shadow, sources, spread, sunlight, geschiedenis, reservedyn, terugprijs, vrijgave, warranty, warmte, wear, zonbijstelling, zonterug, zonwacht  # type: ignore[no-redef]  # noqa: E401
     import const as C  # type: ignore[no-redef]
     from const import (  # type: ignore[no-redef]
         BASIS_ALL_IN, CONF_BONUS_AUTO, CONF_BONUS_FROM, CONF_BONUS_TO, CONF_CAP_TARIFF, CONF_CONTRACT, CONF_CONTRACT_START, CONF_DEFAULT_POWER, CONF_ENERGY_TAX, CONF_FEED_IN_MARKUP, CONF_FEED_IN_BONUS, CONF_FEED_IN_FEE,
@@ -60,6 +60,7 @@ UNIT_TXT = {  # words of the per-unit lines on the sensor screen, per language o
            "slijtage": "Verschleiß-Ausgleich", "fase_ontlasten": "entlastet die Phase", "proefstap": "Testschritt", "bewaarniveau": "Schonniveau", "cycli": "Zyklen", "uur_hoog": "h hoch", "uur_laag": "h niedrig", "dagen30": "30 Tage"},
 }
 KEEP_RAW_S = 3 * 86400
+ZONDER_MELD_S = 120.0  # (1.1.2) a battery that is gone for this long is told as "planned without" (overview, report); a shorter blink is not
 ONGELDIG_NA_S = 10.0  # a unit whose values cannot be used for this long counts as 0 W and is asked to stop; until then its last command stays
 
 
@@ -70,6 +71,7 @@ def _f(v: Any, default: float) -> float:
         return default
 
 
+VENUS_E_LEEG_PCT = 0.0  # the rule "within 1 % of the lowest level is empty" does not count for a Marstek Venus E: Pro uses it down to about 11 %
 OVER_FACTOR = 1.25  # a unit that gives more than this x what was asked (in the terms of the ask) ...
 OVER_S = 30.0  # ... for this long gets a line in the action log
 OVER_MIN_W = 100.0  # below this ask nothing is judged (too small to say anything)
@@ -100,11 +102,14 @@ class Engine:
         self.weg_profiel = self.consumption.Profile()  # (punt 17) the house use while away: a profile of its own, the normal one stands still then
         self.avg = self.consumption.StepAverage(900)
         self.pv_kw: dict[int, float] = {}  # the solar forecast of the last plan (kW per half hour)
+        self.raw_bron = ""  # (1.1.2) what the price source in use contains ("" = as the price basis says)
         self.pv_kw_ruw: dict[int, float] = {}  # (1.1.0) the solar forecast as it came in, before the adjustment with today's measurement
         self.zonbijst = zonbijstelling.ZonBijstelling()  # (1.1.0) what the panels gave today against the forecast
         self.zonbijst_st: dict[str, Any] = {}  # the last look of ``zonbijst.status`` (factor, ratio ...), for the plan, the executor and the report
         self.herstel: dict[int, dict[str, Any]] = {}  # (1.1.0) quarters of the last 24 hours that Pro itself did not see (restart, update), filled in from the history of Home Assistant: only for the lines of the chart
         self.reserve_dyn: dict[str, Any] = {}  # (18-12-2026) the dynamic reserve of the night that began last: periode, factor, zon_morgen_kwh, definitief; kept in the store
+        self.heeft_auto: bool | None = None  # (1.1.2) is there a car (a charger or EV-Control Pro)? None = not known yet (as before: everything shows); False only after a successful measurement without a car for AUTO_WEG_S; True at once
+        self._geen_auto_sinds: float | None = None
         self.vrijgave: dict[str, Any] = {}  # (1.1.0, experiment) how much the car may take from the home battery tonight (vrijgave.py): only calculated and shown
         self.terugprijs = terugprijs.Controle()  # (1.1.0) the feed-in price of the supplier against Pro's own calculation (only looked at, never used)
         self.lab: dict[str, bool] = {}  # (1.1.0) the hidden options (lab.py); set by the coordinator
@@ -120,6 +125,9 @@ class Engine:
         self.reading: battery.BatteryReading | None = None
         self.result: planner.PlanResult | None = None
         self.plan_meta: dict[str, Any] = {}
+        self.plan_reading: Any = None  # (1.1.2) the reading the plan counts with: the usable units (all of them unless a battery is gone)
+        self.weg_nu: frozenset[str] = frozenset()  # the units that are gone now (left out of the plan)
+        self.plan_weg: frozenset[str] | None = None  # the units that were gone when the last plan was made; None = no plan run yet
         self.content = kostprijs.Boek()  # (punt 18) what the content of each battery cost
         self._ulvl: dict[int, dict[str, float]] = {}  # quarter start -> stored kWh per unit
         self.price_info: dict[str, Any] = {}  # (1.0.9) the price source in use with its first and last quarter, set by the coordinator
@@ -140,6 +148,7 @@ class Engine:
         self._unit_since: dict[str, tuple[str, float]] = {}  # per unit that works now: (charge | discharge, since when): the start and stop limits and the minimum run time of executor.spread
         self._sp_seen: tuple[float, float] | None = None  # (set-point, time it last changed by more than 25 W)
         self.edges = wear.Edges()  # (23-11-2026) per unit: near full / near empty, and what it takes now when it measured below what was asked; in memory only
+        self.hangt = hangt.Hangt()  # (v1.2.0, K) the Venus E that stopped just above its lowest level: empty until it has been charged again; in memory only
         self.warmte = warmte.Warmte()  # (v1.2 section 4) which units are relieved because of their temperature; in memory only
         self.temp_lees: Any = None  # (v1.2 section 4) set by the coordinator: unit key -> (has a temperature sensor, highest cell temperature in degrees C or None); None = no temperatures at all
         self.stager = wear.Stager()  # which units work (one at low demand, the second above a limit; 10 minutes between switches); in memory only, after a restart it starts from the demand
@@ -158,6 +167,7 @@ class Engine:
         self.spread: dict[str, dict[str, Any]] = {}  # price difference advice: one record per complete day, 120 days (own storage)
         self.wear = wear.WearBook()  # per unit use over the last 30 days (own storage); feeds the wear balance
         self.power = powerlearn.PowerBook()  # the real charge and discharge power per unit, per state-of-charge band and temperature band (own storage); read-only learning, nothing is steered by it
+        self._lead_groep: tuple[Any, dict[tuple[str, ...], str]] = (None, {})  # ((rotation, block number), {the units of a power group: its leader}): who leads when discharging, only with units of different power
         self._lead_memo: tuple[Any, ...] | None = None  # (rotation, block number, leader key): the leader is chosen once per day or week and stays (also against a change of the cycle totals during the block)
         self._wear_q: tuple[int, dict[str, dict[str, Any]]] | None = None  # (quarter, per unit weight / hold level / figures): changes once a quarter at most
         self.takeover: dict[str, Any] | None = None  # what was taken over once from 2.x (set by the coordinator; shown in the panel)
@@ -178,6 +188,8 @@ class Engine:
         self.fasetest = fasetest.Fasetest()  # which phase a battery is on, when the user does not know
         self.fase = fasegrens.Fasegrens()  # the guard per phase; without phase sensors it does nothing (set by the coordinator from Pro's own storage)
         self._geldig: dict[str, tuple[Any, Any, Any]] = {}  # (29-11-2026) per unit the last usable (state of charge, power, power as measured)
+        self.kan_niet: list[dict[str, Any]] = []  # (1.1.2) units whose wanted value does not fit the number (nothing written): for the overview and the report
+        self._kan_niet_gemeld: set[tuple[str, str]] = set()
         self._ongeldig_sinds: dict[str, float] = {}  # per unit since when its values cannot be used
         self._stil: set[str] = set()  # units Pro writes nothing to for a moment
         self._uit: set[str] = set()  # units left out of the control now
@@ -211,13 +223,20 @@ class Engine:
         chosen = (str(self.pro.get(key) or "") for key in (C.CONF_DAL_FROM, C.CONF_DAL_TO))
         return tuple(int(v) if v.isdigit() and int(v) < 24 else int(std) for v, std in zip(chosen, d))
 
+    def auto_nacht(self) -> tuple[int, int]:
+        """(21-12-2026, 1.2) The night window of the car from the home battery: the own setting of Pro (from, to; standard 23:00 to 07:00), apart from the off-peak hours of the contract."""
+        def uur(key: str, std: str) -> int:
+            v = str(self.pro.get(key) or "")
+            return int(v) if v.isdigit() and int(v) < 24 else int(std)
+        return uur(C.CONF_AUTO_VAN, "23"), uur(C.CONF_AUTO_TOT, "07")
+
     def nacht_uren(self, now: float) -> tuple[int, int]:
-        """The night of the car from the home battery: the off-peak hours of Pro (``night_hours``), for every contract, without the weekend rule. A night that is running
+        """The night of the car from the home battery: the own night window of Pro (``auto_nacht``), for every contract, without the weekend rule. A night that is running
         keeps the hours it began with: changing the setting in the middle of the night does not move it."""
         vast = getattr(self, "_nacht_vast", None)
         if vast is not None and now < vast[1]:
             return vast[0]
-        uren = self.night_hours()
+        uren = self.auto_nacht()
         if uren[0] != uren[1]:
             w0, w1 = vrijgave.venster(now, self.tz, uren)
             self._nacht_vast = (uren, w1) if w0 <= now < w1 else None
@@ -235,6 +254,16 @@ class Engine:
     def feed_in_kwh_year(self, today: date | None = None) -> float:
         """kWh fed in so far in the year of the limits: what Pro counted plus the start value."""
         return self.export.since(self.bonus_year_start(today), _f(self.pro.get(C.CONF_FEED_START_KWH), 0.0))
+
+    def feed_in_kwh_years(self, today: date) -> dict[str, float] | None:
+        """Around the start of a year of the limits (yesterday to the day after tomorrow, what a plan and the settling reach): the kWh per year, {first day: kWh}. A year
+        that still has to begin is 0, so a plan of 31 December counts the quarters of 1 January from 0. None = one year, ``feed_in_kwh_year`` counts for all."""
+        starts = sorted({self.bonus_year_start(today + timedelta(days=d)) for d in (-1, 0, 1, 2)})
+        if len(starts) < 2:
+            return None
+        begin = _f(self.pro.get(C.CONF_FEED_START_KWH), 0.0)
+        tot = [0.0 if s > today.isoformat() else self.export.since(s, begin) for s in starts]
+        return {s: round(max(tot[i] - (tot[i + 1] if i + 1 < len(tot) else 0.0), 0.0), 4) for i, s in enumerate(starts)}
 
     def salder_start(self, today: date | None = None) -> str:
         """Saldering (24-11-2026, Zonneplan): the first day (ISO) of the period in which "own consumption" counts: the start of the contract when that lies in this calendar year, else 1 January
@@ -262,11 +291,26 @@ class Engine:
         """Feed-in under a fixed compensation (Germany, EEG): the battery then may not feed in grid power at that compensation (docs 11)."""
         return self.contract() == prices.CONTRACT_DYNAMIC and self.feed_basis() == "vast"
 
+    def pro_nu(self) -> dict[str, Any]:
+        """The settings that count today: what is stored, and from 1-1-2027 the new values of the supplier profile over it, for who chose it since 1.2.0 (``leveranciers.nog``)."""
+        nog = leveranciers.nog(self.pro, datetime.fromtimestamp(time.time(), tijd.zone(self.tz)).date().isoformat())
+        return {**self.pro, **nog} if nog else self.pro
+
     def price_model(self) -> prices.PriceModel:
-        x = self.pro
+        """The price model of today; when the supplier profile changes on 1-1-2027, every quarter is priced with the values of its own day (also in a plan over New Year)."""
+        straks = leveranciers.nog(self.pro, leveranciers.INGANG)
+        if not straks:
+            return self._price_model(self.pro)
+        m = self._price_model(self.pro_nu())
+        m.wissel = (leveranciers.INGANG, self._price_model(self.pro), self._price_model({**self.pro, **straks}))
+        return m
+
+    def _price_model(self, x: dict[str, Any]) -> prices.PriceModel:
         nf, nt = self.night_hours()
         weekend, country, dal = self.weekend_dal(), self.country, self.daluren.is_dal
         basis = self.feed_basis()
+        vandaag = datetime.fromtimestamp(time.time(), tijd.zone(self.tz)).date()
+        telt = _f(x.get(C.CONF_BONUS_CAP_KWH), 0.0) > 0 or _f(x.get(C.CONF_FEE_TIER_KWH), 0.0) > 0  # a limit in kWh per year is in use
         return prices.PriceModel(
             contract=self.contract(), time_zone=self.tz, price_fixed=_f(x.get(CONF_PRICE_FIXED), 0.30), price_day=_f(x.get(CONF_PRICE_DAY), 0.35),
             price_night=_f(x.get(CONF_PRICE_NIGHT), 0.25), feed_in_price=_f(x.get(CONF_FEED_IN_PRICE), 0.0),
@@ -277,9 +321,10 @@ class Engine:
             feed_basis=basis, feed_monthly=_f(x.get(C.CONF_FEED_MONTHLY), 0.0), fee_tier_kwh=_f(x.get(C.CONF_FEE_TIER_KWH), 0.0), fee_above=_f(x.get(C.CONF_FEE_ABOVE), 0.0),
             bonus_on=bool(x.get(C.CONF_BONUS_ON, True)), bonus_positive_only=bool(x.get(C.CONF_BONUS_POSITIVE, True)), bonus_cap_kwh=_f(x.get(C.CONF_BONUS_CAP_KWH), 0.0),
             fee_in_bonus=str(x.get(C.CONF_SUPPLIER) or "").strip().casefold() == "zonneplan",  # (12-12-2026) only the supplier profile Zonneplan
+            wettelijk_min=leveranciers.wettelijk_min(x.get(C.CONF_SUPPLIER)),
             bonus_cap_price=_f(x.get(C.CONF_BONUS_CAP_PRICE), 0.0), bonus_battery=bool(x.get(C.CONF_BONUS_BATTERY, True)), floor_on=bool(x.get(C.CONF_FLOOR_ON, False)), floor=_f(x.get(C.CONF_FLOOR), 0.0),
-            eeg_no_negative=bool(x.get(C.CONF_EEG_NO_NEGATIVE, True)), ytd_kwh=self.feed_in_kwh_year() if (_f(x.get(C.CONF_BONUS_CAP_KWH), 0.0) > 0 or _f(x.get(C.CONF_FEE_TIER_KWH), 0.0) > 0) else 0.0,
-            salder_tot=C.SALDEREN_TOT if basis == "afname_zonder_eb" else "", salder_ruimte_kwh=self.salder_ruimte_kwh() if basis == "afname_zonder_eb" else 0.0,
+            eeg_no_negative=bool(x.get(C.CONF_EEG_NO_NEGATIVE, True)), ytd_kwh=self.feed_in_kwh_year(vandaag) if telt else 0.0, ytd_year=self.feed_in_kwh_years(vandaag) if telt else None,
+            salder_tot=C.SALDEREN_TOT if basis == "afname_zonder_eb" else "", salder_ruimte_kwh=self.salder_ruimte_kwh(min(vandaag, date.fromisoformat(C.SALDEREN_TOT))) if basis == "afname_zonder_eb" else 0.0,
             fixed_follows=bool(x.get(C.CONF_FEED_FOLLOWS, False)), fixed_factor=_f(x.get(C.CONF_FEED_FACTOR), 1.0), fixed_add=_f(x.get(C.CONF_FEED_ADD_CT), 0.0) / 100,
             own_buy=self.own_prices["inkoop"] if self.own_state["inkoop"] == "ok" else None, own_sell=self.own_prices["teruglever"] if self.own_state["teruglever"] == "ok" else None,
             net_on=bool(x.get(C.CONF_NET_ON, False)), net_hi=_f(x.get(C.CONF_NET_HIGH), 0.0), net_lo=_f(x.get(C.CONF_NET_LOW), 0.0), net_from=int(_f(x.get(C.CONF_NET_FROM), 7)), net_to=int(_f(x.get(C.CONF_NET_TO), 23)),
@@ -288,7 +333,7 @@ class Engine:
     def energy_tax_now(self) -> float:
         """The energy tax (EUR/kWh excl. VAT) in use now: the setting, or, when it follows Pro's table (empty or a table amount), the amount of this year (else the latest known one before it)."""
         mine = self.pro.get(CONF_ENERGY_TAX)
-        if not C.energy_tax_follows(mine, self.country):
+        if not C.energy_tax_follows(mine, self.country, self.pro.get(C.CONF_ENERGY_TAX_FIXED)):
             return _f(mine, 0.0)
         tab, year = C.energy_tax_table(self.country), datetime.fromtimestamp(time.time(), tijd.zone(self.tz)).year
         return tab[max((y for y in tab if y <= year), default=min(tab))]
@@ -296,7 +341,7 @@ class Engine:
     def energy_tax_years(self) -> dict[int, float] | None:
         """The energy tax per year from Pro's table (const.TAXES), only when the setting follows it (empty, or the amount of a known year): then every
         quarter uses the amount of its own year. An own value stays the setting in every year."""
-        return C.energy_tax_table(self.country) if C.energy_tax_follows(self.pro.get(CONF_ENERGY_TAX), self.country) else None
+        return C.energy_tax_table(self.country) if C.energy_tax_follows(self.pro.get(CONF_ENERGY_TAX), self.country, self.pro.get(C.CONF_ENERGY_TAX_FIXED)) else None
 
     def own_limit_w(self) -> float:
         return max(_f(self.pro.get(CONF_OWN_LIMIT), 0.0), 0.0)
@@ -418,15 +463,26 @@ class Engine:
             if f is not None:
                 ems[u.key] = f
         r = self.adapter.read(self.sources.get_state, self._opts_reserve(time.time() if now is None else now), self.attrs, ems)  # the per-unit lines of the settings; the totals below are calculated from the units
+        if self.hangt.vast and any(u.key in self.hangt.vast for u in r.units):
+            r = battery.combine([dataclasses.replace(u, hangt=True) if u.key in self.hangt.vast else u for u in r.units])
         self.reading = r
-        if r.ok and r.capacity_kwh > 0:
-            x = self.pro
-            soc_min, soc_max = self._grenzen(r)
+        rp, weg = r, frozenset()
+        if len(r.units) > 1:
+            t_nu = time.time() if now is None else now
+            rows, uit, _stil = self._geldigheid(r, t_nu)  # also while all is well: it keeps the last usable values of every unit
+            goed = [u for u in rows if u.key not in uit]
+            if not r.ok and goed and (uit or len(goed) == len(r.units)):  # (1.1.2) one of several batteries gone: the plan goes on with the usable ones, by the same rules and waiting time as the executor
+                rp = self.adapter.read_without(goed, self.reserve_nu(t_nu)) if hasattr(self.adapter, "read_without") else r
+                weg = frozenset(uit)
+        self.plan_reading, self.weg_nu = rp, weg
+        if rp.ok and rp.capacity_kwh > 0:
+            soc_min, soc_max = self._grenzen(rp)
             self.spec = planner.BatterySpec(
-                capacity_kwh=r.capacity_kwh, soc_min=min(soc_min, 95.0), soc_max=soc_max,
-                max_charge_kw=r.max_charge_w / 1000, max_discharge_kw=r.max_discharge_w / 1000,
+                capacity_kwh=rp.capacity_kwh, soc_min=min(soc_min, 95.0), soc_max=soc_max,
+                max_charge_kw=rp.max_charge_w / 1000, max_discharge_kw=rp.max_discharge_w / 1000,
                 round_trip=self.round_trip(time.time()))
-            self._note_full(r, time.time())
+            if r.ok:
+                self._note_full(r, time.time())
         return r
 
     def _note_full(self, r: Any, now: float) -> None:
@@ -507,6 +563,7 @@ class Engine:
         sess = self.sources.ems_session()  # EV-Control Pro's word on the car (ems.ev.laadt): True / False / None = not shared
         has_ev = has_ev or sess is not None  # a car that only EV-Control Pro knows is a car too: the block Auto is there
         ev, ev_bron, ev_onbekend, ev_afwijkt = self._ev_power(ev_raw, sess)
+        self._auto_bekend(now, has_ev, net is not None)
         self._ev_update(now, ev_raw, has_ev)
         bat = r.power_w  # + charging
         if bat is None and not getattr(self.adapter, "units", ()):  # no battery found: it counts as 0 W, so the house use = grid + solar and Pro already learns before the battery is there
@@ -554,7 +611,8 @@ class Engine:
         dag = sunlight.is_day(now, *self.location, self.tz) if self.location else None
         if dag is None:
             dag = not (self.pv_kw and kw < zonwacht.NACHT_KW)
-        return self.sources.zon_stap(now, dag, kw, _f(self.pro.get(C.CONF_SOLAR_KWP), 0.0))
+        # (22-12-2026, v1.2.0, J2) the peak power is now asked in every country, to show it: only in Germany (where the setting always was) it also bounds the measurement, so filling it in changes nothing in the control elsewhere
+        return self.sources.zon_stap(now, dag, kw, _f(self.pro.get(C.CONF_SOLAR_KWP), 0.0) if self.country == "de" else 0.0)
 
     def _ev_house_limit(self, now: float, net: float | None, bat: float | None) -> float | None:
         """(punt 16) While the car charges and the user chose "house from the battery": how much may be discharged so that nothing goes into the car. None (discharge nothing) unless the car's
@@ -576,9 +634,26 @@ class Engine:
         return max(0.0, min(w for _, w in self._ev_huis) - C.EV_HOUSE_MARGE_W)
 
     # ---- the experiment "Auto uit thuisbatterij" really steers: experiment on and Pro on Steer = ``sturen``, else ``kijken``
+    def _auto_bekend(self, now: float, has_ev: bool, gemeten: bool) -> None:
+        """(1.1.2) Is there a car? A charger or EV-Control Pro makes it True at once. It becomes False only after AUTO_WEG_S of successful measurements (the grid meter answers) without any car: a start or a short gap
+        of a source never makes the car button and the shared value flicker. Later a charger or EV-Control Pro appears: True again, everything shows by itself."""
+        if has_ev:
+            self.heeft_auto, self._geen_auto_sinds = True, None
+        elif gemeten:
+            if self._geen_auto_sinds is None:
+                self._geen_auto_sinds = now
+            elif now - self._geen_auto_sinds >= C.AUTO_WEG_S:
+                self.heeft_auto = False
+        else:
+            self._geen_auto_sinds = None  # a failed measurement does not count
+
+    def zonder_auto(self) -> bool:
+        """(1.1.2) Sure that there is no car: nothing for the car is calculated, shown or shared."""
+        return self.heeft_auto is False
+
     def auto_stand(self) -> tuple[str, str]:
         """(``sturen`` | ``kijken``, why not): the experiment switch is on and Pro steers (not Shadow) means ``sturen``."""
-        if not self.pro.get(C.CONF_EXP_AUTO, True):
+        if not self.pro.get(C.CONF_EXP_AUTO, False):  # (21-12-2026, 1.2) an experiment is off until the user switches it on
             return "kijken", "experiment_uit"
         if not self._stuurt:
             return "kijken", "schaduw"
@@ -605,6 +680,9 @@ class Engine:
         house use now plus the released power of the quarter: the house always goes first, never more than the car takes, and it stops when the kWh of the quarter or of the night are used."""
         info: dict[str, Any] = {"bezig": False}
         self._auto_info = info
+        if self.zonder_auto():  # (1.1.2) no car: nothing to decide
+            self._auto_prev = (now, False)
+            return None
         try:
             cap = self._auto_bat_w2(now, net, bat, info)
         except Exception:  # noqa: BLE001 - never the steering
@@ -692,7 +770,7 @@ class Engine:
         return mean + min(float(k["w"]), ev)  # never more than the car draws: nothing is fed in for it
 
     def _ev_update(self, now: float, power: float | None, has_sensor: bool) -> None:
-        """Feed the "car charges" recogniser. Order of the sources : 1) the on/off sensor of the car (binary_sensor or input_boolean, on = charges, no delay),
+        """Feed the "car charges" recogniser. Order of the sources : 1) the on/off sensor of the car (binary_sensor, input_boolean or switch, on = charges, no delay),
         2) EV-Control Pro's charging session (when the suite publishes it), 3) Pro's own recognition from the charger power (limits and delays are Pro's own settings, applied at once).
         A source without a usable state (none chosen, unknown, unavailable) hands over to the next one."""
         x = self.pro
@@ -1055,6 +1133,10 @@ class Engine:
         return {"inkoop": "eigen" if st["inkoop"] == "ok" else "pro", "teruglever": "eigen" if st["teruglever"] == "ok" else "pro",
                 "geen_vooruit": [k for k, v in st.items() if v == "geen_vooruit"], "all_in_leeg": leeg}
 
+    def basis_van_bron(self, m: prices.PriceModel) -> str:
+        """(1.1.2) Is the price Pro works with complete: an all-in source stays all-in, also when it is kept as "incl" (the zeros of tax and mark-up are then complete)."""
+        return "all-in" if self.raw_bron == "all-in" else m.basis
+
     def update_raw(self, price_attrs: dict[str, Any], now: float, bron: str | None = None, alleen_leeg: bool = False) -> None:
         """Keep the price of every quarter the sensor lists (past prices never change). ``bron``: what the listed price contains when that is known ("all-in" for Zonneplan), converted to the basis of the
         price model. ``alleen_leeg``: a source Pro falls back on only fills the quarters Pro has no price for yet."""
@@ -1071,7 +1153,7 @@ class Engine:
         """The battery as the PLAN sees it: ``self.spec`` (the maximum powers the units are allowed) with, when the learning knows better, the power the units really deliver now (per level, at the
         temperature of now). Only the plan run gets this: the executor, the settling of the quarters, the capacity advice and the price difference advice keep working with ``self.spec``, and the units' own
         limits (``UnitReading``) are never lowered, so what is asked of a battery does not change."""
-        sp, r = self.spec, self.reading
+        sp, r = self.spec, self.plan_reading
         if sp is None or r is None or not r.ok:
             return sp
         rows = [{"key": u.key, "soc": u.soc, "temp_c": u.temp_c, "cutoff": u.cutoff, "soc_max": u.soc_max} for u in r.units]
@@ -1085,7 +1167,9 @@ class Engine:
         self.zonbijst_st = self.zonbijst.status(now, pv_kw, self.tz)  # (1.1.0) the rest of today follows the measurement when it stays clearly behind or ahead of the forecast
         pv_kw = self.zonbijst.pas_toe(pv_kw, now, self.tz, float(self.zonbijst_st.get("factor") or 1.0))
         self.pv_kw = pv_kw
-        r = self.read_battery()
+        self.read_battery()
+        r = self.plan_reading  # the usable batteries (all of them, unless one is gone)
+        self.plan_weg = self.weg_nu
         model = self.price_model()
         if not r.ok or self.spec is None or r.stored_kwh is None:
             self.plan_meta = {"reden": "batterij onbekend"}
@@ -1122,13 +1206,14 @@ class Engine:
             self.budget = self.cycle_budget(len(qs[:planner.MAX_QUARTERS]) * QUARTER / 86400)
             if self.budget is not None:
                 prm = dataclasses.replace(prm, cycle_room_kwh=self.budget["ruimte_kwh"])
-        prm = self._maintenance(qs, prm, now, float(r.stored_kwh))
-        self.vrijgave_stap(now, qs, prm, float(r.stored_kwh))
+        level0 = float(r.stored_kwh) - sum(u.capacity_kwh * max(float(u.soc) - u.cutoff, 0.0) / 100 for u in r.units if u.hangt and u.soc is not None)  # (v1.2.0, K) nothing comes out of a battery that stopped: the plan does not count on it
+        prm = self._maintenance(qs, prm, now, level0)
+        self.vrijgave_stap(now, qs, prm, level0)
         self.terug_aantal = 0
         if self.lab.get("zon_terug_ochtend") and not self.fixed_contract() and prm.allow_feed_in:  # hidden option: the morning surplus may be sold (zonterug.py)
             dag_tot = int(datetime.combine(datetime.fromtimestamp(now, tijd.zone(self.tz)).date() + timedelta(days=1), datetime.min.time(), tijd.zone(self.tz)).timestamp())
-            self.terug_aantal = zonterug.markeer(qs, self.planning_spec(), float(r.stored_kwh), prm.threshold, self.zonbijst_st, dag_tot)
-        return qs, self.planning_spec(), float(r.stored_kwh), prm, int(now), None if nom0 is None else float(nom0)
+            self.terug_aantal = zonterug.markeer(qs, self.planning_spec(), level0, prm.threshold, self.zonbijst_st, dag_tot)
+        return qs, self.planning_spec(), level0, prm, int(now), None if nom0 is None else float(nom0)
 
     def _maintenance(self, qs: list[Any], prm: Any, now: float, level0: float) -> Any:
         """(1.0.1) The maintenance charge: when it is due, one window in the plan in which the battery goes to 100 % (see onderhoud.py). Sets ``maint_win`` for the screens."""
@@ -1208,7 +1293,7 @@ class Engine:
     def set_plan(self, result: planner.PlanResult, now: float) -> None:
         self.result = result if result.ok else None
         self.plan_meta = {"reden": result.reason if not result.ok else "", "berekend": int(now),
-                          "kwartieren": len(result.points)}
+                          "kwartieren": len(result.points), "weg": sorted(self.plan_weg or ())}
 
     # ---- control: what the batteries should do now (computed always; sent only by actuator.py when Pro steers)
     def wear_state(self, now: float) -> dict[str, dict[str, Any]]:
@@ -1227,7 +1312,7 @@ class Engine:
                 ws.append(wear.UnitWear(u.key, t["out"] / u.usable_kwh if u.usable_kwh > 0 else 0.0, t["hoog"], t["laag"], u.soc, u.max_discharge_w, u.soc_max))
             pts = (self.result.points if self.result is not None and self.result.ok else [])[:24]  # the next 6 hours of the plan
             need_full = (max(float(p["soc"]) for p in pts) >= wear.HIGH_PCT) if pts else None
-            on = bool(self.pro.get(CONF_WEAR_ON, True))
+            on = bool(self.pro.get(CONF_WEAR_ON, False))
             blok = wear.lead(now, self.tz, self.pro.get(CONF_WEAR_ROTATION), len(ws)).blok if on else None  # which unit leads: by the calendar (a day or a week)
             weights = wear.share_weights(ws) if on else {}
             holds = wear.hold_levels(ws, need_full) if on else {}
@@ -1238,9 +1323,22 @@ class Engine:
             else:
                 voor = set(wear.leaders(ws, blok, tot))
                 self._lead_memo = (rot, blok, next(iter(voor))) if blok is not None and voor else None
+            groepen = wear.power_groups(ws)
+            if blok is None or len(groepen) < 2:
+                voor_ont = voor
+            else:  # discharging goes by power group, the lowest discharge power first: inside each group its own unit leads, by the same calendar, chosen once per block
+                if self._lead_groep[0] != (rot, blok):
+                    self._lead_groep = ((rot, blok), {})
+                memo = self._lead_groep[1]
+                voor_ont = set()
+                for g in groepen:
+                    sleutel = tuple(sorted(u.key for u in g))
+                    if sleutel not in memo:
+                        memo[sleutel] = wear.leaders(g, blok, None if tot is None else {u.key: tot[u.key] for u in g})[0]
+                    voor_ont.add(memo[sleutel])
             for u in ws:
                 out[u.key] = {"cycli": round(u.cycles, 3), "uren_hoog": round(u.hoog_min / 60, 1), "uren_laag": round(u.laag_min / 60, 1),
-                              "weging": weights.get(u.key, 1.0), "bewaarniveau": holds.get(u.key), "voorgaan": u.key in voor}
+                              "weging": weights.get(u.key, 1.0), "bewaarniveau": holds.get(u.key), "voorgaan": u.key in voor, "voorgaan_ontladen": u.key in voor_ont}
         if out:  # an empty result (no reading yet) is not kept, so the first real reading is used at once
             self._wear_q = (qs, out)
         return out
@@ -1263,10 +1361,13 @@ class Engine:
         (derived from the losses of the units; the lowest rated power decides). Shows only."""
         r = self.reading
         keys = sorted(u.key for u in r.units) if r is not None and r.units else []
-        on = bool(self.pro.get(CONF_WEAR_ON, True))
+        on = bool(self.pro.get(CONF_WEAR_ON, False))
         rot = wear.parse_rotation(self.pro.get(CONF_WEAR_ROTATION))
         ld = wear.lead(now, self.tz, rot, len(keys))
-        voor = [k for k, v in self.wear_state(now).items() if v.get("voorgaan")] if on else []
+        wst = self.wear_state(now) if on else {}
+        voor = [k for k, v in wst.items() if v.get("voorgaan")]
+        macht = {u.key: float(u.max_discharge_w) for u in (r.units if r is not None else [])}
+        voor_ont = min((k for k, v in wst.items() if v.get("voorgaan_ontladen")), key=lambda k: (macht.get(k, 0.0), k), default=None)  # (22-12-2026, L) discharging: the leader of the group with the lowest power
         units = list(r.units) if r is not None and r.units else []
         grenzen = {"ontladen_w": round(wear.carry_w(units[0].max_discharge_w, False)) if units else None, "laden_w": round(wear.carry_w(units[0].max_charge_w, True)) if units else None,
                    "terug_pct": round(wear.leave_fraction(units[0].max_discharge_w if units else wear.REF_W) * 100), "min_wissel_min": round(wear.MIN_SWITCH_S / 60), "eruit_min": round(wear.LEAVE_WAIT_S / 60),
@@ -1277,7 +1378,7 @@ class Engine:
         nxt = wear.next_change(now, self.tz, rot, ws, tot) if on and vaker is not None else ld.volgende  # with the weighted order the end of a block can be no change: then the next real change (or none)
         cyc = {k: {"totaal": None if self.sources.cycles_total(k)[0] is None else round(self.sources.cycles_total(k)[0], 1), "bron": self.sources.cycles_total(k)[1],
                    "garantie": self._warranty_found(u)["cycli"]} for k, u in ((x.key, x) for x in units)}
-        return {"aan": on, "wissel": rot, "modus": ld.modus, "voorgaand": voor[0] if voor else None, "eenheden": keys, "grenzen": grenzen,
+        return {"aan": on, "wissel": rot, "modus": ld.modus, "voorgaand": voor[0] if voor else None, "voorgaand_ontladen": voor_ont, "eenheden": keys, "grenzen": grenzen,
                 "cycli": cyc, "minste_cycli_vaker": None if vaker is None else min(vaker, key=lambda k: -vaker[k]),
                 "werkend": {"ontladen": list(self.stager.mem[False][0]), "laden": list(self.stager.mem[True][0])}, "warm": self.warm_view(),
                 "volgende": None if nxt is None else datetime.fromtimestamp(nxt, tijd.zone(self.tz)).strftime("%Y-%m-%d"), "volgende_ts": nxt}
@@ -1377,12 +1478,19 @@ class Engine:
         ed = self.edges
         units = [executor.UnitState(u.key, u.soc, u.cutoff, u.max_charge_w, u.max_discharge_w, u.asked_power_w, bool(self.pro.get(STEER_UNIT_KEYS.get(u.key, ""), False)) and self.can_steer(u.key),
                                 u.soc_max, u.capacity_kwh, wr.get(u.key, {}).get("weging", 1.0), wr.get(u.key, {}).get("bewaarniveau"), None, bool(wr.get(u.key, {}).get("voorgaan")),
-                                ed.near(u.key, True), ed.near(u.key, False), ed.cap(u.key, True), ed.cap(u.key, False), u.key in uit) for u in rows]
+                                ed.near(u.key, True), ed.near(u.key, False), ed.cap(u.key, True), ed.cap(u.key, False), u.key in uit, lead_discharge=bool(wr.get(u.key, {}).get("voorgaan_ontladen")), kracht_w=float(u.max_discharge_w),
+                                was_charge_w=ed.was(u.key, True), was_discharge_w=ed.was(u.key, False)) for u in rows]
         if self.peak_on():  # (18-12-2026) with the peak rule the reserve is for the peak: only peak shaving may go below it (executor: ``cutoff_piek``); everything else keeps to the floor with the reserve
             for x, u in zip(units, rows):
                 if getattr(u, "reserve_kwh", 0.0) > 0 and getattr(u, "capacity_kwh", 0.0) > 0:
                     x.cutoff_piek = max(x.cutoff - u.reserve_kwh / u.capacity_kwh * 100.0, 0.0)
         self._warmte_toepassen(now, units)
+        for x in units:  # (v1.2.0, K) a battery that stopped just above its lowest level is empty: it is not asked any more, the others take over
+            if x.key in getattr(self.adapter, "venus_e", ()):
+                x.leeg_pct = VENUS_E_LEEG_PCT
+            if x.key in self.hangt.vast and x.soc is not None:
+                x.cutoff = max(x.cutoff, float(x.soc))
+                x.cutoff_piek = None if x.cutoff_piek is None else max(x.cutoff_piek, float(x.soc))
         self.fase.instellen(self.pro)
         kan = {u.key: (u.soc is not None and u.soc < (u.soc_max or soc_max), u.soc is not None and u.soc > u.cutoff) for u in units}
         for key, (mc, md) in self.fase.grenzen(now, self.state, [(u.key, u.max_charge_w, u.max_discharge_w, u.power_w) for u in units if u.steer and not u.ongeldig], self.attrs, self.sources.power("net"), kan).items():
@@ -1423,6 +1531,15 @@ class Engine:
         for x in units:
             x.warm, x.warm_rang, x.warm_mag_niet = self.warmte.vlaggen(x.key, temps, g)
 
+    def _hangt_update(self, now: float, steering: bool) -> None:
+        """Feed ``hangt.Hangt``: what every unit was asked the step before against what it gives now."""
+        r = self.reading
+        if r is None:
+            return
+        asked = {uc.key: (uc.power_w if uc.action == "charge" else -uc.power_w if uc.action == "discharge" else 0) for uc in (self.intent.units if self.intent is not None else []) if uc.controlled and not uc.idle}
+        venus = getattr(self.adapter, "venus_e", frozenset())
+        self.hangt.update(now, [{"key": u.key, "kan": u.key in venus, "soc": u.soc, "asked_w": asked.get(u.key, 0), "measured_w": u.asked_power_w, "cap_w": self.edges.cap(u.key, False)} for u in r.units], steering)
+
     def _edges_update(self, now: float, steering: bool) -> None:
         """(23-11-2026) Feed ``wear.Edges``: per unit its charge level against its own limits, and what it was asked the step before against what it gives now (only while Pro steers)."""
         r, sp = self.reading, self.spec
@@ -1441,7 +1558,7 @@ class Engine:
             want = "charge" if a > 0 else "discharge"
             rows.append({"key": u.key, "soc": u.soc, "lo": float(u.cutoff), "hi": hi, "asked_w": a, "measured_w": u.asked_power_w,
                          "run_s": (now - run[1]) if run is not None and run[0] == want else None, "ratio": self.power.ratio(u.key, powerlearn.CHARGE if a > 0 else powerlearn.DISCHARGE, abs(a)) if a else None,
-                         "steering": steering})
+                         "steering": steering, "react_s": self.nr.reactie_s(now, [u.key])})
         grid = self.sources.power("net")
         regulating = steering and grid is not None and self.intent is not None and self.intent.nom is not None  # the regulator of zero on the meter ran the step before
         target = float({**self.pro, **self.tuner.effective()}.get("nom_doel_w", 0) or 0) - executor.NOM_MARGE_W
@@ -1567,6 +1684,7 @@ class Engine:
             self.memos.clear()
             return self.intent, []
         self._edges_update(now, steering)
+        self._hangt_update(now, steering)
         if self.nom_meter():
             self._nom_voor(now, steering)
         self._stuurt = steering
@@ -1605,13 +1723,29 @@ class Engine:
         self._note_volgt(now, inp, asked, steering)  # (20-12-2026) a unit that does not do what Pro asks: the message "volgt Pro niet" and a line in the log
         if not steering:
             self.memos.clear()  # the pace of the writes counts only while Pro steers; a new start begins fresh
-        self.commands = [c for c in executor.commands(self.intent, self.control_map(), self.state, self.exts(), self.attrs, now, self.memos if steering else None) if c.unit not in self._stil]
+        nope: list[dict[str, Any]] = []
+        self.commands = [c for c in executor.commands(self.intent, self.control_map(), self.state, self.exts(), self.attrs, now, self.memos if steering else None, nope) if c.unit not in self._stil]
+        self._meld_kan_niet(now, steering, nope)
         self._meld_ongeldig(now, steering)
         self.piek_alt = None
         if self.flanders and self.pro.get(CONF_RULE_PEAK, True) and inp.allowed_import_w is not None:  # what the peak rule changes right now
             alt = executor.decide(dataclasses.replace(inp, allowed_import_w=None, stage=copy.deepcopy(inp.stage)), copy.deepcopy(self.nom), steering)
             self.piek_alt = {"aan": True, "modus": alt.mode, "setpoint_w": alt.setpoint_w, "verschil_w": round(self.intent.setpoint_w - alt.setpoint_w)}
         return self.intent, self.commands
+
+    def _meld_kan_niet(self, now: float, steering: bool, nope: list[dict[str, Any]]) -> None:
+        """A charge or discharge order that does not fit the number it must be written to (below its minimum, far above its maximum): nothing is written and it is told,
+        once per unit and kind in the action log; the list stays in ``kan_niet`` for the overview and the report."""
+        namen = {u.key: str(getattr(u, "name", "") or u.key) for u in getattr(self.adapter, "units", ())}
+        self.kan_niet = [{**x, "naam": namen.get(x["unit"], x["unit"])} for x in nope]
+        if not steering:
+            self._kan_niet_gemeld = set()
+            return
+        nu = {(x["unit"], x["actie"]) for x in nope}
+        for unit, actie in sorted(nu - self._kan_niet_gemeld):
+            x = next(q for q in nope if q["unit"] == unit and q["actie"] == actie)
+            self.actions.add(now, "wacht", "laden kan niet" if actie == "charge" else "ontladen kan niet", why=f"{x['entiteit']}: {x['gewenst']} valt buiten min {x['min']} en max {x['max']} van het instelpunt: niets geschreven", unit=unit)
+        self._kan_niet_gemeld = nu
 
     def _meld_ongeldig(self, now: float, steering: bool) -> None:
         """One line in the action log when a unit is left out because of its values, and one when it counts again (only while Pro steers)."""
@@ -1715,6 +1849,11 @@ class Engine:
             self.nomhist.prune(now)
             self._nom_hist_dirty = True
 
+    def geleerd(self) -> bool:
+        """(22-12-2026, v1.2.0, P) Is there anything ``reset_tuner`` would throw away: values of the learning that differ from the standard, or a fine tuning per situation."""
+        leeg = type(self.tuner)()
+        return self.tuner.values != leeg.values or self.tuner.state != leeg.state or bool(self.nr.fijn.sets)
+
     def reset_tuner(self, now: float) -> None:
         """Terug naar standaard: the standard values, learning from the beginning (a line in the log)."""
         self.tuner.reset(now)
@@ -1745,9 +1884,9 @@ class Engine:
             return []  # a power cut: nothing is written, not even the release (the battery runs its own emergency power)
         return executor.release_commands(self.control_map(), self.state, only, self.exts(), self.attrs)
 
-    def control_view(self, requested: str, active: str, blockers: list[str], waiting: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def control_view(self, requested: str, active: str, blockers: list[str], waiting: list[dict[str, Any]] | None = None, sturing: dict[str, Any] | None = None) -> dict[str, Any]:
         i = self.intent
-        base = {"stuurmodus": requested, "actief": active, "blokkades": blockers, "wacht": list(waiting or []), "geen_batterij": not getattr(self.adapter, "units", ())}  # geen_batterij: Pro has no battery (none found, none set up by hand): the screen says so  # wacht: batteries that are away for a moment while Pro keeps steering
+        base = {"kan_niet": list(self.kan_niet), "stuurmodus": requested, "actief": active, "blokkades": blockers, "wacht": list(waiting or []), "sturing": sturing or {"totaal": 0, "gestuurd": 0, "niet": []}, "geen_batterij": not getattr(self.adapter, "units", ())}  # geen_batterij: Pro has no battery (none found, none set up by hand): the screen says so  # wacht: batteries that are away for a moment while Pro keeps steering
         if i is None:
             return {"state": None, **base, "reden": self.plan_meta.get("reden") or "geen gegevens"}
         base["uitval"] = self.uitval.view(getattr(self, "_uitval_t", time.time())) if self.uitval_nu else None  # (23-11-2026) a power cut now (or the wait after it): Pro sends nothing
@@ -1829,7 +1968,7 @@ class Engine:
 
     def settings_view(self) -> dict[str, Any]:
         """The settings in use, for the read-only overview in the card (the form lives in the integration's Configure screen)."""
-        x, sp = self.pro, self.spec
+        x, sp = self.pro_nu(), self.spec
         out: dict[str, Any] = {"contract": str(x.get(CONF_CONTRACT)), "land": self.country, "vlaanderen": self.flanders,
                                "rendement": round(self.round_trip(time.time()) * 100, 1), "prijsverschil": self.spread_ct(),
                                "marge": _f(x.get(CONF_MARGIN), 0.0), "contract_start": str(x.get(CONF_CONTRACT_START) or "") or None}
@@ -1841,12 +1980,15 @@ class Engine:
             out["terugleverprijs"] = _f(x.get(CONF_FEED_IN_PRICE), 0)
         else:
             out["prijzen"] = {"basis": str(x.get(CONF_PRICE_BASIS)), "btw": _f(x.get(CONF_VAT), 21), "opslag": _f(x.get(CONF_STORAGE_FEE), 0),
-                              "toeslag": _f(x.get(CONF_FEED_IN_FEE), 0), "bonus": _f(x.get(CONF_FEED_IN_BONUS), 0),
+                              "toeslag": round(prices.toeslag(self.price_model(), datetime.fromtimestamp(time.time(), tijd.zone(self.tz))), 5), "bonus": _f(x.get(CONF_FEED_IN_BONUS), 0),
                               "belasting": self.energy_tax_now(), "opslag_pct": _f(x.get(CONF_FEED_IN_MARKUP), 0)}
         if sp is not None:
             out["batterij"] = {"soc_min": round(sp.soc_min, 1), "soc_max": round(sp.soc_max, 1), "laden_kw": round(sp.max_charge_kw, 2),
                                "ontladen_kw": round(sp.max_discharge_kw, 2), "capaciteit_kwh": round(sp.capacity_kwh, 2),
                                "bruikbaar_kwh": round(self.reading.usable_kwh, 2) if self.reading is not None else round(sp.usable, 2)}
+            if self.reading is not None and self.reading.units:  # (23-12-2026) ``soc_min`` is where the plan stops, with the reserve and the margin in it; the report says the own lowest level and the reserve apart
+                us = self.reading.units
+                out["batterij"].update(soc_min_eigen=round(sum(u.capacity_kwh * u.cutoff_own for u in us) / max(sum(u.capacity_kwh for u in us), 1e-9), 1), reserve_kwh=round(sum(u.reserve_kwh for u in us), 2))
         if self.flanders:
             out["limiet_kw"] = round(self.target_w() / 1000, 2)
             out["piek_kw"] = round(self.month_peak()[0] / 1000, 2)
@@ -1882,9 +2024,12 @@ class Engine:
 
     def vrijgave_stap(self, now: float, qs: list[Any], prm: Any, level0: float | None) -> None:
         """(1.1.0, experiment) The release for the car tonight, in its own try: a fault here never touches the plan or the steering. The last answer stays when there is none now."""
+        if self.zonder_auto():  # (1.1.2) no charger and no EV-Control Pro: no release is calculated
+            self.vrijgave = {}
+            return
         try:
             m = self.price_model()
-            weg = ems_koppeling.prijs_ontbreekt(m.contract, m.basis, m.storage_fee, m.energy_tax, m.vat, m.price_fixed, m.price_day, m.price_night)
+            weg = ems_koppeling.prijs_ontbreekt(m.contract, self.basis_van_bron(m), m.storage_fee, m.energy_tax, m.vat, m.price_fixed, m.price_day, m.price_night)
             res = vrijgave.bereken(qs, self.planning_spec(), level0, now, self.tz, float(prm.threshold), weg or "", self.nacht_uren(now))
             res["bijgewerkt"] = datetime.fromtimestamp(now, tijd.zone(self.tz)).isoformat()
             if res.get("geblokkeerd"):
@@ -1904,14 +2049,35 @@ class Engine:
         return float(prices.prices_split(model, qs0, raw, bonus)[2])
 
     def saldering_nu(self, now: float) -> float:
-        """The energy tax back (EUR/kWh incl. VAT) that is in Pro's own feed-in price of the quarter now: 0 outside saldering or when the own consumption is used up."""
-        model = self.price_model()
-        local = datetime.fromtimestamp(prices.quarter_start(now), tijd.zone(self.tz))
-        return float(prices.energy_tax(model, local) * (1 + model.vat)) if prices.salderen(model, local) else 0.0
+        """What saldering adds to Pro's own feed-in price of the quarter now (EUR/kWh): the energy tax back and, since 22-12-2026 (E4), the VAT over market price and add-on: the supplier shows its price without both.
+        0 outside saldering or when the own consumption is used up. With an own price sensor for feed-in only the energy tax, as before: what that sensor holds is not known."""
+        model, qs0 = self.price_model(), prices.quarter_start(now)
+        raw = self.raw.get(qs0)
+        if raw is None or (model.own_sell is not None and qs0 in model.own_sell):
+            return float(prices.eb_terug(model, datetime.fromtimestamp(qs0, tijd.zone(self.tz))))
+        return float(prices.saldering_deel(model, qs0, raw))
 
     def zonbijst_st_nu(self, now: float) -> dict[str, Any]:
         """The look at the sun of today against the forecast, fresh (the half hours that are over change every half hour; cheap)."""
         return self.zonbijst.status(now, self.pv_kw_ruw, self.tz)
+
+    @staticmethod
+    def balk_view(u: Any, marge_pct: float, leeg_pct: float = executor.LEEG_PCT) -> dict[str, Any]:
+        """(1.1.2) The compartments of the bar of one battery in the window Batteries, in % of its capacity, from what Pro counts with (the card only draws them): ``ondergrens`` (the lowest level of the battery
+        itself, 10 % when it does not give one: ``geen_ondergrens``), ``reserve`` (its share of the minimum reserve), ``marge`` (the safety margin, drawn up to the tick), then free up to ``hoog``; ``stop`` is where the control really
+        stops: the lowest level of Pro plus ``leeg_pct`` (``executor.LEEG_PCT``, 0 for a Venus E). A compartment of 0 is not drawn."""
+        cap = float(u.capacity_kwh)
+        res = round(u.reserve_kwh * 100 / cap, 2) if cap > 0 else 0.0
+        ond = round(max(float(u.cutoff) - res, 0.0), 2)
+        hoog = round(min(float(u.soc_max), 100.0), 2)
+        stop = round(min(ond + res + max(min(marge_pct, hoog - ond - res), 0.0) + leeg_pct, 100.0), 2)
+        marge = round(max(min(stop - ond - res, hoog - ond - res), 0.0), 2) if marge_pct > 1e-9 else 0.0  # the compartment of the margin runs up to the tick (the control stops ``LEEG_PCT`` above the plan's level); no margin set: no compartment
+        return {"ondergrens": ond, "reserve": res, "marge": marge, "hoog": hoog, "stop": stop, "geen_ondergrens": u.bron.get("soc_min") == "onbekend"}
+
+    def zonder_view(self, now: float) -> list[dict[str, Any]]:
+        """(1.1.2) The batteries Pro plans without: gone for longer than ``ZONDER_MELD_S`` (a short blink is not told). Shown in the overview and the report."""
+        namen = {u.key: str(getattr(u, "name", "") or u.key) for u in getattr(self.adapter, "units", ())}
+        return [{"id": k, "naam": namen.get(k, k), "sinds": int(self._ongeldig_sinds.get(k, now))} for k in sorted(self.weg_nu) if now - self._ongeldig_sinds.get(k, now) >= ZONDER_MELD_S]
 
     def extra_view(self) -> dict[str, Any]:
         """(1.1.0) What the report shows besides the plan: the adjustment of the solar forecast, the hidden options that are on."""
@@ -1920,6 +2086,7 @@ class Engine:
         except Exception:  # noqa: BLE001
             st = self.zonbijst_st or {}
         out: dict[str, Any] = {"zon_bijstelling": {k: st.get(k) for k in ("factor", "actief", "gemeten_kwh", "voorspeld_kwh", "verhouding", "dag_kwh")}}
+        out["zonder"] = self.zonder_view(time.time())
         try:  # (1.1.0) for the chart: the solar of today so far and the forecast for the whole day (kWh), and, when the forecast is adjusted, the original forecast per quarter (the adjusted one is the plan's)
             now = time.time()
             zone = tijd.zone(self.tz)
@@ -1946,7 +2113,7 @@ class Engine:
             _LOGGER.debug("Batterijplan Pro: the solar of today could not be summed", exc_info=True)
         if self.terugprijs.sensor:
             out["terugprijs"] = self.terugprijs.status()
-        if self.vrijgave:
+        if self.vrijgave and not self.zonder_auto():
             out["vrij_voor_auto"] = self.vrijgave_view()
         namen = sorted(k for k, v in self.lab.items() if v)
         if namen:
@@ -2000,7 +2167,7 @@ class Engine:
     def advice_view(self, today: str | None = None) -> dict[str, Any]:
         """The figures behind the Advice window, from what Pro really did over the last 7 complete days (shadow rows; read only):
         the highest price at which it charged from the grid, the lowest price at which it discharged, the solar that went straight to the house per day,
-        and a safety margin that fits how reliable the forecast of the house use is (the more reliable, the smaller the margin)."""
+        and a safety margin that fits how reliable the forecast of the house use is (the more reliable, the smaller the margin). ``marge_advies`` is on no screen any more: a bigger margin does not absorb a wrong forecast; it stays in the attribute for who uses it in an automation."""
         today = today or datetime.now(tijd.zone(self.tz)).date().isoformat()
         thuis = self.home_days()
         days = [d for d in sorted(thuis) if d < today][-7:]
@@ -2139,8 +2306,8 @@ class Engine:
                                      "gemeten_kwh": self._measured(u.key), "reserve_kwh": round(u.reserve_kwh, 2), "bron": u.bron.get("capaciteit_kwh"),  # (C-10) the reserve of the user apart, on top
                                      "capaciteit_bron": "monitor_gemeten" if u.bron.get("capaciteit_kwh") == "ems" else "eigen_berekening"}  # (C-11) visible when Pro falls back on its own calculation
             rt_u = self.unit_efficiency(u.key, time.time())
-            out[f"grenzen_{k}"] = {"state": f"{u.usable_kwh:.2f} kWh {w['bruikbaar']} ({u.nominal:g} kWh {w['nominaal']}) · {u.cutoff:.0f}–{u.soc_max:.0f} % · {w['laden']} {u.max_charge_w:g} W · {w['ontladen']} {u.max_discharge_w:g} W",
-                                   "id": u.key, "capaciteit_kwh": u.nominal, "bruikbaar_kwh": round(u.usable_kwh, 2), "reserve_kwh": round(u.reserve_kwh, 2), "soc_min": u.cutoff, "soc_max": u.soc_max, "max_laden_w": u.max_charge_w,
+            out[f"grenzen_{k}"] = {"state": f"{u.usable_kwh:.2f} kWh {w['bruikbaar']} ({u.nominal:g} kWh {w['nominaal']}) · {u.cutoff_own:.0f}–{u.soc_max:.0f} % · {w['laden']} {u.max_charge_w:g} W · {w['ontladen']} {u.max_discharge_w:g} W",
+                                   "id": u.key, "capaciteit_kwh": u.nominal, "bruikbaar_kwh": round(u.usable_kwh, 2), "reserve_kwh": round(u.reserve_kwh, 2), "soc_min": u.cutoff, "soc_min_eigen": u.cutoff_own, "soc_max": u.soc_max, "max_laden_w": u.max_charge_w,
                                    "max_ontladen_w": u.max_discharge_w, "grens_laden_w": u.limit_charge_w, "grens_ontladen_w": u.limit_discharge_w, "soc_min_batterij": u.cutoff_batt,
                                    "garantie": self._warranty_found(u), "bron": {**u.bron, "rendement": rt_u["bron"]}, "rendement": rt_u, "monitor": self.monitor_info(u.key), "temp_c": u.temp_c, "werkelijk_laden": self.power.summary(u.key, powerlearn.CHARGE, u.max_charge_w), "werkelijk_ontladen": self.power.summary(u.key, powerlearn.DISCHARGE, u.max_discharge_w)}  # what the unit really delivers (learned: powerlearn.py); the lowest level the battery keeps itself, and the level down to which it feeds in (what really counts)
         if r is not None and r.units:
@@ -2166,13 +2333,14 @@ class Engine:
         cmds = {c.key: c for c in (self.intent.units if self.intent else [])}
         units = []
         tm = self.temperaturen()  # (v1.2 section 4) the temperature of each battery for the window Batterijen
+        marge_pct = max(_f(self.pro.get(CONF_MARGIN), 0.0), 0.0) / r.capacity_kwh * 100 if r.capacity_kwh > 0 else 0.0  # the same share of every battery, as ``_grenzen`` adds it to the lowest level
         for i, u in enumerate(r.units):
             c = cmds.get(u.key)
             mean = h.mean(now, lambda p, i=i: p[6][i] if i < len(p[6]) else None)
             info = self._found_info(u.key)  # the cards read from here whether this is a battery Pro found (Ja/Nee) and whether it is confirmed
             units.append({**{k: info[k] for k in ("gevonden", "apparaat", "bevestigd")}, "id": u.key, "naam": names.get(u.key, u.key), "soc": u.soc, "vermogen_w": u.power_w, "max_laden_w": u.max_charge_w, "max_ontladen_w": u.max_discharge_w,
                           "capaciteit_kwh": round(u.nominal, 2), "bruikbaar_kwh": round(u.usable_kwh, 2),
-                          "nu_kwh": None if u.usable_now_kwh is None else round(u.usable_now_kwh, 2), "soc_min": u.cutoff, "soc_max": u.soc_max,
+                          "nu_kwh": None if u.usable_now_kwh is None else round(u.usable_now_kwh, 2), "soc_min": u.cutoff, "soc_min_eigen": u.cutoff_own, "soc_max": u.soc_max, "balk": self.balk_view(u, marge_pct, VENUS_E_LEEG_PCT if u.key in getattr(self.adapter, "venus_e", ()) else executor.LEEG_PCT),
                           "rest": live.remaining(mean if mean is not None else u.power_w, u.usable_now_kwh, u.usable_kwh),
                           "actie": c.action if c else None, "doel_w": c.power_w if c else None, "reden": c.why if c else None, "gestuurd": bool(c.controlled) if c else None,
                           "standby_w": live.standby(u.power_w), "rust": u.power_w is not None and abs(u.power_w) < live.IDLE_W,
@@ -2193,9 +2361,9 @@ class Engine:
         if samen is not None:
             samen["balk_laden_w"], samen["balk_ontladen_w"] = bars["laden"], bars["ontladen"]  # (24-11-2026) the bar range: from -1.500 / +1.500 W each night, growing with today's highest power
         return {**self._hp_view(use_f), "reserve": self.reserve_view(), "state": None if use_f is None else round(use_f + ev), "tijd": round(now), "net_w": li["net"], "zon_w": li["sol"], "huis_w": use_f,
-                "ev_w": ev if li["has_ev"] and not li.get("ev_onbekend") else None, "ev_bron": li.get("ev_bron"), "ev_afwijkt": bool(li.get("ev_afwijkt")), "batterij_w": li["bat"], "stroom": fl, "heeft_zon": li["sol"] is not None, "heeft_ev": li["has_ev"],
+                "ev_w": ev if li["has_ev"] and not li.get("ev_onbekend") else None, "ev_bron": li.get("ev_bron"), "ev_afwijkt": bool(li.get("ev_afwijkt")), "batterij_w": li["bat"], "stroom": fl, "heeft_zon": li["sol"] is not None, "heeft_ev": li["has_ev"], "heeft_auto": not self.zonder_auto(),
                 "net_in_max": bars["net_in"], "net_uit_max": bars["net_uit"],  # (24-11-2026) the range of the bar Net: from -1.500 / +1.500 W each night, growing with today's highest import / export
-                "eenheden": units, "samen": samen, "rest": rest, "historie": h.rows(), "prijs": None if buy is None else {"inkoop": round(buy, 5), "terug": round(sell, 5)},
+                "eenheden": units, "balk_piek": bool(self.peak_on()), "samen": samen, "rest": rest, "historie": h.rows(), "prijs": None if buy is None else {"inkoop": round(buy, 5), "terug": round(sell, 5)},
                 "modus": i0.mode if i0 else None, "auto": self.ev_view()}
 
     def last_settled_end(self) -> int | None:

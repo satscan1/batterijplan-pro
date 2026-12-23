@@ -36,10 +36,26 @@ apparaten:
             - teken
             - versie
             - simulatie
+            - aanzetten
     gegevens:
       required: false
       selector:
         object:
+
+automatisch:
+  fields:
+    velden:
+      required: true
+      selector:
+        select:
+          multiple: true
+          options:
+            - prijs_land
+            - btw
+            - energiebelasting
+            - teruglever_toeslag
+            - teruglever_bonus
+            - bonus_aan
 
 meldingen:
   fields:

@@ -7,30 +7,48 @@ state of the first start are never part of a back-up. The plan, the yield and th
 from __future__ import annotations
 
 import math
+from datetime import date
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
     from . import const as C
-    from .settings import SETTING_DEFS, SettingDef, validate
+    from .settings import SETTING_DEFS, SettingDef, entity_value, validate
 except ImportError:  # pragma: no cover
     import const as C  # type: ignore[no-redef]
-    from settings import SETTING_DEFS, SettingDef, validate  # type: ignore[no-redef]
+    from settings import SETTING_DEFS, SettingDef, entity_value, validate  # type: ignore[no-redef]
 
 VERSION = 1
 KEEP_COPIES = 10  # the dated copies Pro keeps next to the latest back-up
 NEVER = (C.CONF_STEER_MODE, C.CONF_SETUP_DONE, C.CONF_FIRST_DONE, C.CONF_LAYOUT, *C.STEER_UNIT_KEYS.values(), *C.CONFIRM_UNIT_KEYS.values())  # what Pro steers (the confirmation that Pro may steer a battery it found is a steering permission too) and the first start: a back-up never changes these
-# The tuning ("afstelling"): the regulator of zero on the meter, the thresholds of "the car charges" and the price difference. Sources, contract, prices and batteries stay.
+# The tuning ("afstelling"): the regulator of zero on the meter, and the thresholds of "the car charges" (22-12-2026, J3: no longer the price difference, Pro sets that itself). Sources, contract, prices and batteries stay.
 TUNING = (C.CONF_NOM_TARGET, C.CONF_NOM_HYST, C.CONF_NOM_IDLE, C.CONF_NOM_KP, C.CONF_NOM_KI, C.CONF_NOM_KD, C.CONF_NOM_ERR_DAMP, C.CONF_NOM_OUT_DAMP,
-          C.CONF_EV_ON_W, C.CONF_EV_ON_S, C.CONF_EV_OFF_W, C.CONF_EV_OFF_MIN, C.CONF_MIN_SPREAD)
+          C.CONF_EV_ON_W, C.CONF_EV_ON_S, C.CONF_EV_OFF_W, C.CONF_EV_OFF_MIN)
+
+
+def _merk_belasting(v: Any) -> bool:
+    return v == "" or v in C.TAX_NEW_1_2_0
+
+
+def _merk_profiel(v: Any) -> bool:
+    try:
+        return v == "" or date.fromisoformat(str(v)).isoformat() == v
+    except ValueError:
+        return False
+
+
+# A hidden mark that says how a setting is meant travels with that setting: mark -> (the setting, is this a valid mark). A back-up from before 1.2.0 has none: the amounts of the
+# supplier in it are then those of an older profile and stay as they are.
+MERKEN = {C.CONF_ENERGY_TAX_FIXED: (C.CONF_ENERGY_TAX, _merk_belasting), C.CONF_PROFILE_DAY: (C.CONF_SUPPLIER, _merk_profiel)}
 
 
 def collect(settings: dict[str, Any]) -> dict[str, Any]:
     """The settings that go into a back-up (option key -> value)."""
-    return {d.opt: settings[d.opt] for d in SETTING_DEFS if not d.runtime and d.opt not in NEVER and settings.get(d.opt) is not None}
+    return {**{d.opt: settings[d.opt] for d in SETTING_DEFS if not d.runtime and d.opt not in NEVER and settings.get(d.opt) is not None},
+            **{m: settings[m] for m, (opt, _) in MERKEN.items() if settings.get(m) is not None and settings.get(opt) is not None}}
 
 
 def make(items: dict[str, Any], created: str, reason: str) -> dict[str, Any]:
-    return {"versie": VERSION, "gemaakt": created, "reden": reason, "aantal": len(items), "items": items}
+    return {"versie": VERSION, "gemaakt": created, "reden": reason, "aantal": len([k for k in items if k not in MERKEN]), "items": items}
 
 
 def _as_entity_value(d: SettingDef, v: Any) -> Any:
@@ -61,12 +79,23 @@ def clean(body: Any) -> dict[str, Any] | None:
             out[d.opt] = validate(d, _as_entity_value(d, items[d.opt]))
         except (ValueError, TypeError, OverflowError):
             continue
+    for m, (opt, geldig) in MERKEN.items():
+        if opt in out and isinstance(items.get(m), str) and geldig(items[m]):
+            out[m] = items[m]
+        elif m == C.CONF_PROFILE_DAY and out.get(opt):
+            out[m] = ""
     return out
 
 
 def changes(current: dict[str, Any], wanted: dict[str, Any]) -> dict[str, Any]:
     """Only what differs from the current settings."""
     return {k: v for k, v in wanted.items() if current.get(k) != v}
+
+
+def verschil(current: dict[str, Any], items: dict[str, Any] | None) -> list[list[Any]]:
+    """(22-12-2026, v1.2.0, P) What Restore would really change now: [[key of the setting, what its entity shows then]]. For the question the settings window asks first."""
+    wil = changes(current, items or {})
+    return [[d.key, dan] for d in SETTING_DEFS if d.opt in wil for dan in (entity_value(d, {**current, **wil}),) if dan != entity_value(d, current)]
 
 
 def standard() -> dict[str, Any]:

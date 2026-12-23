@@ -69,8 +69,12 @@ TEMP: dict[str, Temp] = {
 }  # (the database says the same: ``test_ems_celtemp.py`` compares it; the first key of the database comes first, the second Marstek key is the one of the OmniBattery integration)
 
 
+TEMP_ALS = {"marstek_onbekend": "marstek_versie_onbekend"}  # (1.1.2) a Marstek of unknown model: the same sensor names (the shared database has no row for it)
+
+
 def temp(profiel_key: str | None) -> Temp | None:
-    return TEMP.get(profiel_key or "")
+    k = profiel_key or ""
+    return TEMP.get(TEMP_ALS.get(k, k))
 
 
 def rij(profiel_key: str) -> Rij | None:

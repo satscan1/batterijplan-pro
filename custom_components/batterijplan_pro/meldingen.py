@@ -20,10 +20,16 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import tijd  # type: ignore[no-redef]
 
-SOORTEN = ("bron", "netmeter", "batterij", "sturing", "volgt_niet", "onder_nom")  # the kinds of problem, each with its own switch
-WACHT_S = {"bron": 120.0, "netmeter": 120.0, "batterij": 600.0, "sturing": 60.0, "volgt_niet": 300.0, "onder_nom": 0.0}  # how long a problem must last before it is told (a blink is no problem)
+SOORTEN = ("bron", "netmeter", "batterij", "sturing", "volgt_niet", "geen_sturing", "onder_nom")  # the kinds of problem, each with its own switch
+WACHT_S = {"bron": 120.0, "netmeter": 120.0, "batterij": 600.0, "sturing": 60.0, "volgt_niet": 300.0, "geen_sturing": 600.0, "onder_nom": 0.0}  # how long a problem must last before it is told (a blink is no problem)
 MIN_TUSSEN_S = 1800.0  # the same problem is not told again within this time after it was told (a problem that comes and goes)
-NOM_DREMPEL_EUR = 0.25  # "under Zero on the Meter": the last two days together (net saving plus the value of the stored charge) more than this much dearer than Zero on the Meter
+NOM_DREMPEL_EUR = 0.10  # "under Zero on the Meter": the last two days together (net saving plus the value of the stored charge) more than this much dearer than Zero on the Meter
+
+
+def gelijk(voordeel: float) -> bool:
+    """(21-12-2026) Display only: a day difference of -0.01 .. -0.04 euro (after the stored charge is counted) is shown as "no difference"; plus amounts are always shown."""
+    r = round(float(voordeel), 2)
+    return -0.04 <= r <= 0.0
 
 
 def onder_nom(gisteren: dict[str, Any], eergisteren: dict[str, Any] | None) -> tuple[bool, float | None, int]:
@@ -43,7 +49,7 @@ DEFAULT_PAD = "batterijplan-pro"  # the address of Pro's own dashboard (panel.DA
 VIEW = "pro"  # the path of the one view of that dashboard (dashboard.py and the proef board): the tap goes straight to the view, so no redirect can drop the window name
 MAX_TOESTELLEN = 8
 DAG_VENSTER_UREN = 6  # a daily update that was due while Home Assistant was away is still sent when it starts within this many hours after the time
-VENSTER = {"bron": "instellingen", "netmeter": "instellingen", "batterij": "meters", "sturing": "meters", "volgt_niet": "meters", "onder_nom": "opbrengst", "dag": "", "test": ""}  # the window the tap opens
+VENSTER = {"bron": "instellingen", "netmeter": "instellingen", "batterij": "meters", "sturing": "meters", "volgt_niet": "meters", "geen_sturing": "instellingen", "onder_nom": "opbrengst", "dag": "", "test": ""}  # the window the tap opens
 _DIENST = re.compile(r"^mobile_app_[a-z0-9_]{1,80}$")
 _TIJD = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _PAD = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
@@ -63,11 +69,12 @@ class Meldingen:
         self.last: dict[str, float] = {}  # per problem: when it was told last
         self.nom_onder: float | None = None  # the last two days together under Zero on the Meter: by how many euro (None = not)
         self.nom_dagen = 2  # how many days that amount covers (1 = only yesterday: the first day after the installation)
+        self.bezorgd: dict[str, Any] | None = None  # the last message that was handed to at least one phone without an error: only {"soort", "ts"}, never its text or the phone (None = none yet)
 
     # ---- storage
     def to_dict(self) -> dict[str, Any]:
         return {"toestellen": self.toestellen, "aan": self.aan, "dag_aan": self.dag_aan, "dag_tijd": self.dag_tijd, "pad": self.pad, "laatste_dag": self.laatste_dag,
-                "gemeld": self.told, "laatst": self.last, "nom_onder": self.nom_onder, "nom_dagen": self.nom_dagen}
+                "gemeld": self.told, "laatst": self.last, "nom_onder": self.nom_onder, "nom_dagen": self.nom_dagen, "bezorgd": self.bezorgd}
 
     @classmethod
     def from_dict(cls, d: Any) -> "Meldingen":
@@ -86,7 +93,14 @@ class Meldingen:
         n = d.get("nom_onder")
         m.nom_onder = float(n) if isinstance(n, (int, float)) and not isinstance(n, bool) else None
         m.nom_dagen = 1 if d.get("nom_dagen") == 1 else 2
+        b = d.get("bezorgd") if isinstance(d.get("bezorgd"), dict) else {}  # not there in a file from before 1.2.0
+        m.bezorg(b.get("soort"), b.get("ts"))
         return m
+
+    def bezorg(self, soort: Any, ts: Any) -> None:
+        """A message of this kind (one of ``SOORTEN``, or ``dag`` for the daily update) was handed to a phone at this moment. Anything else, such as the test message, is not kept."""
+        if soort in (*SOORTEN, "dag") and isinstance(ts, (int, float)) and not isinstance(ts, bool) and 0 < ts < 4e9:  # (a moment, not a damaged number)
+            self.bezorgd = {"soort": soort, "ts": int(ts)}
 
     def zet(self, data: dict[str, Any]) -> list[str]:
         """Apply a change of the choices; only what is in ``data``. Returns the problems (empty = done); with a problem nothing is changed."""
@@ -194,7 +208,7 @@ TXT: dict[str, dict[str, str]] = {
         "netmeter_ok_t": "Pro: de netmeter werkt weer",
         "netmeter_ok": "De netmeter geeft weer een waarde. Pro stuurt de batterijen weer.",
         "batterij_t": "Pro: batterij {naam} niet bereikbaar",
-        "batterij": "Batterij {naam} is al {min} minuten niet bereikbaar of geeft geen waarde. Pro wacht en schrijft niets naar deze batterij tot hij terug is.",
+        "batterij": "Batterij {naam} is al {min} minuten niet bereikbaar of geeft geen waarde. Pro schrijft niets naar deze batterij tot hij terug is en plant intussen met de andere batterijen. Zodra hij terug is, rekent Pro meteen een nieuw plan.",
         "batterij_ok_t": "Pro: batterij {naam} is er weer",
         "batterij_ok": "Batterij {naam} is weer bereikbaar.",
         "sturing_t": "Pro: opdracht aan batterij {naam} niet uitgevoerd",
@@ -205,6 +219,10 @@ TXT: dict[str, dict[str, str]] = {
         "volgt_niet": "De batterij {naam} volgt Pro niet. Staat er een CT, de app van de fabrikant of een andere regeling aan?",
         "volgt_niet_ok_t": "Pro: batterij {naam} volgt Pro weer",
         "volgt_niet_ok": "Batterij {naam} doet weer wat Pro vraagt.",
+        "geen_sturing_t": "Pro: geen batterij wordt gestuurd",
+        "geen_sturing": "Sturen staat aan, maar Pro stuurt al {min} minuten geen enkele batterij. {reden} Kijk bij Instellingen, tegel Batterijen.",
+        "geen_sturing_ok_t": "Pro: stuurt weer",
+        "geen_sturing_ok": "Pro stuurt weer een batterij.",
         "onder_nom_t": "Pro: twee dagen duurder dan {nom}",
         "onder_nom": "De afgelopen twee dagen was het huis met Pro {eur} duurder dan met {nom}. Kijk bij Opbrengst wat er gebeurde.",
         "onder_nom_een_t": "Pro: gisteren duurder dan {nom}",
@@ -214,6 +232,7 @@ TXT: dict[str, dict[str, str]] = {
         "dag_t": "Pro: overzicht van gisteren",
         "dag_voor": "Gisteren {eur} {beter} dan {nom}.",
         "dag_geen": "Gisteren nog geen vergelijking met {nom}.",
+        "dag_gelijk": "Gisteren gelijk aan {nom}.",
         "goedkoper": "goedkoper",
         "duurder": "duurder",
         "dag_bat": "{naam}: {inn} kWh geladen, {uit} kWh ontladen, {cyc} cycli.",
@@ -242,7 +261,7 @@ TXT: dict[str, dict[str, str]] = {
         "netmeter_ok_t": "Pro: the grid meter works again",
         "netmeter_ok": "The grid meter gives a value again. Pro steers the batteries again.",
         "batterij_t": "Pro: battery {naam} not reachable",
-        "batterij": "Battery {naam} has not been reachable, or has given no value, for {min} minutes. Pro waits and writes nothing to this battery until it is back.",
+        "batterij": "Battery {naam} has not been reachable, or has given no value, for {min} minutes. Pro writes nothing to this battery until it is back and plans with the other batteries meanwhile. As soon as it is back, Pro calculates a new plan.",
         "batterij_ok_t": "Pro: battery {naam} is back",
         "batterij_ok": "Battery {naam} is reachable again.",
         "sturing_t": "Pro: command to battery {naam} not carried out",
@@ -253,6 +272,10 @@ TXT: dict[str, dict[str, str]] = {
         "volgt_niet": "Battery {naam} does not follow Pro. Is a CT, the maker's app or another regulation switched on?",
         "volgt_niet_ok_t": "Pro: battery {naam} follows Pro again",
         "volgt_niet_ok": "Battery {naam} does what Pro asks again.",
+        "geen_sturing_t": "Pro: no battery is steered",
+        "geen_sturing": "Steer is on, but Pro has not steered any battery for {min} minutes. {reden} Look at Settings, tile Batteries.",
+        "geen_sturing_ok_t": "Pro: steering again",
+        "geen_sturing_ok": "Pro steers a battery again.",
         "onder_nom_t": "Pro: two days dearer than {nom}",
         "onder_nom": "Over the last two days the house was {eur} dearer with Pro than with {nom}. Look at Earnings to see what happened.",
         "onder_nom_een_t": "Pro: yesterday dearer than {nom}",
@@ -262,6 +285,7 @@ TXT: dict[str, dict[str, str]] = {
         "dag_t": "Pro: overview of yesterday",
         "dag_voor": "Yesterday {eur} {beter} than {nom}.",
         "dag_geen": "Yesterday no comparison with {nom} yet.",
+        "dag_gelijk": "Yesterday the same as {nom}.",
         "goedkoper": "cheaper",
         "duurder": "dearer",
         "dag_bat": "{naam}: {inn} kWh charged, {uit} kWh discharged, {cyc} cycles.",
@@ -290,7 +314,7 @@ TXT: dict[str, dict[str, str]] = {
         "netmeter_ok_t": "Pro: Netzzähler funktioniert wieder",
         "netmeter_ok": "Der Netzzähler liefert wieder einen Wert. Pro steuert die Batterien wieder.",
         "batterij_t": "Pro: Batterie {naam} nicht erreichbar",
-        "batterij": "Batterie {naam} ist seit {min} Minuten nicht erreichbar oder liefert keinen Wert. Pro wartet und schreibt nichts an diese Batterie, bis sie zurück ist.",
+        "batterij": "Batterie {naam} ist seit {min} Minuten nicht erreichbar oder liefert keinen Wert. Pro schreibt nichts an diese Batterie, bis sie zurück ist, und plant inzwischen mit den anderen Batterien. Sobald sie zurück ist, berechnet Pro sofort einen neuen Plan.",
         "batterij_ok_t": "Pro: Batterie {naam} ist wieder da",
         "batterij_ok": "Batterie {naam} ist wieder erreichbar.",
         "sturing_t": "Pro: Befehl an Batterie {naam} nicht ausgeführt",
@@ -301,6 +325,10 @@ TXT: dict[str, dict[str, str]] = {
         "volgt_niet": "Die Batterie {naam} folgt Pro nicht. Ist ein CT, die App des Herstellers oder eine andere Regelung eingeschaltet?",
         "volgt_niet_ok_t": "Pro: Batterie {naam} folgt Pro wieder",
         "volgt_niet_ok": "Batterie {naam} tut wieder, was Pro verlangt.",
+        "geen_sturing_t": "Pro: keine Batterie wird gesteuert",
+        "geen_sturing": "Steuern ist an, aber Pro steuert seit {min} Minuten keine einzige Batterie. {reden} Schau unter Einstellungen, Kachel Batterien.",
+        "geen_sturing_ok_t": "Pro: steuert wieder",
+        "geen_sturing_ok": "Pro steuert wieder eine Batterie.",
         "onder_nom_t": "Pro: zwei Tage teurer als {nom}",
         "onder_nom": "In den letzten zwei Tagen war das Haus mit Pro {eur} teurer als mit {nom}. Schau unter Ertrag nach, was passiert ist.",
         "onder_nom_een_t": "Pro: gestern teurer als {nom}",
@@ -310,6 +338,7 @@ TXT: dict[str, dict[str, str]] = {
         "dag_t": "Pro: Überblick von gestern",
         "dag_voor": "Gestern {eur} {beter} als {nom}.",
         "dag_geen": "Gestern noch kein Vergleich mit {nom}.",
+        "dag_gelijk": "Gestern gleich wie {nom}.",
         "goedkoper": "günstiger",
         "duurder": "teurer",
         "dag_bat": "{naam}: {inn} kWh geladen, {uit} kWh entladen, {cyc} Zyklen.",
@@ -327,6 +356,25 @@ TXT: dict[str, dict[str, str]] = {
 def lang_of(lang: Any) -> str:
     lg = str(lang or "nl")[:2].lower()
     return lg if lg in _LANGS else "en"
+
+
+NIET_GESTUURD = {
+    "nl": {"entiteiten_uit": "de besturingsentiteiten staan uit in de integratie", "entiteiten_ontbreken": "de besturingsentiteiten ontbreken", "instelpunt_ontbreekt": "het instelpunt van het apparaat ontbreekt",
+           "teken_onbekend": "het teken van het instelpunt is nog niet gekozen", "alleen_uitlezen": "Pro kan hem alleen uitlezen", "leverancier": "je leverancier stuurt deze batterij",
+           "niet_bevestigd": "je hebt nog niet bevestigd dat Pro hem mag sturen (hij staat nog op Schaduw)", "schakelaar_uit": "de stuurschakelaar van deze batterij staat uit", "onbekend": "reden onbekend"},
+    "en": {"entiteiten_uit": "the control entities are switched off in the integration", "entiteiten_ontbreken": "the control entities are missing", "instelpunt_ontbreekt": "the set point of the device is missing",
+           "teken_onbekend": "the sign of the set point is not chosen yet", "alleen_uitlezen": "Pro can only read it", "leverancier": "your supplier steers this battery",
+           "niet_bevestigd": "you have not confirmed yet that Pro may steer it (it is still on Shadow)", "schakelaar_uit": "the steer switch of this battery is off", "onbekend": "reason unknown"},
+    "de": {"entiteiten_uit": "die Steuer-Entitäten sind in der Integration ausgeschaltet", "entiteiten_ontbreken": "die Steuer-Entitäten fehlen", "instelpunt_ontbreekt": "der Sollwert des Geräts fehlt",
+           "teken_onbekend": "das Vorzeichen des Sollwerts ist noch nicht gewählt", "alleen_uitlezen": "Pro kann sie nur lesen", "leverancier": "dein Anbieter steuert diese Batterie",
+           "niet_bevestigd": "du hast noch nicht bestätigt, dass Pro sie steuern darf (sie steht noch auf Schatten)", "schakelaar_uit": "der Steuerschalter dieser Batterie ist aus", "onbekend": "Grund unbekannt"},
+}  # (21-12-2026) why a battery is not steered although Steer is on: the code of ``aansturing.not_steered_reason`` in plain words
+
+
+def niet_gestuurd(lang: Any, rijen: Any) -> str:
+    """One line per battery that is not steered: "<name>: <reason>", for the message, the report and the tooltip. ``rijen``: the list ``uitvoering.sturing.niet``."""
+    lg = lang_of(lang)
+    return "; ".join(f"{r.get('naam') or r.get('id')}: {NIET_GESTUURD[lg].get(str(r.get('reden')), NIET_GESTUURD[lg]['onbekend'])}" for r in (rijen or []) if isinstance(r, dict))
 
 
 def _num(lg: str, v: float, dec: int = 1) -> str:
@@ -361,6 +409,10 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
         else:
             wat = t["bron_ver"].format(naam=naam, min=a.get("minuten")) if a.get("probleem") == "verouderd" and a.get("minuten") is not None else t["bron_weg"].format(naam=naam)
             titel, tekst = t["bron_t"].format(naam=naam), wat + (t["bron_terug"] if a.get("terugval") else t["bron_rest"])
+    elif soort == "geen_sturing":
+        pre = "geen_sturing" + ("_ok" if ok else "")
+        titel = t[pre + "_t"]
+        tekst = t[pre].format(min=info.get("min", ""), reden=niet_gestuurd(lg, info.get("niet")) + ("." if info.get("niet") else ""))
     elif soort in ("netmeter", "batterij", "sturing", "volgt_niet", "onder_nom"):
         eur = _eur(lg, float(info.get("eur") or 0.0))
         pre = soort + ("_ok" if ok else "") + ("_een" if soort == "onder_nom" and not ok and info.get("dagen") == 1 else "")
@@ -368,7 +420,7 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
         tekst = t[pre].format(naam=nm, min=info.get("min", ""), nom=nom, eur=eur)
     else:
         titel, tekst = key, key
-    return {"titel": titel, "tekst": tekst, "tag": "bp_pro_" + re.sub(r"[^a-z0-9_]", "_", key.lower()), "venster": VENSTER.get(soort, ""), "dringend": not ok}
+    return {"titel": titel, "tekst": tekst, "tag": "bp_pro_" + re.sub(r"[^a-z0-9_]", "_", key.lower()), "venster": VENSTER.get(soort, ""), "dringend": not ok, "soort": soort}
 
 
 def test_bericht(lang: Any) -> dict[str, Any]:
@@ -404,6 +456,8 @@ def dag_bericht(lang: Any, voordeel: float | None, vergeleken: int, eenheden: li
     regels: list[str] = []
     if voordeel is None or vergeleken < 1:
         regels.append(t["dag_geen"].format(nom=nom))
+    elif gelijk(voordeel):
+        regels.append(t["dag_gelijk"].format(nom=nom))
     else:
         regels.append(t["dag_voor"].format(eur=_eur(lg, voordeel), beter=t["goedkoper"] if voordeel >= 0 else t["duurder"], nom=nom))
     for e in eenheden:
@@ -412,7 +466,7 @@ def dag_bericht(lang: Any, voordeel: float | None, vergeleken: int, eenheden: li
         regels.append(t["dag_plan"].format(plan=" · ".join(f"{t[c]} {a}–{b}" for c, a, b in plan)))
     else:
         regels.append(t["dag_plan_geen"])
-    return {"titel": t["dag_t"], "tekst": "\n".join(regels), "tag": "bp_pro_dag", "venster": VENSTER["dag"], "dringend": False}
+    return {"titel": t["dag_t"], "tekst": "\n".join(regels), "tag": "bp_pro_dag", "venster": VENSTER["dag"], "dringend": False, "soort": "dag"}
 
 
 def payload(b: dict[str, Any], pad: str) -> dict[str, Any]:

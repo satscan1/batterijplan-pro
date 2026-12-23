@@ -17,12 +17,17 @@ Formulas (written down in docs/14-koppeling-ems.md):
 """
 from __future__ import annotations
 
+import time
+from datetime import date, datetime, timedelta
+from datetime import time as dtime
 from typing import Any, Callable, Iterable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import contract
+    from . import contract, prices, tijd
+    from .const import SALDEREN_TOT
 except ImportError:  # pragma: no cover
-    import contract  # type: ignore[no-redef]
+    import contract, prices, tijd  # type: ignore[no-redef]  # noqa: E401
+    from const import SALDEREN_TOT  # type: ignore[no-redef]
 
 APPS = ("hesc_v4", "marstek_capacity_monitor", "satscan_hub")  # the integrations that count as "another SatScan app is installed"
 EIGENAAR = "batterijplan_pro"
@@ -48,9 +53,17 @@ DEFS: dict[str, dict[str, Any]] = {
     "prijs_nu": {"ems_naam": "ems.batterij.prijs_nu", "eenheid": "ct/kWh", "uit": ("ems_naam", "eenheid", "prijsbasis", "prijs_volgende_kwartieren"),
                  "tekst": "De prijs die je nu echt betaalt voor een kWh van het net, all-in (marktprijs, opslag, energiebelasting en btw), in cent per kWh, met de prijzen van de komende kwartieren. "
                           "Beantwoordt: wat kost een kWh uit het net nu en straks?"},
-    "vrij_voor_auto": {"experiment": True, "ems_naam": "ems.batterij.vrij_voor_auto", "eenheid": "kWh", "uit": ("ems_naam", "eenheid", "stand", "vermogen_w", "van", "tot", "per_kwartier", "prijs_grens", "prijsbasis", "reden", "reden_tekst", "zon_morgen_kwh", "bijgewerkt"),
-                       "tekst": "Hoeveel kWh (wisselstroom) de auto vannacht uit de thuisbatterij mag halen, in de daltijd van de nacht (0 = niets), met de verdeling per kwartier. Experiment: 'stand' is kijken (experiment uit of Pro in Schaduw): "
+    "vrij_voor_auto": {"experiment": True, "ems_naam": "ems.batterij.vrij_voor_auto", "eenheid": "kWh", "uit": ("ems_naam", "eenheid", "stand", "stand_reden", "vermogen_w", "van", "tot", "per_kwartier", "prijs_grens", "prijsbasis", "reden", "reden_tekst", "zon_morgen_kwh", "bijgewerkt"),
+                       "tekst": "Hoeveel kWh (wisselstroom) de auto vannacht uit de thuisbatterij mag halen, in het nachtvenster (0 = niets), met de verdeling per kwartier. Experiment: 'stand' is kijken (experiment uit of Pro in Schaduw; 'stand_reden' zegt welke: experiment_uit of schaduw): "
                                 "Pro rekent en deelt alleen. Bij 'sturen' (experiment aan en Pro stuurt) laat Pro de thuisbatterij in de vrijgegeven kwartieren echt ontladen voor het huis en de auto. Beantwoordt: mag de auto vannacht uit de thuisbatterij laden, en hoeveel?"},
+    "prijs_contract": {"ems_naam": "ems.prijs.contract", "eenheid": "geen", "domein": "prijs",
+                       "uit": ("ems_naam", "eenheid", "eenheid_bedragen", "prijsbasis", "energiecontract_versie", "leverancier", "btw_pct", "energiebelasting_ct", "opslag_ct", "prijs_vast_ct", "prijs_dag_ct", "prijs_nacht_ct",
+                               "daluren_van", "daluren_tot", "daluren_weekend", "teruglevering", "btw_per_veld",
+                               "marktprijs_factor", "nettarief_aan", "nettarief_hoog_ct", "nettarief_laag_ct", "nettarief_van", "nettarief_tot",  # (1.2.0) from here on
+                               "eigen_prijssensor_inkoop", "eigen_prijssensor_teruglevering", "eigen_prijssensor_inkoop_gekozen", "eigen_prijssensor_teruglevering_gekozen",
+                               "teruglevering_regels", "teruglevering_nu"),
+                       "tekst": "Het energiecontract zoals het in Batterijplan Pro is ingevuld: het soort contract en de bedragen in cent per kWh, met per veld of dat inclusief of exclusief btw is. Een veld dat niet is ingevuld is leeg (null). "
+                                "Alleen om te lezen. Beantwoordt: met welk contract rekent Batterijplan Pro?"},
 }
 PRIJSBASIS = "all-in (incl. energiebelasting, opslag, btw)"  # Koppelstandaard 4a : every shared price or amount is based on what the user really pays per kWh imported
 PRIJS_KEYS = ("voordeel_vandaag", "voordeel_totaal", "waarde_opslaan_nu", "prijs_nu")  # the shared data that carry a price or an amount: they all say ``prijsbasis``
@@ -449,6 +462,105 @@ def prijs_ontbreekt(contract: str, basis: str, opslag: float, belasting: float, 
     return ""
 
 
+def _teruglever_regels(m: Any, dag: str, ct: Callable[[Any], float | None]) -> list[dict[str, Any]] | None:
+    """How the feed-in price is made, per period from today on (``dag``, ISO): who reads this on 31 December knows the rules of 1 January too. One row per period in which the
+    rules stay the same (the first one, ``vanaf`` None, counts now); read from the price model at noon of the first day of that period, no rule is written here. None = a feed-in price that does not follow the market price per quarter."""
+    if m.contract != "dynamisch" or m.feed_basis not in ("markt", "markt_opslag", "afname_zonder_eb"):
+        return None
+    na = lambda d: (date.fromisoformat(d) + timedelta(days=1)).isoformat()  # noqa: E731
+    modellen = (m, *((m.wissel or ())[1:]))
+    grens = {m.wissel[0]} if m.wissel else set()  # the first days of a new period
+    if m.feed_basis == "afname_zonder_eb":
+        grens.add(na(SALDEREN_TOT))
+        grens |= {d for x in modellen if x.fee_in_bonus and x.wettelijk_min for d in (x.wettelijk_min[0], na(x.wettelijk_min[1]))}
+    vanaf = [max((d for d in grens if d <= dag), default=None), *sorted(d for d in grens if d > dag)]
+    uit = []
+    for i, d in enumerate(vanaf):
+        local = datetime.combine(date.fromisoformat(d or dag), dtime(12), tijd.zone(m.time_zone))
+        x = prices.van_dag(m, local)
+        kaal, bonus = prices.zonder_btw(x, local), x.bonus_on and x.feed_in_bonus
+        zon = x.bonus_auto and x.location is not None
+        wet = x.wettelijk_min if kaal and x.wettelijk_min and x.wettelijk_min[0] <= local.date().isoformat() <= x.wettelijk_min[1] else None
+        uit.append({"vanaf": d if i else None, "tot_en_met": (date.fromisoformat(vanaf[i + 1]) - timedelta(days=1)).isoformat() if i + 1 < len(vanaf) else None,
+                    "btw": "excl" if kaal else "incl" if x.feed_basis == "afname_zonder_eb" else "geen",
+                    "toeslag_ct": None if x.feed_basis == "markt" else ct(prices.toeslag(x, local)), "toeslag_alleen_bonustijd": kaal,
+                    "bonus_pct": round(x.feed_in_bonus, 2) if bonus else None, "bonus_van": ("zonsopkomst" if zon else f"{x.bonus_from:02d}:00") if bonus else None,
+                    "bonus_tot": ("zonsondergang" if zon else f"{x.bonus_to:02d}:00") if bonus else None, "bonus_max_kwh": (round(x.bonus_cap_kwh) or None) if bonus else None,
+                    "salderen": bool(x.salder_tot) and local.date().isoformat() <= x.salder_tot, "ondergrens_pct": round(wet[2] * 100, 2) if wet else None})
+    return uit
+
+
+def energiecontract(m: Any, leverancier: Any, daluren: tuple[int, int], weekend: bool, eigen_gekozen: tuple[bool, bool] = (False, False)) -> tuple[str, dict[str, Any]]:
+    """``ems.prijs.contract``: (kind of contract, the fields) from the price model Pro calculates with. Amounts in ct/kWh, VAT in percent. An amount that is 0 in the
+    settings was not filled in (as in ``prijs_ontbreekt``): it is None, never 0; a field that does not belong to this kind of contract is None too (an old value of another contract is never shared).
+    ``btw_per_veld``: "incl" / "excl" VAT, "geen" = Pro takes the amount as filled in and adds or removes no VAT (feed-in). Only reads: the prices themselves are made in ``prices.py``.
+
+    Also: ``marktprijs_factor`` (purchase, dynamic only; 1.0 = no factor, shared as 1.0 like the factor of the feed-in), the time-dependent network tariff
+    (``nettarief_*``, dynamic only: ``prices._split_calc`` does not add it to a fixed or dual rate price; off = the amounts and hours are None; ``nettarief_tot`` can be "24:00") and whether an own
+    price sensor is in use (any contract): ``eigen_prijssensor_*`` = Pro takes its prices from it NOW, ``..._gekozen`` = the user chose one (``eigen_gekozen``: purchase, feed-in). Only true or
+    false, never which sensor. Chosen but listing no prices ahead (or not readable yet): chosen true, in use false, because Pro then calculates the price itself.
+
+    The fields hold what counts TODAY: from 1-1-2027 the profile Zonneplan has the add-on without VAT (1.65 ct) and ``btw_per_veld.teruglevering`` "excl". ``teruglevering_regels`` =
+    the rules per period (``_teruglever_regels``), ``teruglevering_nu`` = whether saldering and the bonus still have room in the year that runs now (true or false, no kWh)."""
+    def ct(v: float | None) -> float | None:
+        return None if v is None or abs(v) < 1e-9 else round(v * 100, 3)
+
+    dyn, dn = m.contract == "dynamisch", m.contract == "dag_nacht"
+    net = dyn and bool(m.net_on)
+    nu = datetime.fromtimestamp(time.time(), tijd.zone(m.time_zone))
+    regels = _teruglever_regels(m, nu.date().isoformat(), ct)
+    t: dict[str, Any] = {"soort": "vast", "prijs_ct": None, "toeslag_ct": None, "factor": None, "opslag_pct": None, "bonus_pct": None}
+    if dyn:
+        t["soort"] = m.feed_basis
+        if m.feed_basis == "vast":
+            t["prijs_ct"] = ct(m.fixed_feed_in)
+        else:
+            if m.feed_basis == "maandindex":
+                t["prijs_ct"] = ct(m.feed_monthly)
+            else:
+                t["factor"] = round(m.factor_sell, 4)
+            if m.feed_basis in ("markt_opslag", "afname_zonder_eb"):
+                t["toeslag_ct"] = ct(prices.toeslag(m, nu))
+            t["opslag_pct"] = round(m.feed_in_markup, 2) or None
+            t["bonus_pct"] = (round(m.feed_in_bonus, 2) or None) if m.bonus_on else None
+    elif m.fixed_follows:
+        t.update(soort="volgt_markt", factor=round(m.fixed_factor, 4), toeslag_ct=ct(m.fixed_add))
+    else:
+        t["prijs_ct"] = ct(m.feed_in_price)
+    return m.contract, {
+        "eenheid_bedragen": "ct/kWh", "prijsbasis": PRIJSBASIS,
+        "leverancier": str(leverancier or "").strip() or None,
+        "btw_pct": round(m.vat * 100, 2) or None,
+        "energiebelasting_ct": ct(m.energy_tax) if dyn else None, "opslag_ct": ct(m.storage_fee) if dyn else None,
+        "prijs_vast_ct": ct(m.price_fixed) if m.contract == "vast" else None, "prijs_dag_ct": ct(m.price_day) if dn else None, "prijs_nacht_ct": ct(m.price_night) if dn else None,
+        "daluren_van": f"{daluren[0]:02d}:00" if dn else None, "daluren_tot": f"{daluren[1]:02d}:00" if dn else None, "daluren_weekend": bool(weekend) if dn else None,
+        "teruglevering": t,
+        "btw_per_veld": {"energiebelasting_ct": "excl", "opslag_ct": "excl", "prijs_vast_ct": "incl", "prijs_dag_ct": "incl", "prijs_nacht_ct": "incl",
+                         "teruglevering": "excl" if dyn and prices.zonder_btw(m, nu) else "incl" if dyn and m.feed_basis == "afname_zonder_eb" else "geen", "nettarief_hoog_ct": "excl", "nettarief_laag_ct": "excl"},
+        "marktprijs_factor": round(m.factor_buy, 4) if dyn else None,
+        "nettarief_aan": net if dyn else None, "nettarief_hoog_ct": ct(m.net_hi) if net else None, "nettarief_laag_ct": ct(m.net_lo) if net else None,
+        "nettarief_van": f"{m.net_from:02d}:00" if net else None, "nettarief_tot": f"{m.net_to:02d}:00" if net else None,
+        "eigen_prijssensor_inkoop": m.own_buy is not None, "eigen_prijssensor_teruglevering": m.own_sell is not None,
+        "eigen_prijssensor_inkoop_gekozen": bool(eigen_gekozen[0]), "eigen_prijssensor_teruglevering_gekozen": bool(eigen_gekozen[1]),
+        "teruglevering_regels": regels,
+        "teruglevering_nu": None if regels is None else {"salderen": prices.salderen(m, nu), "bonus": bool(m.bonus_on and m.feed_in_bonus) and not (m.bonus_cap_kwh > 0 and m.ytd_kwh >= m.bonus_cap_kwh)}}
+
+
+_GEEN_INHOUD = ("ems_naam", "eenheid", "eenheid_bedragen", "prijsbasis", "btw_per_veld", "energiecontract_versie",  # what describes the fields, not the contract itself
+                "eigen_prijssensor_inkoop", "eigen_prijssensor_teruglevering",  # (1.2.0) the state of now: it changes when a sensor fails and comes back; the choice of the user (``..._gekozen``) counts
+                "teruglevering_nu")  # (1.2.0) the room that is left changes by itself in the course of the year
+
+
+def energiecontract_versie(oud_soort: Any, oud: dict[str, Any], soort: str, nieuw: dict[str, Any]) -> int:
+    """The number of the contract of the user: 1 for the first one, one higher only when the kind or a field really differs from the last shared contract (which is stored, so it survives a restart). Not
+    ``contract_versie``: that is by the Koppelstandaard always the text "1.1" (the version of the way of sharing). A field an older version of Pro did not share yet is no change."""
+    n = oud.get("energiecontract_versie")
+    if oud_soort is None or not isinstance(n, int):
+        return 1
+    anders = soort != oud_soort or any(k in oud and oud[k] != v for k, v in nieuw.items() if k not in _GEEN_INHOUD)
+    return n + 1 if anders else n
+
+
 def prijs_nu(points: list[dict[str, Any]], nu_ts: float, tijd_tekst: Callable[[float], str]) -> dict[str, Any] | None:
     """The all-in price of the quarter now in ct/kWh and, in ``prijs_volgende_kwartieren``, the same price for every quarter from the quarter now through the end of the known prices (today and, once it
     is known, tomorrow): ``tijd`` (ISO, local) and ``prijs`` (ct/kWh). ``points``: ``t`` and ``buy`` (EUR/kWh, what an imported kWh costs: ``prices.price_series``), in time order. Only quarters from the quarter
@@ -543,7 +655,7 @@ class Eenheid:
 
     def gezondheid(self, nu: str) -> dict[str, Any]:
         h = contract.health(status=self.status, uitvoering=self.uitvoering or nu, succes=self.succes or "onbekend", duur=self.duur, aantal=self.aantal, fout=self.fout,
-                            omschrijving=self.defn["tekst"], eigenaar=EIGENAAR, domein=DOMEIN, levensloop="draft", gebeurtenis=self.gebeurtenis)
+                            omschrijving=self.defn["tekst"], eigenaar=EIGENAAR, domein=self.defn.get("domein", DOMEIN), levensloop="draft", gebeurtenis=self.gebeurtenis)
         h["ems_naam"] = self.ems_naam
         h["uitbreidingen"] = ["ems_naam"]
         return h

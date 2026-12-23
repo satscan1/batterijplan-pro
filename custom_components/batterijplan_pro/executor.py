@@ -55,7 +55,12 @@ class UnitState:
     warm: bool = False  # (19-12-2026, koppeling v1.2 section 4) relieved because of its temperature (``warmte.Warmte``): it counts as "at its edge" in both directions: it works last, only when the others cannot give the demand
     warm_rang: float = 0.0  # the order among relieved units: the coolest first (the temperature when the relief started)
     warm_mag_niet: bool = False  # a unit with a sensor that is not below the return limit: it may not take over from a relieved unit (it is asked after the units that may)
+    leeg_pct: float | None = None  # this unit's own room above the lowest level that counts as empty; None = ``LEEG_PCT``, 0 = none (a Venus E is used down to its lowest level)
     cutoff_piek: float | None = None  # % the lowest level WITHOUT the reserve: only peak shaving (Flanders, rule on) may discharge down to it; None = no reserve or no peak rule
+    lead_discharge: bool | None = None  # (22-12-2026, L) this unit leads its power group when discharging; None = the same as ``lead`` (all units of equal power)
+    was_charge_w: float | None = None  # (22-12-2026, L) its last measured limit when charging, lapsed but not proven gone (``wear.Edges.was``); None = nothing in doubt
+    was_discharge_w: float | None = None  # the same for discharging
+    kracht_w: float | None = None  # its set discharge power, before a limit of the moment (the phase guard) lowers ``max_discharge_w``: the order of discharging goes by this; None = ``max_discharge_w``
 
 
 @dataclass
@@ -136,12 +141,20 @@ def _hi(u: UnitState, soc_max: float) -> float:
 LEEG_PCT = 1.0  # less than this share of the capacity above Pro's lowest level (planner floor incl. safety margin) counts as empty: there is nothing to discharge. The old fixed 0.1 kWh (about 1 % of the two batteries of the real case) cost a single 5 kWh battery about 2 %.
 
 
+def leeg_ruimte(units: "list[UnitState]") -> float:
+    """The room (% of all batteries together) above the lowest level that counts as empty: ``LEEG_PCT``, weighed by capacity when a unit has its own (``UnitState.leeg_pct``)."""
+    cap = sum(float(u.capacity_kwh or 0.0) for u in units)
+    if cap <= 0 or all(u.leeg_pct is None for u in units):
+        return LEEG_PCT
+    return sum(float(u.capacity_kwh or 0.0) * (LEEG_PCT if u.leeg_pct is None else u.leeg_pct) for u in units) / cap
+
+
 def batteries_empty(inp: ExecInput) -> bool:
-    """Are the batteries empty: all together at Pro's lowest level (the lowest level plus the safety margin, with ``LEEG_PCT`` of the capacity as room, so it scales with the battery), or no steered unit above its own lowest level. Unknown charge levels are not "empty" (that is ``soc_onbekend``)."""
+    """Are the batteries empty: all together at Pro's lowest level (the lowest level plus the safety margin, with ``LEEG_PCT`` of the capacity as room (none for a Venus E, ``leeg_ruimte``), so it scales with the battery), or no steered unit above its own lowest level. Unknown charge levels are not "empty" (that is ``soc_onbekend``)."""
     soc = inp.soc_total
     if soc is None:
         return False
-    if soc <= inp.soc_min + LEEG_PCT:
+    if soc <= inp.soc_min + leeg_ruimte(inp.units):
         return True
     mine = [u for u in inp.units if u.steer and not u.ongeldig]
     return bool(mine) and all(u.soc is not None and not _soc_flags(u, inp.soc_max)[0] for u in mine)
@@ -479,11 +492,24 @@ def _rand(u: UnitState, charge: bool) -> bool:
     return bool(u.near_full if charge else u.near_empty) or u.warm
 
 
-def _order(u: UnitState, charge: bool, working: Any = ()) -> tuple:
+def _kracht(units: list[UnitState]) -> dict[str, int]:
+    """The power group of each unit when discharging: 0 = the lowest discharge power; units within ``GROUP_W`` of each other are one group."""
+    out: dict[str, int] = {}
+    rang, vorig = -1, None
+    w = lambda x: float(x.max_discharge_w if x.kracht_w is None else x.kracht_w)  # noqa: E731
+    for u in sorted(units, key=w):
+        if vorig is None or w(u) - vorig >= GROUP_W:
+            rang += 1
+        out[u.key], vorig = rang, w(u)
+    return out
+
+
+def _order(u: UnitState, charge: bool, working: Any = (), kracht: dict[str, int] | None = None) -> tuple:
     """Who goes first: a unit near full (charging) or near empty (discharging) never goes first while another can ; then the leader of the day. Among units that are all near
-    their edge the one that works goes on (no swapping on one percent): when it takes less than asked, the measured limit brings the other in (``wear.Edges``)."""
+    their edge the one that works goes on (no swapping on one percent): when it takes less than asked, the measured limit brings the other in (``wear.Edges``). Discharging :
+    the lowest discharge power first (``kracht``), the turns go only between units of equal power; charging keeps the leader of the day."""
     edge = _rand(u, charge)
-    return (edge, u.warm_rang if u.warm else 0.0, u.warm_mag_niet, edge and u.key not in working, not u.lead, u.key)  # (19-12-2026) a relieved unit is at its edge: last, the coolest of them first; a unit that may not take over comes after the ones that may
+    return (edge, u.warm_rang if u.warm else 0.0, u.warm_mag_niet, edge and u.key not in working, 0 if charge or kracht is None else kracht.get(u.key, 0), not (u.lead if charge or u.lead_discharge is None else u.lead_discharge), u.key)  # (19-12-2026) a relieved unit is at its edge: last, the coolest of them first; a unit that may not take over comes after the ones that may
 
 
 def _may(u: UnitState, action: str, soc_max: float) -> bool:
@@ -524,9 +550,10 @@ def spread(total_w: float, units: list[UnitState], soc_max: float, floor_for: An
     act = "charge" if charge else "discharge"
     run = {k: t0 for k, (a, t0) in (since or {}).items() if a == act}  # the units that already work in this direction (and since when)
     limit = lambda u: STOP_W if u.key in run else MIN_W  # noqa: E731 - start at 50 W, stop below 15 W
+    kracht = _kracht(elig)  # discharging: the lowest discharge power first; the turns go only between units of equal power
     if stage is not None and len(elig) > 1 and need >= min((limit(u) for u in elig), default=MIN_W):
-        ordered = sorted(elig, key=lambda u: _order(u, charge, run))  # the leader first (not a unit near full / near empty)
-        work = set(stage.choose(now, charge, need, [(u.key, u.max_charge_w if charge else u.max_discharge_w, _can(u, charge)) for u in ordered],
+        ordered = sorted(elig, key=lambda u: _order(u, charge, run, kracht))  # the leader first (not a unit near full / near empty)
+        work = set(stage.choose(now, charge, need, [(u.key, u.max_charge_w if charge else u.max_discharge_w, _can(u, charge), u.was_charge_w if charge else u.was_discharge_w) for u in ordered],
                                 {u.key for u in ordered if _rand(u, charge)}))
         for u in elig:
             if u.key not in work:
@@ -542,7 +569,7 @@ def spread(total_w: float, units: list[UnitState], soc_max: float, floor_for: An
             extra = _share_capped(left, [(u.key, (u.max_charge_w if charge else u.max_discharge_w) - share.get(u.key, 0.0), 1.0) for u in elig if (u.max_charge_w if charge else u.max_discharge_w) - share.get(u.key, 0.0) > 0])
             share = {k: share.get(k, 0.0) + extra.get(k, 0.0) for k in set(share) | set(extra)}
         if share and all(v < limit(u) for u in elig for v in [share.get(u.key, 0.0)]):  # (22-11-2026) a small demand split over several units would leave every share under the rest limit: one unit (the leader) takes it all, nobody rests while there is something to regulate
-            first = sorted(elig, key=lambda u: _order(u, charge, run))[0]
+            first = sorted(elig, key=lambda u: _order(u, charge, run, kracht))[0]
             share = {first.key: min(need, first.max_charge_w if charge else first.max_discharge_w)}
     out: list[UnitCmd] = []
     first_group = min((u.max_discharge_w for u in elig), default=0.0)
@@ -564,18 +591,22 @@ def spread(total_w: float, units: list[UnitState], soc_max: float, floor_for: An
     return out
 
 
-def commands(intent: Intent, control: dict[str, dict[str, str | None]], state: Any, ext: dict[str, Any] | None = None, attrs: Any = None, now: float = 0.0, memos: dict[str, Any] | None = None) -> list[Command]:
+def commands(intent: Intent, control: dict[str, dict[str, str | None]], state: Any, ext: dict[str, Any] | None = None, attrs: Any = None, now: float = 0.0, memos: dict[str, Any] | None = None,
+             kan_niet: "list[dict[str, Any]] | None" = None) -> list[Command]:
     """The writes that would take the units from their current control state to the intent (only what differs).
     ``control``: per unit key the entity names (mode, action, charge_w, discharge_w); ``state``: entity id -> state text or None.
     ``ext``: per unit key the control description of a battery of another brand than Marstek (``battery.UnitExt``): those units are written by ``aansturing.py``; ``memos``: the pace, only while Pro steers.
-    A unit that is not in ``ext`` is written exactly as before."""
+    A unit that is not in ``ext`` is written exactly as before. ``kan_niet``: a list that gets one dict for each unit whose wanted value does not fit the number it must be written to (nothing is written then)."""
     out: list[Command] = []
     for uc in intent.units:
         if not uc.controlled:
             continue  # a unit Pro may not steer is never written to
         if ext and uc.key in ext:
             memo = None if memos is None else memos.setdefault(uc.key, aansturing.Memo())
-            out += [Command(w.entity_id, w.domain, w.service, w.data, w.why, uc.key) for w in aansturing.writes(uc.key, ext[uc.key], uc.action, uc.power_w, state, attrs, now, memo)]
+            ws, nope = aansturing.writes_en_nope(uc.key, ext[uc.key], uc.action, uc.power_w, state, attrs, now, memo)
+            if nope is not None and kan_niet is not None:  # (1.1.2) what Pro wants does not fit the number: nothing is written; the caller tells it
+                kan_niet.append(nope)
+            out += [Command(w.entity_id, w.domain, w.service, w.data, w.why, uc.key) for w in ws]
             continue
         ctl = control.get(uc.key) or {}
         why = f"{uc.key}: {uc.action} {uc.power_w} W"

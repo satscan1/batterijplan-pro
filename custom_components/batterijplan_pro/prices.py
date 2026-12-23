@@ -77,6 +77,7 @@ class PriceModel:
     floor: float = 0.0  # EUR/kWh, 0 = never negative
     eeg_no_negative: bool = False  # basis "vast" with a negative market price: no compensation (Germany, new installations)
     ytd_kwh: float = 0.0  # kWh fed in so far in the calendar or contract year (the engine sets it from its own counter)
+    ytd_year: dict[str, float] | None = None  # (22-12-2026, v1.2.0) only around the start of such a year: {first day of the year (ISO): kWh so far}; a quarter counts with the year it lies in. None = ``ytd_kwh`` for every quarter
     fixed_follows: bool = False  # (1.0.1) fixed contract: the feed-in price follows the market: market price (excl. VAT) x ``fixed_factor`` + ``fixed_add``; the purchase price stays fixed
     fixed_factor: float = 1.0
     fixed_add: float = 0.0  # EUR/kWh, may be negative
@@ -91,12 +92,24 @@ class PriceModel:
     # NL: 2026-12-31), but only while the own consumption of the period is not yet used up (``salder_ruimte_kwh`` = kWh taken from the grid minus kWh fed in, so far); after that never
     factor_buy: float = 1.0  # (punt 21) dynamic contract: factor on the market price when taking from the grid (not on an all-in price)
     factor_sell: float = 1.0  # the same when feeding in
-    fee_in_bonus: bool = False  # supplier Zonneplan: from the day after SALDEREN_TOT the add-on on feed-in only comes with the sun bonus
+    fee_in_bonus: bool = False  # supplier Zonneplan: from the day after SALDEREN_TOT feed-in is the bare market price WITHOUT VAT; the add-on (excl. VAT) only comes with the sun bonus
+    wettelijk_min: tuple[str, str, float] | None = None  # (22-12-2026, E1) the legal minimum as the supplier applies it per quarter: (first day, last day, part of market price + add-on); only with ``zonder_btw`` (leveranciers.WETTELIJK_MIN)
     salder_tot: str = ""
     salder_ruimte_kwh: float = 0.0
     # the energy tax per year from Pro's own table (const.TAXES), only when the setting is the table value (not an own value and not another profile value):
     # a quarter in a year with a known amount uses that amount, any other year the setting. Empty = always the setting (as before).
     energy_tax_year: dict[int, float] | None = None
+    # a supplier profile whose values change on a day: (first day (ISO, local) of the new values, the model until then, the model from then on). A quarter is priced with the model of
+    # its own day; this model itself holds the values of today (for who only reads them). None = one model for every quarter.
+    wissel: tuple[str, "PriceModel", "PriceModel"] | None = None
+
+
+def van_dag(m: PriceModel, local: datetime) -> PriceModel:
+    """The model that counts on the day of this quarter."""
+    if m.wissel is None:
+        return m
+    dag, voor, vanaf = m.wissel
+    return vanaf if local.date().isoformat() >= dag else voor
 
 
 def energy_tax(m: PriceModel, local: datetime) -> float:
@@ -139,11 +152,31 @@ def _net_tariff(m: PriceModel, local: datetime) -> float:
     return m.net_hi if inside else m.net_lo
 
 
-def _fee(m: PriceModel) -> float:
-    return m.fee_above if (m.fee_tier_kwh > 0 and m.ytd_kwh >= m.fee_tier_kwh) else m.feed_in_fee
+def _ytd(m: PriceModel, local: datetime) -> float:
+    """kWh fed in so far in the calendar or contract year in which this quarter lies: on 31 December a quarter of 1 January starts at 0 again."""
+    if not m.ytd_year:
+        return m.ytd_kwh
+    dag = local.date().isoformat()
+    return m.ytd_year[max((s for s in m.ytd_year if s <= dag), default=min(m.ytd_year))]
 
 
-def _basis(m: PriceModel, ex: float) -> float:
+def zonder_btw(m: PriceModel, local: datetime) -> bool:
+    """Zonneplan from 1-1-2027: feed-in is the bare market price without VAT and without energy tax. Per quarter, in local time."""
+    return m.fee_in_bonus and m.feed_basis == "afname_zonder_eb" and local.date().isoformat() > SALDEREN_TOT
+
+
+def _fee(m: PriceModel, local: datetime) -> float:
+    """The add-on on feed-in of this quarter. Zonneplan from 1-1-2027: the purchase fee, stored incl. VAT (0.02), without VAT, on the four decimals the supplier uses: 0.0165."""
+    fee = m.fee_above if (m.fee_tier_kwh > 0 and _ytd(m, local) >= m.fee_tier_kwh) else m.feed_in_fee
+    return round(fee / (1 + m.vat), 4) if zonder_btw(m, local) else fee
+
+
+def toeslag(m: PriceModel, local: datetime) -> float:
+    """The add-on on feed-in as the supplier names it now (the first tier), for the screens: Zonneplan from 1-1-2027 without VAT."""
+    return round(m.feed_in_fee / (1 + m.vat), 4) if zonder_btw(m, local) else m.feed_in_fee
+
+
+def _basis(m: PriceModel, ex: float, local: datetime) -> float:
     """The feed-in basis of a quarter (EUR/kWh): the bare market price, the market price plus the add-on (in two tiers when asked), or the monthly index.
     "afname_zonder_eb" (Zonneplan, 24-11-2026): the purchase price without the energy tax, so the market price WITH VAT plus the add-on (the add-on as the supplier names it, incl. VAT)."""
     if m.feed_basis == "markt":
@@ -151,8 +184,8 @@ def _basis(m: PriceModel, ex: float) -> float:
     if m.feed_basis == "maandindex":
         return m.feed_monthly
     if m.feed_basis == "afname_zonder_eb":
-        return ex * (1 + m.vat) + _fee(m)
-    return ex + _fee(m)
+        return ex * (1 + m.vat) + _fee(m, local)
+    return ex + _fee(m, local)
 
 
 def all_in_ex(m: PriceModel, p: float, local: datetime) -> float:
@@ -168,6 +201,11 @@ def market_ex(m: PriceModel, p: float, local: datetime) -> float:
     return p / (1 + m.vat) if m.basis == "incl" else p
 
 
+def market_feed(m: PriceModel, p: float, local: datetime) -> float:
+    """The market price without VAT the feed-in side starts from: ``market_ex`` times the factor on feed-in."""
+    return market_ex(m, p, local) * m.factor_sell
+
+
 def fixed_feed(m: PriceModel, raw: float | None, local: datetime) -> float:
     """Feed-in price of a fixed contract in EUR/kWh: the fixed price, or, when the contract follows the market and the market price of the quarter is known, market (excl. VAT) x factor + add-on (may be negative)."""
     if m.fixed_follows and raw is not None:
@@ -180,26 +218,48 @@ def salderen(m: PriceModel, local: datetime) -> bool:
     return m.feed_basis == "afname_zonder_eb" and bool(m.salder_tot) and local.date().isoformat() <= m.salder_tot and m.salder_ruimte_kwh > 0
 
 
+def eb_terug(m: PriceModel, local: datetime) -> float:
+    """The energy tax back (EUR/kWh incl. VAT) in the feed-in price of this quarter: 0 outside saldering."""
+    return energy_tax(m, local) * (1 + m.vat) if salderen(m, local) else 0.0
+
+
+def saldering_deel(m: PriceModel, t: int, raw: float) -> float:
+    """(22-12-2026, E4) What saldering puts in the feed-in price of quarter ``t`` (EUR/kWh): the energy tax back and the VAT over market price and add-on (``_basis``). The bonus is worked out without VAT, so nothing of
+    it is in here. 0 outside saldering. May be negative at a very low market price. Only for the check against the price a supplier shows (without VAT and tax); no price is made with it."""
+    local = datetime.fromtimestamp(t, tijd.zone(m.time_zone))
+    m = van_dag(m, local)
+    if m.contract != CONTRACT_DYNAMIC or not salderen(m, local):
+        return 0.0
+    basis = _basis(m, market_feed(m, float(raw), local), local)
+    return eb_terug(m, local) + basis - basis / (1 + m.vat)
+
+
 def feed_in_price(m: PriceModel, t: int, ex: float, solar: bool, local: datetime) -> tuple[float, float]:
     """(price for feed-in without the bonus, price with the bonus) in EUR/kWh, ``ex`` = the market price without VAT. Per quarter at most ONE percentage counts: inside the bonus window the
     bonus, outside it the percentage "market price plus" (``feed_in_markup``); never both (until 20-11-2026 they were stacked: 10 % and 10 % gave 21 % on the market part)."""
     if m.feed_basis in ("vast", "automatisch") and m.fixed_feed_in is not None:
         v = 0.0 if (m.eeg_no_negative and ex < 0) else m.fixed_feed_in  # no bonus on a fixed tariff
         return v, v
-    base = _basis(m, ex)
-    # the add-on (the purchase fee) is part of the sun bonus: the basis is the bare market price with VAT, the add-on comes only with the bonus
-    fee_in_bonus = m.fee_in_bonus and m.feed_basis == "afname_zonder_eb" and local.date().isoformat() > SALDEREN_TOT
+    base = _basis(m, ex, local)
+    # the basis is the bare market price without VAT; between sunrise and sunset and up to 7,500 kWh a year it is (market price + purchase fee without VAT) x 1.10,
+    # and without the 10 % while that total is not positive (E1: the same outcome per quarter as the integration of Zonneplan, 2026.12.1)
+    fee_in_bonus = zonder_btw(m, local)
     if fee_in_bonus:
-        base = ex * (1 + m.vat)
-    bbase = ex + _fee(m) if m.feed_basis == "afname_zonder_eb" else base  # the bonus is over the market price WITHOUT VAT plus the add-on (Zonneplan: 10 % of EPEX + 0,02), never over VAT or tax
-    eb = energy_tax(m, local) * (1 + m.vat) if salderen(m, local) else 0.0  # saldering: the energy tax back, incl. VAT (no bonus over it)
-    base += eb
+        base = ex
+    bbase = ex + _fee(m, local) if m.feed_basis == "afname_zonder_eb" else base  # the bonus is over the market price WITHOUT VAT plus the add-on (Zonneplan: 10 % of EPEX + 0,02), never over VAT or tax
+    base += eb_terug(m, local)  # saldering: the energy tax back, incl. VAT (no bonus over it)
     plain = base + (ex * m.feed_in_markup / 100 if (ex > 0 and m.feed_in_markup) else 0.0)  # "market price plus a percentage": on the market part, only while that is positive
     full = plain
     window = solar or _daytime(m, t, local)
-    if m.bonus_on and m.feed_in_bonus and window and not (m.bonus_cap_kwh > 0 and m.ytd_kwh >= m.bonus_cap_kwh) and (bbase > 0 or not m.bonus_positive_only):
-        over = abs(bbase) if m.bonus_cap_price <= 0 else min(abs(bbase), m.bonus_cap_price)
-        full = base + over * m.feed_in_bonus / 100 + (_fee(m) if fee_in_bonus else 0.0)  # the bonus replaces the percentage inside its window
+    if m.bonus_on and m.feed_in_bonus and window and not (m.bonus_cap_kwh > 0 and _ytd(m, local) >= m.bonus_cap_kwh):
+        if bbase > 0 or not m.bonus_positive_only:
+            over = abs(bbase) if m.bonus_cap_price <= 0 else min(abs(bbase), m.bonus_cap_price)
+            full = base + over * m.feed_in_bonus / 100 + (_fee(m, local) if fee_in_bonus else 0.0)  # the bonus replaces the percentage inside its window
+        elif fee_in_bonus:
+            full = base + _fee(m, local)
+    if fee_in_bonus and m.wettelijk_min and m.wettelijk_min[0] <= local.date().isoformat() <= m.wettelijk_min[1] and round(ex, 5) >= 0:  # rounded: a market price of 0 worked back from an all-in price can be a hair below 0
+        minst = (ex + _fee(m, local)) * m.wettelijk_min[2]  # per quarter, by day and by night, after the bonus; a quarter with a negative market price has no minimum
+        plain, full = max(plain, minst), max(full, minst)
     if m.floor_on:
         plain, full = max(plain, m.floor), max(full, m.floor)
     return plain, full
@@ -225,6 +285,7 @@ def _split_calc(m: PriceModel, t: int, raw: float | None = None, solar: bool = F
     """(buy, sell, sell for the solar surplus) in EUR/kWh at quarter start ``t``. The last two are equal unless the switch "bonus also for battery power" is off: then ``sell`` is the price
     without the bonus (what the battery gets when it feeds in) and the third is the price with the bonus (what the solar surplus gets)."""
     local = datetime.fromtimestamp(t, tijd.zone(m.time_zone))
+    m = van_dag(m, local)
     if m.contract == CONTRACT_FIXED:
         f = fixed_feed(m, raw, local)
         return m.price_fixed, f, f
@@ -235,14 +296,12 @@ def _split_calc(m: PriceModel, t: int, raw: float | None = None, solar: bool = F
     p = float(raw or 0.0)
     net = _net_tariff(m, local)
     if m.basis == "all-in":  # (issue 18) what you pay is the listed price; feed-in starts from the market price inside it, not from the all-in price
-        buy, ex = p + net * (1 + m.vat), all_in_ex(m, p, local) * m.factor_sell
+        buy = p + net * (1 + m.vat)
     elif m.basis == "excl":
-        ex = p * m.factor_sell
         buy = (p * m.factor_buy + m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
     else:  # "incl": the price already holds VAT; strip it for the feed-in side, add VAT only on the mark-up
-        ex = p / (1 + m.vat) * m.factor_sell
         buy = p * m.factor_buy + (m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)
-    plain, full = feed_in_price(m, t, ex, solar, local)
+    plain, full = feed_in_price(m, t, market_feed(m, p, local), solar, local)
     return buy, (full if m.bonus_battery else plain), full
 
 
@@ -361,10 +420,8 @@ def price_list(attrs: dict[str, Any], a: str) -> list[Any]:
     return [e for e in lst if a not in FORECAST_ATTRS or (isinstance(e, dict) and _zonneplan_value(e) is not None)]
 
 
-def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
-    """Price (EUR/kWh) per quarter start from the price list of any sensor that carries one in an attribute (the Nord Pool layout ``raw_today`` / ``raw_tomorrow`` and the
-    other layouts of ``LIST_ATTRS``): entries {start, end, value}. The tomorrow list only counts when ``tomorrow_valid`` is not false. 15-minute and 60-minute data both work:
-    an entry fills every quarter from its start to its end (without an end: up to the next entry, an hour for the last). The unit is converted (see ``price_divisor``)."""
+def _list_rows(attrs: dict[str, Any]) -> tuple[list[tuple[float, float | None, float]], bool]:
+    """The entries (start, end or None, EUR/kWh) of the price list of a sensor, sorted by start, and whether it is the Belgian layout."""
     div = price_divisor(attrs)
     pair: tuple[str, ...] = ()
     for cand in LIST_ATTRS:
@@ -387,6 +444,23 @@ def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
             if st is not None and v is not None:
                 rows.append((st, en, v if zp is not None else v / div))
     rows.sort(key=lambda r: r[0])
+    return rows, be
+
+
+def list_step(attrs: dict[str, Any]) -> int:
+    """(1.1.2) The resolution of the price list in seconds: 3600 when the entries are an hour apart (or an hour long), 900 when they are shorter, 0 when it cannot be told (no list, one entry without an end)."""
+    rows, _be = _list_rows(attrs)
+    gaps = [b[0] - a[0] for a, b in zip(rows, rows[1:]) if b[0] > a[0]] or [r[1] - r[0] for r in rows if r[1] is not None and r[1] > r[0]]
+    if not gaps:
+        return 0
+    return 3600 if min(gaps) >= 3000 else 900
+
+
+def list_prices(attrs: dict[str, Any]) -> dict[int, float]:
+    """Price (EUR/kWh) per quarter start from the price list of any sensor that carries one in an attribute (the Nord Pool layout ``raw_today`` / ``raw_tomorrow`` and the
+    other layouts of ``LIST_ATTRS``): entries {start, end, value}. The tomorrow list only counts when ``tomorrow_valid`` is not false. 15-minute and 60-minute data both work:
+    an entry fills every quarter from its start to its end (without an end: up to the next entry, an hour for the last). The unit is converted (see ``price_divisor``)."""
+    rows, be = _list_rows(attrs)
     out: dict[int, float] = {}
     for i, (st, en, v) in enumerate(rows):
         t0 = int(st // QUARTER * QUARTER)
@@ -445,7 +519,7 @@ def series_from_now(m: PriceModel, now_ts: float, raw: dict[int, float] | None =
 
 def sell_solar_map(m: PriceModel, now_ts: float, raw: dict[int, float] | None, solar_at: Callable[[int], bool] | None = None) -> dict[int, float]:
     """{quarter: price for the solar surplus} for the quarters where it differs from ``sell`` (only when the switch "bonus also for battery power" is off)."""
-    if m.contract != CONTRACT_DYNAMIC or m.bonus_battery:
+    if m.contract != CONTRACT_DYNAMIC or all(x.bonus_battery for x in (m, *(m.wissel or ())[1:])):  # (22-12-2026) also when the switch only goes off in the course of this plan
         return {}
     t0 = quarter_start(now_ts)
     sol = solar_at or (lambda _t: False)

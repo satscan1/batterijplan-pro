@@ -4,11 +4,14 @@ from __future__ import annotations
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
+    from . import leveranciers, tegels_tekst
     from .const import (BASIS_ALL_IN, BASIS_EXCL, BASIS_INCL, CONF_CONTRACT, CONF_ENERGY_TAX, CONF_FLANDERS, CONF_MIN_SPREAD, CONF_PRICE_BASIS, CONF_VAT, DEFAULTS, ENERGY_TAX_OLD_START,
-                        effective_country, energy_tax_follows, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
+                        CONF_AUTO_V, CONF_WEAR_V, CONF_WEAR_MELD, CONF_WEAR_ON, CONF_EXP_WEAR, CONF_AUTO_VAN, CONF_AUTO_TOT, CONF_DAL_FROM, CONF_DAL_TO, CONF_EXP_AUTO, CONF_ENERGY_TAX_FIXED, CONF_PROFILE_DAY, CONF_SUPPLIER, TAX_NEW_1_2_0, effective_country, energy_tax_follows, energy_tax_table, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
 except ImportError:  # pragma: no cover
+    import leveranciers  # type: ignore[no-redef]
+    import tegels_tekst  # type: ignore[no-redef]
     from const import (BASIS_ALL_IN, BASIS_EXCL, BASIS_INCL, CONF_CONTRACT, CONF_ENERGY_TAX, CONF_FLANDERS, CONF_MIN_SPREAD, CONF_PRICE_BASIS, CONF_VAT, DEFAULTS,  # type: ignore[no-redef]
-                       ENERGY_TAX_OLD_START, effective_country, energy_tax_follows, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
+                       ENERGY_TAX_OLD_START, CONF_AUTO_V, CONF_WEAR_V, CONF_WEAR_MELD, CONF_WEAR_ON, CONF_EXP_WEAR, CONF_AUTO_VAN, CONF_AUTO_TOT, CONF_DAL_FROM, CONF_DAL_TO, CONF_EXP_AUTO, CONF_ENERGY_TAX_FIXED, CONF_PROFILE_DAY, CONF_SUPPLIER, TAX_NEW_1_2_0, effective_country, energy_tax_follows, energy_tax_table, TAKEOVER_KEYS, VAT_BY_COUNTRY, CONF_RULE_FEED_IN, CONF_VOORZICHTIG, UNIT_KEYS, VOORZICHTIG_W, unit_opt)
 
 
 def price_basis(twox: dict[str, Any] | None, nordpool_includes_vat: bool | None) -> str:
@@ -36,7 +39,7 @@ def form_value(key: str, values: dict[str, Any], country: str | None) -> Any:
 
 
 def for_new_install(settings: dict[str, Any], country: str | None) -> dict[str, Any]:
-    """The start values of a NEW installation that depend on the country: the standard VAT rate; the energy tax is empty (it follows Pro's table per year). Only for a fresh start: an
+    """The start values of a NEW installation that depend on the country: the VAT rate of a household; the energy tax is empty (it follows Pro's table per year). Only for a fresh start: an
     existing installation, and one that takes its settings over from 2.x, keeps what it has."""
     c = str(country or "").lower()
     out = dict(settings)
@@ -46,6 +49,7 @@ def for_new_install(settings: dict[str, Any], country: str | None) -> dict[str, 
         out[CONF_VAT] = VAT_BY_COUNTRY[c]
         out[CONF_ENERGY_TAX] = None  # empty: the amount of the year from Pro's table (0 for a country without one)
         out[ENERGY_TAX_MARK] = ENERGY_TAX_V
+        out[CONF_ENERGY_TAX_FIXED] = ""  # (22-12-2026) nothing to keep: a new installation follows the table
     if c in VAT_BY_COUNTRY and c != "nl":  # the start values of the feed-in blocks (add-on 0.02, bonus 10 %) are those of a Dutch supplier: another country starts neutral (klus F, docs 11)
         out.update({"teruglever_toeslag": 0.0, "teruglever_bonus": 0.0, "bonus_aan": False})
     return out
@@ -66,9 +70,78 @@ def energy_tax_follow(opts: dict[str, Any], ha_country: str | None) -> dict[str,
         start = c in ENERGY_TAX_OLD_START and abs(float(v) - ENERGY_TAX_OLD_START[c]) <= 1e-9
     except (TypeError, ValueError):
         start = False
-    if start or (v not in (None, "") and energy_tax_follows(v, c)):
+    if start or (v not in (None, "") and energy_tax_follows(v, c, opts.get(CONF_ENERGY_TAX_FIXED))):
         out[CONF_ENERGY_TAX] = None
     return out
+
+
+def energy_tax_freeze(opts: dict[str, Any], ha_country: str | None) -> dict[str, Any]:
+    """Once , BEFORE ``energy_tax_follow``: Belgium, Germany and Austria are new in the table of the energy tax. An empty field follows the table, so for an installation that
+    was there before, the amount Pro calculated with until now (empty = 0) is written down and kept (``CONF_ENERGY_TAX_FIXED`` = the country). Otherwise the tax would be counted all of a sudden, and twice
+    for who has it in the mark-up. Every other country only gets the mark (""), so a country that is chosen later follows the table."""
+    if CONF_ENERGY_TAX_FIXED in opts:
+        return {}
+    c = effective_country(opts, ha_country)
+    if c not in TAX_NEW_1_2_0:
+        return {CONF_ENERGY_TAX_FIXED: ""}
+    try:
+        v = float(opts.get(CONF_ENERGY_TAX) or 0.0)
+    except (TypeError, ValueError):
+        v = 0.0  # what the engine makes of it too
+    return {CONF_ENERGY_TAX: v, CONF_ENERGY_TAX_FIXED: c}
+
+
+TAX_TXT = {
+    "nl": "Pro kent nu de belasting op stroom voor {land}: {jaren} (per kWh, zonder btw). Bij jou rekent Pro met {nu}. Dat blijft zo: Pro verandert niets. Zit de belasting al in je prijs of in je opslag, dan hoef je "
+          "niets te doen. Wil je het bedrag van Pro gebruiken, haal de belasting dan uit je opslag en vul {bedrag} in bij Instellingen > Contract en prijzen > Doet Pro zelf > Energiebelasting. "
+          "Daarna volgt Pro elk jaar vanzelf het nieuwe bedrag.",
+    "en": "Pro now knows the tax on electricity for {land}: {jaren} (per kWh, excluding VAT). For you Pro calculates with {nu}. That stays: Pro changes nothing. Is the tax already in your price or in your mark-up, then "
+          "there is nothing to do. Do you want to use the amount of Pro, take the tax out of your mark-up and enter {bedrag} under Settings > Contract and prices > Pro does this itself > Energy tax. "
+          "After that Pro follows the new amount every year by itself.",
+    "de": "Pro kennt jetzt die Steuer auf Strom für {land}: {jaren} (je kWh, ohne MwSt.). Bei dir rechnet Pro mit {nu}. Das bleibt so: Pro ändert nichts. Ist die Steuer schon in deinem Preis oder in deinem Aufschlag "
+          "enthalten, musst du nichts tun. Möchtest du den Betrag von Pro verwenden, nimm die Steuer aus deinem Aufschlag und trage {bedrag} ein unter Einstellungen > Vertrag und Preise > Macht Pro selbst > "
+          "Energiesteuer. Danach folgt Pro jedes Jahr von selbst dem neuen Betrag.",
+}
+TAX_LAND = {"be": {"nl": "België", "en": "Belgium", "de": "Belgien"}, "de": {"nl": "Duitsland (stroombelasting plus de drie heffingen)", "en": "Germany (electricity tax plus the three levies)",
+                                                                                  "de": "Deutschland (Stromsteuer plus die drei Umlagen)"}, "at": {"nl": "Oostenrijk", "en": "Austria", "de": "Österreich"}}
+
+
+def tax_proposal(opts: dict[str, Any], lang: str, year: int) -> str | None:
+    """The message after ``energy_tax_freeze``: what Pro would fill in and where the user takes it over. None when nothing was kept, or with a fixed contract (the energy tax does not count there)."""
+    c = str(opts.get(CONF_ENERGY_TAX_FIXED) or "")
+    tab = energy_tax_table(c)
+    if not tab or str(opts.get(CONF_CONTRACT) or DEFAULTS[CONF_CONTRACT]) != "dynamisch":
+        return None
+    lang = lang if lang in TAX_TXT else "en"
+    nu = tab[max((j for j in tab if j <= year), default=min(tab))]
+    return TAX_TXT[lang].format(land=TAX_LAND[c][lang], jaren=", ".join(f"{leveranciers.bedrag(v, lang)} ({j})" for j, v in sorted(tab.items())), nu=leveranciers.bedrag(float(opts.get(CONF_ENERGY_TAX) or 0.0), lang), bedrag=leveranciers.bedrag(nu, lang))
+
+
+PROFIEL_TXT = {
+    "nl": "In het profiel van je leverancier {naam} verandert iets. {wat} {onzeker}Bij jou blijft alles zoals het nu staat: Pro verandert niets. Wil je de nieuwe waarden overnemen, ga dan naar Instellingen > Contract en prijzen en tik "
+          "bij je leverancier op Opnieuw toepassen. Tot en met 31-12-2026 blijven dan de oude waarden gelden, daarna rekent Pro vanzelf met de nieuwe. Let op: Opnieuw toepassen zet alle waarden van het profiel terug, "
+          "ook een waarde die je zelf hebt aangepast.",
+    "en": "Something changes in the profile of your supplier {naam}. {wat} {onzeker}For you everything stays as it is now: Pro changes nothing. Do you want to take over the new values, go to Settings > Contract and prices and tap "
+          "Apply again at your supplier. Up to and including 31-12-2026 the old values then still apply, after that Pro calculates with the new ones by itself. Note: Apply again puts back every value of the profile, "
+          "also a value you changed yourself.",
+    "de": "Im Profil deines Lieferanten {naam} ändert sich etwas. {wat} {onzeker}Bei dir bleibt alles, wie es jetzt ist: Pro ändert nichts. Möchtest du die neuen Werte übernehmen, gehe zu Einstellungen > Vertrag und Preise und "
+          "tippe bei deinem Lieferanten auf Erneut anwenden. Bis einschließlich 31.12.2026 gelten dann noch die alten Werte, danach rechnet Pro von selbst mit den neuen. Achtung: Erneut anwenden setzt alle Werte des "
+          "Profils zurück, auch einen Wert, den du selbst geändert hast.",
+}
+
+
+def profile_proposal(opts: dict[str, Any], lang: str) -> str | None:
+    """For an installation that already used a supplier profile: what changes in it on 1-1-2027 and how the user takes it over. None when nothing changes for these settings (no
+    such profile, or an own value in the place of every value that changes), when the profile was chosen since 1.2.0, or with a fixed contract."""
+    if opts.get(CONF_PROFILE_DAY) or str(opts.get(CONF_CONTRACT) or DEFAULTS[CONF_CONTRACT]) != "dynamisch":
+        return None
+    velden = leveranciers.nieuw(opts)
+    if not velden:
+        return None
+    lang = lang if lang in PROFIEL_TXT else "en"
+    naam = str(opts.get(CONF_SUPPLIER)).strip()
+    onzeker = tegels_tekst.vertaler(lang)(leveranciers.ONZEKER) + " " if leveranciers.ONZEKER in leveranciers.NOTES.get(naam, "") else ""
+    return PROFIEL_TXT[lang].format(naam=tegels_tekst.vertaler(lang)(naam), wat=leveranciers.wijziging(naam, lang, velden), onzeker=onzeker)
 
 
 def needs_settings(options: dict[str, Any]) -> bool:
@@ -134,3 +207,49 @@ def carried_over(opts: dict[str, Any]) -> dict[str, Any]:
     """The old threshold of an existing installation becomes the price difference: 8 ct where the old threshold was in use; a new
     installation starts at the default of 10 ct."""
     return {CONF_MIN_SPREAD: 8} if "drempel" in opts and CONF_MIN_SPREAD not in opts else {}
+
+
+WEAR_V = 1  # the one-time step: Batterijen afwisselen is an experiment, off like every experiment
+
+
+def wissel_experiment(opts: dict[str, Any], nieuw: bool = False) -> dict[str, Any]:
+    """Once: both switches of Batterijen afwisselen (the experiment that shows the tile, and the alternating itself) go off for an existing installation; a new installation only gets the mark.
+    ``CONF_WEAR_MELD`` is set when the alternating was on (it was the standard): the coordinator then tells it once, when there are at least two batteries."""
+    if int(opts.get(CONF_WEAR_V) or 0) >= WEAR_V:
+        return {}
+    out: dict[str, Any] = {CONF_WEAR_V: WEAR_V}
+    if nieuw:
+        return out
+    was_aan = opts.get(CONF_WEAR_ON, True) is not False
+    out[CONF_WEAR_ON] = False
+    out[CONF_EXP_WEAR] = False
+    if was_aan:
+        out[CONF_WEAR_MELD] = True
+    return out
+
+
+AUTO_V = 1  # the one-time step: the night window of the car and the experiment off
+
+
+def auto_venster(opts: dict[str, Any], ha_country: str | None, nieuw: bool = False) -> dict[str, Any]:
+    """Once (afspraak 1.2): (1) the night window of the car from the home battery starts as the off-peak hours that applied until now (the hours the user chose, else the standard of the country);
+    (2) the experiment "Auto uit thuisbatterij" is switched off for an existing installation (the standard is off now). A new installation only gets the mark: its start values are the standard.
+    The mark ``auto_venster_v`` keeps this a one-time change; ``uit_gezet`` in the answer tells the caller that a message is due (not stored)."""
+    if int(opts.get(CONF_AUTO_V) or 0) >= AUTO_V:
+        return {}
+    out: dict[str, Any] = {CONF_AUTO_V: AUTO_V}
+    if nieuw:
+        return out
+    try:
+        from .daluren import default_night
+    except ImportError:  # pragma: no cover
+        from daluren import default_night  # type: ignore[no-redef]
+    std = default_night(effective_country(opts, ha_country))
+    for key, dal, std_uur in ((CONF_AUTO_VAN, CONF_DAL_FROM, std[0]), (CONF_AUTO_TOT, CONF_DAL_TO, std[1])):
+        if key in opts:
+            continue  # already set by the user
+        v = str(opts.get(dal) or "")
+        out[key] = f"{int(v):02d}" if v.isdigit() and int(v) < 24 else f"{std_uur:02d}"
+    if opts.get(CONF_EXP_AUTO) is not False:
+        out[CONF_EXP_AUTO] = False
+    return out

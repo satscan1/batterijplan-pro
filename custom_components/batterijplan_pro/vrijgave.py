@@ -5,7 +5,7 @@ Pro only calculates and shares (``stand`` = ``kijken``): nothing is delivered to
 1. Order: the house first, then the car, then selling. Exception: when selling later earns at least ``VERKOOP_VOORDEEL`` more per kWh than the car pays at night from the grid, Pro keeps that
    energy for the sale and the car charges from the grid.
 2. The car is always ready on time (EV-Control Pro watches the end time); what the battery does not give comes from the grid.
-3. Night window: the off-peak hours Pro already has (``Engine.night_hours``: the standard of the country or the hours the user set; for every contract, no weekend rule). From == to: no night, nothing is released (``geen_dal``).
+3. Night window: the own setting of Pro (``Engine.auto_nacht``: from, to; standard 23:00 to 07:00; apart from the off-peak hours of the contract; no weekend rule). From == to: no night, nothing is released (``geen_venster``).
 4. The house stays covered until the sun takes over (also after 07:00), and the sun has to bring back what the car took. When the energy the house then has to buy the next evening costs more than
    what the car saves at night, that energy is not released.
 5. All batteries whose charge Pro knows count (also in Shadow).
@@ -25,11 +25,11 @@ except ImportError:  # pragma: no cover
     import prices  # type: ignore[no-redef]
     import tijd  # type: ignore[no-redef]
 
-NACHT_STANDAARD = (23, 7)  # local hours (from, to) when none are given: tests and offline use; Pro passes the off-peak hours
+NACHT_STANDAARD = (23, 7)  # local hours (from, to) when none are given: tests and offline use; Pro passes its own night window
 VERKOOP_VOORDEEL = 0.02  # EUR/kWh: selling later must earn this much more than the night price for the energy to be kept for the sale
 BUFFER_KWH = 0.0  # the margin and the reserve are in the lowest level of the battery already (``spec.low``): they are not taken off a second time
 ZON_MORGEN_MIN_KWH = 0.2  # less sun than this tomorrow counts as no forecast
-REDENEN = ("geen_dal", "vrij", "te_weinig", "niet_voordelig", "geen_zonverwachting", "zon_morgen_te_laag", "verkopen_gaat_voor", "wacht_op_prijzen", "prijs_onvolledig")
+REDENEN = ("geen_venster", "vrij", "te_weinig", "niet_voordelig", "geen_zonverwachting", "zon_morgen_te_laag", "verkopen_gaat_voor", "wacht_op_prijzen", "prijs_onvolledig")
 QUARTER = 900
 
 
@@ -62,8 +62,8 @@ def _bereken(qs: list[Any], spec: Any, level0: float | None, now: float, tz: str
     w0, w1 = venster(now, tz, nacht)
     van, tot = datetime.fromtimestamp(w0, tijd.zone(tz)).isoformat(), datetime.fromtimestamp(w1, tijd.zone(tz)).isoformat()
     basis = {"van": van, "tot": tot}
-    if nacht[0] == nacht[1]:  # no off-peak hours set: there is no night, so nothing is released (an answer, not a fault)
-        return _uit(0.0, "geen_dal", **basis)
+    if nacht[0] == nacht[1]:  # no night window set (from = to): there is no night, so nothing is released (an answer, not a fault)
+        return _uit(0.0, "geen_venster", **basis)
     if spec is None or level0 is None or not qs:
         return {"geblokkeerd": "batterij onbekend of geen plan", **basis}
     if prijs_ontbreekt:  # 6: without the real price "worth it" cannot be judged
@@ -145,7 +145,7 @@ def _bereken(qs: list[Any], spec: Any, level0: float | None, now: float, tz: str
 
 TEKSTEN = {"vrij": "er is iets vrij", "te_weinig": "te weinig over voor het huis", "niet_voordelig": "bewaren is voordeliger", "geen_zonverwachting": "geen zonverwachting",
            "zon_morgen_te_laag": "zon morgen te laag ({x} kWh verwacht)", "verkopen_gaat_voor": "later verkopen levert meer op", "wacht_op_prijzen": "wacht op de prijzen van morgen",
-           "prijs_onvolledig": "de stroomprijs is niet volledig ingevuld", "geen_dal": "geen daltijd ingesteld"}
+           "prijs_onvolledig": "de stroomprijs is niet volledig ingevuld", "geen_venster": "geen nachtvenster ingesteld"}
 
 
 def bereken(qs: list[Any], spec: Any, level0: float | None, now: float, tz: str, threshold: float, prijs_ontbreekt: str = "", nacht: tuple[int, int] = NACHT_STANDAARD) -> dict[str, Any]:

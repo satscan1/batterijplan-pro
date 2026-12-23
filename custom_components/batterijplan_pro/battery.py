@@ -103,12 +103,18 @@ class UnitReading:
     bron: dict[str, str] = field(default_factory=dict)  # per field where the value in use comes from (20-11-2026): "batterij" (the battery itself), "model" (type data), "automatisch" (a known standard), "eigen" (the user filled it in), "onbekend" (nothing found: an emergency value counts, the card shows "unknown, fill in"); shows only, nothing reads it to decide
     nominal_kwh: float | None = None  # the NOMINAL capacity (None = same as ``capacity_kwh``): for the model, the warranty and everything that says "nominaal"
     gemeten_kwh: float | None = None  # the measured usable capacity of Battery Capacity Pro via the EMS, when it is in use (``factor`` is not 1 by it); None = own value
+    hangt: bool = False  # (v1.2.0, K) a Venus E that stopped just above its lowest level (hangt.py): it counts as empty until it has been charged again
     factor: float = 1.0  # capacity in use / nominal: 1.0 without Battery Capacity Pro (C-10: from the monitor's usable capacity)
 
     @property
     def nominal(self) -> float:
         """The NOMINAL capacity of this unit (what the model and the warranty go by); ``capacity_kwh`` is what the calculations use."""
         return self.capacity_kwh if self.nominal_kwh is None else self.nominal_kwh
+
+    @property
+    def cutoff_own(self) -> float:
+        """(23-12-2026) The lowest level of this unit without its share of the reserve: the own setting, or what the battery keeps itself. The screens show and store this one; the plan and the execution go by ``cutoff``."""
+        return round(self.cutoff - self.reserve_kwh * 100 / self.capacity_kwh, 1) if self.reserve_kwh > 0 and self.capacity_kwh > 0 else self.cutoff
 
     @property
     def asked_power_w(self) -> float | None:
@@ -126,6 +132,8 @@ class UnitReading:
         """Energy in the unit between its lowest and highest level now (None while the state of charge is unknown)."""
         if self.soc is None:
             return None
+        if self.hangt:
+            return 0.0
         return max(self.capacity_kwh * (min(max(float(self.soc), self.cutoff), self.soc_max) - self.cutoff) / 100, 0.0)
 
 
@@ -204,6 +212,15 @@ def number(state: StateGetter, entity_id: str | None) -> float | None:
     return v if math.isfinite(v) else None  # "NaN" or "inf" is no number
 
 
+VENUS_E_FABRIEK = 12.0  # % the lowest level a Marstek Venus E reports from the factory: v1 and v2 really stop 1 % below it
+VENUS_E_LAAGSTE = 11.0  # % what Pro counts with then, also when the battery reports nothing (v3 over Modbus)
+
+
+def venus_e_laagste(held: float | None) -> float:
+    """The lowest level of a Venus E: 11 % when it reports its factory value or nothing; any other value it reports simply counts."""
+    return VENUS_E_LAAGSTE if held is None or abs(held - VENUS_E_FABRIEK) < 0.05 else held
+
+
 MARSTEK_UNITS: tuple[UnitSpec, ...] = ()  # no battery is named in the code: the ones set up by hand come from Pro's own storage (units_from_book), the others are found (batteries.py)
 
 
@@ -216,6 +233,8 @@ class MarstekAdapter:
         self.units = MARSTEK_UNITS if units is None else units
         self.default_power_w = default_power_w  # when a unit has no power-limit entity and no setting
         self.default_cutoff = default_cutoff
+        self.venus_e: frozenset[str] = frozenset()  # (v1.2.0, K) the units that are a Marstek Venus E, any version (set by the coordinator, which knows the models)
+        self.marstek_onbekend: frozenset[str] = frozenset()  # the units that are a Marstek of which the model is not known
 
     def control_entities(self) -> dict[str, dict[str, str | None]]:
         """Per unit key the control entity names (read-only data: what a steering step would write to)."""
@@ -321,13 +340,16 @@ class MarstekAdapter:
             return default
 
         held = number(state, u.cutoff)  # the lowest level the battery itself keeps (read from the battery): the user's own value may be higher, never lower
+        laag = venus_e_laagste(held) if u.key in self.venus_e or (held is None and u.key in self.marstek_onbekend) else held  # (v1.2.0, K) what Pro takes as the lowest level of the battery itself; a Marstek of an unknown model only when it reports nothing
+        van = "batterij" if laag == held else "model"
+        grens = None if held is None else laag  # a battery that reports nothing sets no limit to the user's own value
         cut = own("soc_min")
         if cut <= 0:
-            cut = self.default_cutoff if held is None else held
-            bron["soc_min"] = "onbekend" if held is None else "batterij"
-        elif held is not None and cut < held:
-            cut = held
-            bron["soc_min"] = "batterij"
+            cut = self.default_cutoff if laag is None else laag
+            bron["soc_min"] = "onbekend" if laag is None else van
+        elif grens is not None and cut < grens:
+            cut = grens
+            bron["soc_min"] = van
         else:
             bron["soc_min"] = "eigen"
         hi = own("soc_max")
@@ -340,7 +362,7 @@ class MarstekAdapter:
         m = (ems or {}).get(u.key)  # the capacity Battery Capacity Pro measured, via the EMS (connected, current, "gemeten"): decision C of the Koppelstandaard, the shared value is used before the own value
         # (opdracht C-10 coordinator, 23-11-2026) Battery Capacity Pro owns the usable capacity (via the EMS): Pro's usable kWh of this unit is the monitor's ``bruikbaar``, between the lowest
         # level of the battery itself and 100 %; the capacity in use follows from it. Without the monitor: the own value (nominal x (highest - lowest level)). Was: nominal x measured / setting.
-        base = held if held is not None else cut
+        base = held if held is not None else cut  # the level the battery reports: the measurement of Battery Capacity Pro runs from there, also for a Venus E Pro counts lower for
         fac = 1.0
         # not the monitor's ``bruikbaar`` (a setting) but its MEASURED capacity: the usable kWh of this unit = ``gemeten`` (between the lowest
         # level of the battery and 100 %), so the kWh in it now = gemeten x (charge level - lowest level) / (100 - lowest level), at every reading. Without a measurement: the own value (bron stays as it was).
@@ -348,7 +370,7 @@ class MarstekAdapter:
             fac = float(m["gemeten"]) * 100 / (100 - base) / nominal
             bron["capaciteit_kwh"] = "ems"
         return UnitReading(
-            key=u.key, soc=number(state, u.soc), power_w=filtered, power_raw_w=raw, standby_w=sb, cutoff=cut, cutoff_batt=held,
+            key=u.key, soc=number(state, u.soc), power_w=filtered, power_raw_w=raw, standby_w=sb, cutoff=cut, cutoff_batt=grens,
             max_charge_w=pick("max_laden_w", u.max_charge, self.default_power_w), max_discharge_w=pick("max_ontladen_w", u.max_discharge, self.default_power_w),
             limit_charge_w=own_limit("max_laden_w", u.max_charge)[0], limit_discharge_w=own_limit("max_ontladen_w", u.max_discharge)[0], temp_c=number(state, u.temp), energy_in_kwh=number(state, u.energy_in), energy_out_kwh=number(state, u.energy_out), bron=bron,
             capacity_kwh=nominal * fac, nominal_kwh=nominal, gemeten_kwh=float(m["gemeten"]) if m and m.get("gemeten") else None, factor=fac, soc_max=min(hi, 100.0) if hi > 0 else 100.0)
@@ -361,6 +383,12 @@ class MarstekAdapter:
         # no automatic reserve any more (was: 1 kWh while a battery has its emergency power output on): 0 = no reserve, Pro uses everything down to the
         # lowest level of the battery itself; who wants a reserve fills in the setting. During a power cut Pro still writes nothing (offgrid.py).
         return combine(apply_reserve([self.read_unit(u, state, opts, attrs, ems) for u in self.units], reserve))
+
+    def read_without(self, rows: list[UnitReading], reserve_kwh: float) -> BatteryReading:
+        """(1.1.2) The battery of the units that can be used: ``rows`` are readings of ``read`` (their lowest level already holds a share of the reserve); that share is taken off again
+        and the whole reserve is spread over the units that are left, so the plan keeps the reserve and the margin of what is there."""
+        base = [dataclasses.replace(r, cutoff=round(r.cutoff - r.reserve_kwh * 100 / r.capacity_kwh, 6), reserve_kwh=0.0) if r.reserve_kwh > 0 and r.capacity_kwh > 0 else r for r in rows]
+        return combine(apply_reserve(base, reserve_kwh))
 
 
 RESERVE_MAX_PCT = 80.0  # the planner works with a lowest level of at most 80 % (engine.py): the reserve never raises the lowest level of a battery above it, so plan and execution keep the same floors

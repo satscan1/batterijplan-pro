@@ -11,14 +11,16 @@ import logging
 from typing import Any
 from pathlib import Path
 
+from homeassistant.components import persistent_notification
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 
-from . import buildid, ems_koppeling, migrate
+from . import buildid, ems_koppeling, leveranciers, migrate
 from . import settings as pro_settings
-from .const import CARD_FILE, CARD_VERSIONS_KEY, CONF_EMS_AANSLUITEN, DEFAULTS as C_DEFAULTS, DOMAIN, REPORT_URL, VERSION, FRONTEND_URL, NORDPOOL_DOMAIN, TWOX_DOMAIN, unit_of_key
+from .const import CONF_EXP_AUTO, CARD_FILE, CARD_VERSIONS_KEY, CONF_EMS_AANSLUITEN, CONF_CONTRACT, CONF_ENERGY_TAX_FIXED, CONF_PROFILE_TOLD, DEFAULTS as C_DEFAULTS, DOMAIN, REPORT_URL, VERSION, FRONTEND_URL, NORDPOOL_DOMAIN, TWOX_DOMAIN, unit_of_key
 from .coordinator import ProConfigEntry, ProCoordinator
 from .panel import async_remove_dashboard, async_setup_dashboard
 
@@ -48,6 +50,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # the versions this start serves: the cards compare them with what a page that was open before the restart still runs (a page that was open keeps the old files)
     hass.data[CARD_VERSIONS_KEY] = versions
     hass.http.register_view(_report_view())  # the report page, behind the login of Home Assistant (like the report of Battery Capacity Pro)
+    hass.http.register_view(_maker_view())  # the anonymous block for a bug report, also only for an administrator
     return True
 
 
@@ -85,6 +88,40 @@ def _report_view() -> Any:
     return ReportView()
 
 
+def _maker_view() -> Any:
+    from aiohttp import web
+
+    from homeassistant.components.http import KEY_HASS, HomeAssistantView
+
+    class MakerView(HomeAssistantView):
+        """The anonymous block for a bug report (``meldgegevens``): only made to be read in the window Iets melden; nothing is sent or kept."""
+
+        url = REPORT_URL + "/{entry_id}/maker"
+        name = f"api:{DOMAIN}:maker"
+        requires_auth = True
+
+        async def get(self, request: web.Request, entry_id: str) -> web.Response:
+            hass: HomeAssistant = request.app[KEY_HASS]
+            user = request.get("hass_user")
+            if user is None or not user.is_admin:
+                return web.Response(status=403, text="Only an administrator can make this block.")
+            entry = hass.config_entries.async_get_entry(entry_id)
+            coordinator = getattr(entry, "runtime_data", None) if entry is not None and entry.domain == DOMAIN else None
+            if not isinstance(getattr(coordinator, "data", None), dict):
+                return web.Response(status=404)
+            try:
+                toen = float(request.query["t"]) if request.query.get("t") else None
+            except ValueError:
+                return web.Response(status=400)
+            return self.json(await coordinator.async_meldgegevens(toen))
+
+    return MakerView()
+
+
+AUTO_UIT_TXT = {"nl": "Auto uit thuisbatterij is uitgezet. Wil je het weer aan, dan kan dat bij Instellingen, tegel Experimenten.", "en": "Car from home battery has been switched off. If you want it on again, go to Settings, tile Experiments.",
+                "de": "Auto aus Heimspeicher wurde ausgeschaltet. Möchtest du es wieder einschalten, geht das unter Einstellungen, Kachel Experimente."}
+
+
 def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
     """Fill the options once (the only place that writes Pro's own entry here; done before the update listener exists, so no reload).
 
@@ -104,7 +141,19 @@ def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
 
     new = {**new, **migrate.carried_over(new)}  # the old threshold becomes the price difference
     new = {**new, **migrate.nom_regelaar(new)}  # the dead zone of the regulation: 30 -> 15 W (v2, 23-11), 15 -> 30 W (v3, 25-11: the regulation on the meter only), each once
+    auto_stap = migrate.auto_venster(new, hass.config.country, nieuw=twox_used is not None)  # (21-12-2026, afspraak 1.2) the night window of the car starts as the hours that applied; the experiment goes off, once
+    auto_uit = bool(auto_stap.get(CONF_EXP_AUTO) is False and new.get(CONF_EXP_AUTO, True) is not False)  # an installation that had the experiment on: a short message
+    new = {**new, **auto_stap}
+    new = {**new, **migrate.wissel_experiment(new, nieuw=twox_used is not None)}  # (22-12-2026) Batterijen afwisselen is an experiment: both switches off, once
+    taal = (getattr(hass.config, "language", None) or "en")[:2].lower()
+    vast = migrate.energy_tax_freeze(new, hass.config.country)  # (22-12-2026, v1.2.0) BE, DE and AT are new in the table: the amount of an existing installation is kept, once (before the step below)
+    new = {**new, **vast}
+    berichten: dict[str, str | None] = {"belasting": migrate.tax_proposal(new, taal, dt_util.now().year) if vast.get(CONF_ENERGY_TAX_FIXED) else None}
     new = {**new, **migrate.energy_tax_follow(new, hass.config.country)}  # (12-12-2026) Pro's own energy tax amounts become empty: they follow the table per year
+    new = {**new, **leveranciers.vouw(new, pro_settings.vandaag(hass))}  # (22-12-2026, v1.2.0) from 1-1-2027: the new values of a supplier profile that was chosen since 1.2.0, once
+    if new.get(CONF_PROFILE_TOLD) != leveranciers.STAND and str(new.get(CONF_CONTRACT)) == "dynamisch":  # (22-12-2026, v1.2.0) a profile of before that changes: a proposal, once per date of the profiles
+        berichten["profiel"] = migrate.profile_proposal(new, taal)
+        new = {**new, CONF_PROFILE_TOLD: leveranciers.STAND}
     clean = migrate.without_retired(new)  # the values of settings that no longer exist leave the entry, their entities leave the registry (once)
     _drop_retired_entities(hass, entry)
     data_schoon = migrate.without_retired(dict(entry.data))  # the same values in the data of the entry (a new installation writes its start values there)
@@ -113,6 +162,11 @@ def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
     kw = {"options": clean, **({"data": data_schoon} if data_schoon != dict(entry.data) else {})}
     pro_settings.note_writer(hass, entry.entry_id, [k for k in set(clean) | set(opts) if clean.get(k) != opts.get(k)], "opstart")  # (besluit G) the log says the start changed it
     hass.config_entries.async_update_entry(entry, **kw)
+    if auto_uit:
+        persistent_notification.async_create(hass, AUTO_UIT_TXT.get(taal, AUTO_UIT_TXT["en"]), title="Batterijplan Pro", notification_id=f"{DOMAIN}_auto_uitgezet")
+    for naam, tekst in berichten.items():  # (22-12-2026, v1.2.0) a proposal, once: the user takes it over or not
+        if tekst:
+            persistent_notification.async_create(hass, tekst, title="Batterijplan Pro", notification_id=f"{DOMAIN}_voorstel_{naam}")
     if twox_used is not None:
         _LOGGER.info("Batterijplan Pro: settings filled once (%s)", "taken over from the previous version" if twox_used else "defaults")
 
@@ -203,7 +257,7 @@ def _register_services(hass: HomeAssistant) -> None:
         async_register_admin_service(hass, DOMAIN, "afwezig", _handle_afwezig, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig_stop", _handle_afwezig_stop, schema=vol.Schema({}))
     if not hass.services.has_service(DOMAIN, "apparaten"):
-        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie"]
+        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie", "aanzetten"]
 
         async def _handle(call: Any) -> None:
             coord = _runtime()
@@ -214,6 +268,21 @@ def _register_services(hass: HomeAssistant) -> None:
                 _LOGGER.warning("Batterijplan Pro: devices %s not done: %s", call.data["actie"], ", ".join(problems))
 
         async_register_admin_service(hass, DOMAIN, "apparaten", _handle, schema=vol.Schema({vol.Required("actie"): vol.In(acts), vol.Optional("gegevens"): dict}))
+    if not hass.services.has_service(DOMAIN, "automatisch"):  # (22-12-2026, v1.2.0, P) back to the standard of the country: a number entity cannot be made empty
+        async def _handle_automatisch(call: Any) -> None:
+            coord = _runtime()
+            if coord is None:
+                return
+            from .settings import door_from_context
+
+            try:
+                await coord.async_automatisch(list(call.data["velden"]), door_from_context(hass, getattr(call, "context", None)))
+            except ValueError as err:
+                from homeassistant.exceptions import ServiceValidationError
+
+                raise ServiceValidationError(str(err)) from err
+
+        async_register_admin_service(hass, DOMAIN, "automatisch", _handle_automatisch, schema=vol.Schema({vol.Required("velden"): [str]}))
     if not hass.services.has_service(DOMAIN, "meldingen"):
         async def _handle_meldingen(call: Any) -> None:
             coord = _runtime()

@@ -23,7 +23,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
     from . import ems_koppeling, suite, zonwacht
     from .battery import BAD, number
     from .const import (SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0)
-    from .const import (CONF_EMS_AANSLUITEN, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP, SUITE_MAX_CADANS,
+    from .const import (CONF_EMS_AANSLUITEN, CONF_EV_ON_USE, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP, SUITE_MAX_CADANS,
                         SUITE_UNIT_MAP)
 except ImportError:  # pragma: no cover
     import ems_koppeling  # type: ignore[no-redef]
@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
     import zonwacht  # type: ignore[no-redef]
     from battery import BAD, number  # type: ignore[no-redef]
     from const import SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0  # type: ignore[no-redef]
-    from const import (CONF_EMS_AANSLUITEN, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP,  # type: ignore[no-redef]
+    from const import (CONF_EMS_AANSLUITEN, CONF_EV_ON_USE, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP,  # type: ignore[no-redef]
                        SUITE_MAX_CADANS, SUITE_UNIT_MAP)
 
 EIGEN, EMS, BEREKEND = "eigen", "ems", "berekend"
@@ -171,9 +171,13 @@ class SourceLayer:
         e = self.ems_unit(kind)
         return e["waarde"] if e is not None and e["reden"] == "" else None
 
-    def ev_switch_id(self) -> str:
-        """The chosen on/off sensor of the car (binary_sensor or input_boolean), "" = none chosen."""
+    def ev_switch_chosen(self) -> str:
+        """The chosen on/off sensor of the car, also when Pro looks at the power now (``ev_aan_gebruiken`` off): it is kept, never cleared by that choice."""
         return str(self._pro().get(CONF_SENSOR_EV_ON) or "").strip()
+
+    def ev_switch_id(self) -> str:
+        """The on/off sensor of the car that Pro uses (binary_sensor, input_boolean or switch; only read, never operated), "" = none chosen, or chosen but not in use."""
+        return self.ev_switch_chosen() if self._pro().get(CONF_EV_ON_USE, True) is not False else ""
 
     def ev_switch(self) -> bool | None:
         """The on/off sensor of the car: True = on (the car charges), False = off, None = none chosen or no usable state (unknown, unavailable, missing: the next source takes over)."""
@@ -375,14 +379,18 @@ class SourceLayer:
     def power(self, kind: str) -> float | None:
         return self.read(kind).waarde
 
+    def read_ids(self) -> list[str]:
+        """``entity_ids`` without the on/off sensor of the car that is kept but not in use: what Pro really reads now."""
+        return [e for e in self.entity_ids() if e == self.ev_switch_id() or e != self.ev_switch_chosen()]
+
     def entity_ids(self) -> list[str]:
         """Every sensor that is read (to track their changes): the chosen ones, the own measurements and the shared units named by the suite."""
         out: list[str] = []
         for k in POWER:
             out += [e for e in (*self._entity(k), self.suite_id(k)) if e and e not in out]
         out += [e for e in (self.suite_id(k) for k in ("huis", "laadsessie", "prijs", "zonvoorspelling")) if e and e not in out]
-        if self.ev_switch_id() and self.ev_switch_id() not in out:
-            out.append(self.ev_switch_id())  # the on/off sensor of the car
+        if self.ev_switch_chosen() and self.ev_switch_chosen() not in out:
+            out.append(self.ev_switch_chosen())  # the on/off sensor of the car; also when it is kept but not in use: switching over then needs no reload
         for u in self.units if self.verbonden else ():
             out += [x for x in (self.unit_entity(w, u.key) for w in ("soc", "vermogen", "capaciteit_gemeten")) if x and x not in out]
         return out
@@ -503,10 +511,13 @@ _NAMES = {"nl": {"net": "netmeter", "zon": "zonsensor", "laadpaal": "laadpaalsen
           "de": {"net": "Netzzähler", "zon": "Solarsensor", "laadpaal": "Ladestationssensor"}}
 
 
+# (v1.2.0, J) the tile of Instellingen where the sensor is chosen: the charger has its own tile
+_TEGEL = {"nl": ("Meter en zon", "EV en grootverbruikers"), "en": ("Meter and solar", "EV and large consumers"), "de": ("Zähler und Solar", "E-Auto und Großverbraucher")}
+
 _ZON_MIST = {
-    "nl": {"titel": "Batterijplan Pro: je zonnemeting mist waarschijnlijk een omvormer of bron", "tekst": "Je levert meer terug dan je zonnesensor en de ontladende batterijen samen kunnen geven. Waarschijnlijk mist je zonnemeting een omvormer of bron. Pro leert je huisverbruik op die momenten niet. Kies in Instellingen, onder Sensoren, een sensor die alle omvormers samen meet."},
-    "en": {"titel": "Batterijplan Pro: your solar measurement probably misses an inverter or source", "tekst": "You feed in more than your solar sensor and the discharging batteries together can give. Your solar measurement probably misses an inverter or source. At those moments Pro does not learn your house use. In Settings, under Sensors, choose a sensor that measures all inverters together."},
-    "de": {"titel": "Batterijplan Pro: deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle", "tekst": "Du speist mehr ein, als dein Solarsensor und die entladenden Batterien zusammen liefern können. Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle. In diesen Momenten lernt Pro deinen Hausverbrauch nicht. Wähle unter Einstellungen, Sensoren, einen Sensor, der alle Wechselrichter zusammen misst."},
+    "nl": {"titel": "Batterijplan Pro: je zonnemeting mist waarschijnlijk een omvormer of bron", "tekst": "Je levert meer terug dan je zonnesensor en de ontladende batterijen samen kunnen geven. Waarschijnlijk mist je zonnemeting een omvormer of bron. Pro leert je huisverbruik op die momenten niet. Kies in Instellingen, tegel Meter en zon, een sensor die alle omvormers samen meet."},
+    "en": {"titel": "Batterijplan Pro: your solar measurement probably misses an inverter or source", "tekst": "You feed in more than your solar sensor and the discharging batteries together can give. Your solar measurement probably misses an inverter or source. At those moments Pro does not learn your house use. In Settings, tile Meter and solar, choose a sensor that measures all inverters together."},
+    "de": {"titel": "Batterijplan Pro: deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle", "tekst": "Du speist mehr ein, als dein Solarsensor und die entladenden Batterien zusammen liefern können. Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle. In diesen Momenten lernt Pro deinen Hausverbrauch nicht. Wähle unter Einstellungen, Kachel Zähler und Solar, einen Sensor, der alle Wechselrichter zusammen misst."},
 }
 
 
@@ -517,20 +528,21 @@ def melding_tekst(a: dict[str, Any], lang: str = "nl") -> dict[str, str]:
         return dict(_ZON_MIST[lg])
     naam = _NAMES[lg].get(a["soort"], a["soort"])
     ent, minuten = a.get("entiteit") or "", a.get("minuten")
+    tegel = _TEGEL[lg][a["soort"] == "laadpaal"]
     if lg == "nl":
         wat = f"is al {minuten} minuten niet bijgewerkt" if a["probleem"] == "verouderd" and minuten is not None else "is te oud" if a["probleem"] == "verouderd" else "geeft geen waarde meer"
         gevolg = ("Pro gebruikt nu je eigen meting als vervanging." if a.get("terugval") else "Pro laat de batterijen veilig in stand-by tot de meting terug is." if a.get("veilig_standby")
                   else "Pro rekent verder zonder deze meting.")
-        return {"titel": f"Batterijplan Pro: de {naam} valt weg", "tekst": f"De {naam} ({ent}) {wat}. {gevolg} Kies zo nodig een andere sensor in Instellingen, onder Sensoren. Deze melding verdwijnt vanzelf als de meting terug is."}
+        return {"titel": f"Batterijplan Pro: de {naam} valt weg", "tekst": f"De {naam} ({ent}) {wat}. {gevolg} Kies zo nodig een andere sensor in Instellingen, tegel {tegel}. Deze melding verdwijnt vanzelf als de meting terug is."}
     if lg == "de":
         wat = f"wurde seit {minuten} Minuten nicht aktualisiert" if a["probleem"] == "verouderd" and minuten is not None else "ist veraltet" if a["probleem"] == "verouderd" else "liefert keinen Wert mehr"
         gevolg = ("Pro nutzt jetzt deine eigene Messung als Ersatz." if a.get("terugval") else "Pro lässt die Batterien sicher im Standby, bis die Messung zurück ist." if a.get("veilig_standby")
                   else "Pro rechnet ohne diese Messung weiter.")
-        return {"titel": f"Batterijplan Pro: {naam} fällt aus", "tekst": f"Der {naam} ({ent}) {wat}. {gevolg} Wähle bei Bedarf einen anderen Sensor unter Einstellungen, Sensoren. Diese Meldung verschwindet von selbst, wenn die Messung zurück ist."}
+        return {"titel": f"Batterijplan Pro: {naam} fällt aus", "tekst": f"Der {naam} ({ent}) {wat}. {gevolg} Wähle bei Bedarf einen anderen Sensor unter Einstellungen, Kachel {tegel}. Diese Meldung verschwindet von selbst, wenn die Messung zurück ist."}
     wat = f"has not been updated for {minuten} minutes" if a["probleem"] == "verouderd" and minuten is not None else "is outdated" if a["probleem"] == "verouderd" else "no longer gives a value"
     gevolg = ("Pro now uses your own measurement instead." if a.get("terugval") else "Pro keeps the batteries safely on standby until the measurement is back." if a.get("veilig_standby")
               else "Pro carries on without this measurement.")
-    return {"titel": f"Batterijplan Pro: the {naam} dropped out", "tekst": f"The {naam} ({ent}) {wat}. {gevolg} Choose another sensor in Settings, under Sensors, if needed. This message goes away by itself when the measurement is back."}
+    return {"titel": f"Batterijplan Pro: the {naam} dropped out", "tekst": f"The {naam} ({ent}) {wat}. {gevolg} Choose another sensor in Settings, tile {tegel}, if needed. This message goes away by itself when the measurement is back."}
 
 
 class SourceWatch:

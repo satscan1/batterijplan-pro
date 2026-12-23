@@ -2,7 +2,8 @@
 
 Only what the recorder has: a value that cannot be found stays empty. Nothing here is settled or valued: the money comparison (the shadow book) is not touched. The result is only used to draw the lines
 of the charts: the points of the last 30 minutes (Meters, Batteries) and the stored energy and solar power per quarter of the last 24 hours (the big chart).
-A series is a list of ``(timestamp, value)`` sorted by time, the value held from its moment until the next one.
+A series is a list of ``(timestamp, value)`` sorted by time, the value held from its moment until the next one. In the series of a state of charge a value can be None: from that moment on the
+history itself said it was not known .
 """
 from __future__ import annotations
 
@@ -12,16 +13,17 @@ from typing import Any
 QUARTER = 900
 BUCKET_S = 10
 DREMPEL_KWH = 0.03  # a change of the stored energy in a quarter smaller than this is no charging or discharging
-MAX_AGE_S = 6 * 3600  # a held value older than this is no value (the sensor was away)
+MAX_AGE_S = 6 * 3600  # grid, solar and power: a held value older than this is no value (the sensor was away). Not for a state of charge: a battery at rest reports nothing new for many hours
+KORT_WEG_S = 300  # a state of charge that is gone no longer than this (a restart: about half a minute) and is known before and after it makes no gap; the same time as the short drop-out in ``zonwacht.VAST_S``
 IDLE_W = 50.0
 
 
-def waarde(serie: list[tuple[float, float]], t: float) -> float | None:
-    """The value that holds at moment ``t`` (the last one at or before it), None when there is none or it is too old."""
+def waarde(serie: list[tuple[float, float | None]], t: float, max_age: float | None = MAX_AGE_S) -> float | None:
+    """The value that holds at moment ``t`` (the last one at or before it), None when there is none or it is older than ``max_age`` (None: it holds until the next entry of the series, whatever its age)."""
     if not serie:
         return None
     i = bisect_right([x[0] for x in serie], t) - 1
-    if i < 0 or t - serie[i][0] > MAX_AGE_S:
+    if i < 0 or (max_age is not None and t - serie[i][0] > max_age):
         return None
     return serie[i][1]
 
@@ -46,19 +48,37 @@ def gemiddeld(serie: list[tuple[float, float]], t0: float, t1: float) -> float |
     return som / secs if secs > 0 else None
 
 
-def reeks(states: list[Any], factor_kw: bool = True) -> list[tuple[float, float]]:
-    """From the states of the recorder (objects with ``state``, ``last_updated`` and ``attributes``) to a series in W (kW times 1000); unknown values are left out."""
-    out: list[tuple[float, float]] = []
+def _zonder_kort_weg(serie: list[tuple[float, float | None]]) -> list[tuple[float, float | None]]:
+    """The series without the drop-outs (None) of at most ``KORT_WEG_S`` that have a known value before and after them: the value before it then holds. A longer one, or one that is not over yet, stays."""
+    uit: list[tuple[float, float | None]] = []
+    weg: list[tuple[float, float | None]] = []
+    for p in serie:
+        if p[1] is None:
+            weg.append(p)
+            continue
+        if weg and not (uit and p[0] - weg[0][0] <= KORT_WEG_S):
+            uit += weg
+        weg = []
+        uit.append(p)
+    return uit + weg
+
+
+def reeks(states: list[Any], factor_kw: bool = True) -> list[tuple[float, float | None]]:
+    """From the states of the recorder (objects with ``state``, ``last_updated`` and ``attributes``) to a series in W (kW times 1000); unknown values are left out.
+    ``factor_kw`` False is a state of charge (%): it holds until the history says something else, so there unavailable, unknown and what is no number stay in the series as None, except a short drop-out."""
+    out: list[tuple[float, float | None]] = []
     for s in states or []:
         try:
             v = float(s.state)
         except (TypeError, ValueError):
-            continue
+            v = float("nan")
         if v != v or v in (float("inf"), float("-inf")):
+            if not factor_kw:
+                out.append((float(s.last_updated.timestamp()), None))
             continue
         unit = str((getattr(s, "attributes", None) or {}).get("unit_of_measurement") or "").lower()
         out.append((float(s.last_updated.timestamp()), v * 1000.0 if factor_kw and unit == "kw" else v))
-    return sorted(out)
+    return sorted(out) if factor_kw else _zonder_kort_weg(sorted(out, key=lambda x: x[0]))
 
 
 def _stand(p: float | None) -> str | None:
@@ -86,8 +106,8 @@ def live_punten(net: list, zon: list | None, eenheden: list[list], van: float, t
 
 
 def _niveau(soc: dict[str, list], cap: dict[str, float], t: float) -> float | None:
-    """The stored kWh at moment ``t``: capacity x state of charge of every unit, only when all are known."""
-    socs = {k: waarde(x, t) for k, x in soc.items()}
+    """The stored kWh at moment ``t``: capacity x state of charge of every unit, only when all are known. A state of charge holds as long as the history says nothing else, however long ago it was reported."""
+    socs = {k: waarde(x, t, None) for k, x in soc.items()}
     if socs and all(v is not None and 0 <= v <= 100 and cap.get(k, 0) > 0 for k, v in socs.items()):
         return round(sum(cap[k] * float(v) / 100.0 for k, v in socs.items()), 3)
     return None
@@ -95,8 +115,8 @@ def _niveau(soc: dict[str, list], cap: dict[str, float], t: float) -> float | No
 
 def kwartieren(zon: list | None, soc: dict[str, list], cap: dict[str, float], t0: int, t1: int, bestaand: set[int]) -> dict[int, dict[str, float | None]]:
     """For every quarter from ``t0`` up to ``t1`` that is not in ``bestaand``: ``rl`` (stored kWh at its start: the sum of capacity x state of charge of every unit, only when all are known),
-    ``kw`` (the mean solar power of the quarter in kW) and ``ra`` (what the battery did, from the change of the stored kWh to the next quarter: L charging, O discharging, none when it is about the
-    same or not known). A quarter with neither ``rl`` nor ``kw`` is left out."""
+    ``kw`` (the mean solar power of the quarter in kW) and ``ra`` (what the battery did, from the change of the stored kWh to the next quarter: L charging, O discharging, H rest: it is
+    about the same; none only when the level at the start or at the end is not known). A quarter with neither ``rl`` nor ``kw`` is left out."""
     out: dict[int, dict[str, float | None]] = {}
     t = (t0 // QUARTER) * QUARTER
     while t < t1:
@@ -106,7 +126,7 @@ def kwartieren(zon: list | None, soc: dict[str, list], cap: dict[str, float], t0
             kw = None if z is None else round(max(z, 0.0) / 1000.0, 3)
             if rl is not None or kw is not None:
                 na = _niveau(soc, cap, t + QUARTER) if rl is not None else None
-                ra = None if na is None else ("L" if na - rl > DREMPEL_KWH else "O" if rl - na > DREMPEL_KWH else None)
+                ra = None if na is None else ("L" if na - rl > DREMPEL_KWH else "O" if rl - na > DREMPEL_KWH else "H")
                 out[t] = {"rl": rl, "kw": kw, "ra": ra}
         t += QUARTER
     return out

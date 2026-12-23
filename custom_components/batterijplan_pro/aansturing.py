@@ -98,6 +98,24 @@ def why_not(ext: Any) -> str:
     return "" if can_steer(ext) else "entiteiten_ontbreken"
 
 
+def not_steered_reason(unit: Any, *, switch_on: bool, confirmed: bool, off: list[str] | None = None) -> str:
+    """(21-12-2026) Why Pro does not steer this unit although Steer is on, as a code the screens, the report and the messages put in plain words:
+    ``entiteiten_uit`` (the control entities are switched off in the integration), ``entiteiten_ontbreken``, ``instelpunt_ontbreekt``, ``teken_onbekend``, ``alleen_uitlezen``, ``leverancier``,
+    ``niet_bevestigd`` (a battery Pro found: not confirmed for this device yet, Shadow was kept) or ``schakelaar_uit`` (the steer switch of this unit is off). Empty when nothing is in the way."""
+    ext = getattr(unit, "ext", None)
+    if ext is not None:
+        why = why_not(ext)
+    else:
+        why = "" if (getattr(unit, "ctl_mode", None) and getattr(unit, "ctl_action", None) and getattr(unit, "ctl_charge_w", None) and getattr(unit, "ctl_discharge_w", None)) else "entiteiten_ontbreken"
+    if why in ("entiteiten_ontbreken", "instelpunt_ontbreekt") and off:
+        return "entiteiten_uit"
+    if why:
+        return why
+    if not confirmed:
+        return "niet_bevestigd"
+    return "" if switch_on else "schakelaar_uit"
+
+
 def pick_option(ext: Any, what: str, options: list[str] | tuple[str, ...]) -> str | None:
     """The option of a select entity for ``what`` (charge, discharge, stop, self, sturen, los): the text the profile knows when the entity offers it (also ignoring case), else what the entity offers that says
     what is meant. Never a text the entity does not offer."""
@@ -119,6 +137,7 @@ class _Ctx:
     def __init__(self, ext: Any, state: StateGetter, attrs: AttrGetter | None, now: float, memo: Memo | None, key: str, why: str) -> None:
         self.ext, self.state, self.attrs, self.now, self.memo, self.key, self.why = ext, state, attrs, now, memo, key, why
         self.out: list[Write] = []
+        self.nope: dict[str, Any] | None = None  # (1.1.2) the number cannot take what Pro wants: nothing is written, this says why (see ``number``)
 
     def options(self, eid: str) -> list[str]:
         try:
@@ -149,8 +168,11 @@ class _Ctx:
         per = 1000.0 if unit == "kw" else ((self.ext.eenheid_besturing_w or 1.0) if unit == "" else 1.0)  # the unit of the number itself decides; with no unit the profile says (Fox ESS: kW)
         val = watts / per
         lo, hi = num(a.get("min")), num(a.get("max"))
+        if (val < 0 and lo is not None and lo >= 0) or (val > 0 and hi is not None and hi <= 0):  # the number has no range for the sign Pro needs (no negative value where one is needed): nothing is written, it is told
+            self.nope = {"unit": self.key, "entiteit": eid, "min": lo, "max": hi, "gewenst": round(val, 3), "eenheid": unit or "W"}
+            return
         if lo is not None:
-            val = max(val, lo)
+            val = max(val, lo)  # a value beyond a limit of the right sign stays cut to it, as before
         if hi is not None:
             val = min(val, hi)
         val = round(val, 3) if per != 1.0 else round(val)
@@ -169,9 +191,13 @@ def _too_soon(ext: Any, memo: Memo | None, now: float, action: str) -> bool:
 
 
 def writes(key: str, ext: Any, action: str, power_w: float, state: StateGetter, attrs: AttrGetter | None = None, now: float = 0.0, memo: Memo | None = None) -> list[Write]:
+    return writes_en_nope(key, ext, action, power_w, state, attrs, now, memo)[0]
+
+
+def writes_en_nope(key: str, ext: Any, action: str, power_w: float, state: StateGetter, attrs: AttrGetter | None = None, now: float = 0.0, memo: Memo | None = None) -> tuple[list[Write], dict[str, Any] | None]:
     """The writes that take one unit to (action, power). ``memo``: given only while Pro really steers (shadow shows what Pro would write, without the pace); it is only READ here: the caller notes what was written with ``Memo.commit`` once the writes were really sent. Empty when the unit cannot be steered."""
     if not can_steer(ext) or action not in ("stop", "charge", "discharge"):
-        return []
+        return [], None
     why = f"{key}: {action} {int(power_w)} W"
     p = 0.0 if action == "stop" else abs(float(power_w))
     ctx = _Ctx(ext, state, attrs, now, memo, key, why)
@@ -187,7 +213,9 @@ def writes(key: str, ext: Any, action: str, power_w: float, state: StateGetter, 
         out = _workmode(ctx, action, p, memo, now)
     else:
         out = []
-    return out  # the memo is not changed here: Memo.commit is called after the writes were sent
+    if ctx.nope is not None:  # something cannot be written: not a half step either (no mode change without the power)
+        return [], {**ctx.nope, "actie": action}
+    return out, None  # the memo is not changed here: Memo.commit is called after the writes were sent
 
 
 def _mode_changes(ext: Any, ctx: _Ctx, action: str) -> bool:

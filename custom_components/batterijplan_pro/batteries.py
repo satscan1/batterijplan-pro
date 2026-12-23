@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import profielen, warranty
+    from . import celtemp, profielen, warranty
 except ImportError:  # pragma: no cover
+    import celtemp  # type: ignore[no-redef]
     import profielen  # type: ignore[no-redef]
     import warranty  # type: ignore[no-redef]
 
@@ -292,6 +293,25 @@ def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
     return None, ""
 
 
+def alle_profielen() -> list[Any]:
+    """(1.2.0) Every profile ``display_profile`` can make from the tables of Pro, by asking it: all profiles, and for a Marstek every type, every capacity and every version the user may name.
+    A new model or version is in it by itself. Not in it: a device the user described and the brand a device gives itself, because those are texts of the user or the device."""
+    vraag = [Found("", "", p.merk, p.merk_label, profiel=p.key) for p in profielen.PROFILES] + [Found("", "", "marstek", "Marstek", type=t) for t in profielen.MARSTEK_TYPE_NAMES.values()]
+    kwh = [None, *sorted({m.capacity_kwh for m in profielen.MARSTEK_MODELS if m.capacity_kwh})]
+    out = [display_profile(f)[0] for f in vraag] + [display_profile(Found("", "", "marstek", "Marstek", type_kwh=k), v)[0] for k in kwh for v in ("", *VERSIES)]
+    return [p for p in out if p is not None]
+
+
+def is_venus_e(prof: Any) -> bool:
+    """(v1.2.0, K) Is this profile (``display_profile``) a Marstek Venus E, of any version? A Marstek of which the model is not known, a Venus C or D and a B2500 are not."""
+    return prof is not None and getattr(prof, "merk", "") == "marstek" and getattr(prof, "model", "") == "Venus E"
+
+
+def is_marstek_onbekend(prof: Any) -> bool:
+    """Is this profile a Marstek of which the model is not known (only "Venus", no model from the name or the capacity)?"""
+    return prof is not None and getattr(prof, "merk", "") == "marstek" and getattr(prof, "key", "") in ("marstek_onbekend", profielen.MARSTEK_TCP, profielen.MARSTEK_PASSIVE)
+
+
 def versie_kiesbaar(f: Found) -> bool:
     """A Marstek Venus E of 5.12 kWh whose name says no version: the user may name it."""
     return f.merk == "marstek" and not f.type and not f.profiel and getattr(f, "profiel_obj", None) is None and bool(f.type_kwh) and abs(float(f.type_kwh) - 5.12) < 0.02
@@ -423,6 +443,19 @@ def disabled_controls(ents: list[dict[str, Any]]) -> list[str]:
             if e.get("platform") in reg.platforms and str(role_of(reg, e) or "").startswith("ctl_"):
                 out.add(norm(e.get("translation_key")) or norm(e.get("original_name")) or str(e.get("entity_id")))
     return sorted(out)
+
+
+def aan_te_zetten(ents: list[dict[str, Any]], besturing: bool, temp_sleutels: "Iterable[tuple[str, ...]]" = ()) -> tuple[list[str], bool]:
+    """(1.1.2) Of the switched-off entities of one battery: those Pro needs and the INTEGRATION keeps off (their entity ids), and whether one Pro needs was switched off by the user.
+    ``besturing``: also the control entities (only when Pro cannot steer the battery now). ``temp_sleutels``: per missing cell temperature the keys its sensor ends with."""
+    nodig: dict[str, dict[str, Any]] = {}
+    if besturing:
+        nodig.update({str(e.get("entity_id")): e for e in ents if disabled_controls([e])})
+    for keys in temp_sleutels:
+        hit = celtemp.zoek([(str(e.get("entity_id") or ""), str(e.get("unique_id") or "")) for e in ents], keys)
+        if hit:
+            nodig[hit] = next(e for e in ents if str(e.get("entity_id")) == hit)
+    return sorted(k for k, e in nodig.items() if e.get("disabled_by") == "integration"), any(e.get("disabled_by") == "user" for e in nodig.values())
 
 
 def _victron_control(entities: list[dict[str, Any]], found: list[Found]) -> list[Found]:

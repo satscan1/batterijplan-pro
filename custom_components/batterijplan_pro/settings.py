@@ -6,13 +6,18 @@ ESPHome, or any other entity: Pro stays a shadow. ``async_set_setting`` is the o
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+import time
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
     from . import const as C
+    from . import leveranciers, migrate, tijd
 except ImportError:  # pragma: no cover
     import const as C  # type: ignore[no-redef]
+    import leveranciers  # type: ignore[no-redef]
+    import migrate  # type: ignore[no-redef]
+    import tijd  # type: ignore[no-redef]
 
 # keys whose change needs a reload (sources that are tracked, the battery adapter built at start); every other change is applied live
 RELOAD_KEYS = (C.CONF_SENSOR_NET, C.CONF_SENSOR_SOLAR, C.CONF_SENSOR_EV, C.CONF_SENSOR_EV_ON, C.CONF_SENSOR_NET_OWN, C.CONF_SENSOR_SOLAR_OWN, C.CONF_SENSOR_EV_OWN, C.CONF_SOLAR_TODAY, C.CONF_SOLAR_TOMORROW, C.CONF_PRICE_SENSOR, C.CONF_OWN_BUY, C.CONF_OWN_SELL,
@@ -32,7 +37,7 @@ class SettingDef:
     scale: float = 1.0  # entity value = stored value x scale
     none_default: float | None = None  # shown when the option is None (night hours: country default is filled in by the engine)
     text_kind: str = "sensor"  # text entities: "sensor" (an entity id), "datum" (a date YYYY-MM-DD) or "vrij" (free text, 60 characters)
-    domains: tuple[str, ...] = ("sensor",)  # text entities of kind "sensor": the entity domains that are allowed (the on/off sensor of the car: binary_sensor or input_boolean)
+    domains: tuple[str, ...] = ("sensor",)  # text entities of kind "sensor": the entity domains that are allowed (the on/off sensor of the car: const.EV_ON_DOMAINS)
     runtime: bool = False  # not an option: a state the coordinator holds in memory (the main switch Shadow / Steer)
 
     @property
@@ -55,7 +60,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     # texts: sources
     SettingDef(C.CONF_SENSOR_NET, "text", "mdi:transmission-tower"), SettingDef(C.CONF_SENSOR_SOLAR, "text", "mdi:solar-power"),
     SettingDef(C.CONF_SENSOR_HP, "text", "mdi:heat-pump"),
-    SettingDef(C.CONF_SENSOR_EV, "text", "mdi:ev-station"), SettingDef(C.CONF_SENSOR_EV_ON, "text", "mdi:ev-plug-type2", domains=("binary_sensor", "input_boolean")), SettingDef(C.CONF_SOLAR_TODAY, "text", "mdi:weather-sunny"),
+    SettingDef(C.CONF_SENSOR_EV, "text", "mdi:ev-station"), SettingDef(C.CONF_SENSOR_EV_ON, "text", "mdi:ev-plug-type2", domains=C.EV_ON_DOMAINS), SettingDef(C.CONF_EV_ON_USE, "switch", "mdi:ev-plug-type2"), SettingDef(C.CONF_SOLAR_TODAY, "text", "mdi:weather-sunny"),
     SettingDef(C.CONF_SOLAR_TOMORROW, "text", "mdi:weather-sunny-alert"), SettingDef(C.CONF_PRICE_SENSOR, "text", "mdi:currency-eur"),
     SettingDef(C.CONF_AWAY_FROM, "text", "mdi:bag-suitcase-outline", text_kind="datum"), SettingDef(C.CONF_AWAY_TO, "text", "mdi:home-import-outline", text_kind="datum"),
     SettingDef(C.CONF_CONTRACT_START, "text", "mdi:calendar-start", text_kind="datum"), SettingDef(C.CONF_SUPPLIER, "text", "mdi:domain", text_kind="vrij"),
@@ -76,6 +81,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_CONTRACT, "select", "mdi:file-document-outline"), SettingDef(C.CONF_TARIFF, "select", "mdi:clock-time-eight-outline"),
     SettingDef(C.CONF_PRICE_BASIS, "select", "mdi:percent"), SettingDef(C.CONF_COUNTRY, "select", "mdi:earth"),
     SettingDef(C.CONF_DAL_FROM, "select", "mdi:weather-night"), SettingDef(C.CONF_DAL_TO, "select", "mdi:weather-sunset-up"),
+    SettingDef(C.CONF_AUTO_VAN, "select", "mdi:weather-night"), SettingDef(C.CONF_AUTO_TOT, "select", "mdi:weather-sunset-up"),  # (21-12-2026, 1.2) the night window of the car from the home battery
     SettingDef(C.CONF_FLANDERS, "switch", "mdi:flag"),
     # the connection: phases, main fuse and the responsibility of the user (the guard per phase)
     SettingDef(C.CONF_PHASES, "select", "mdi:sine-wave"), SettingDef(C.CONF_FUSE, "select", "mdi:fuse"),
@@ -101,7 +107,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_NET_ON, "switch", "mdi:transmission-tower"), _n(C.CONF_NET_HIGH, "mdi:arrow-up-bold-circle-outline", EUR, 0, 0.5, 0.00001), _n(C.CONF_NET_LOW, "mdi:arrow-down-bold-circle-outline", EUR, 0, 0.5, 0.00001),
     _n(C.CONF_NET_FROM, "mdi:clock-start", "h", 0, 23, 1), _n(C.CONF_NET_TO, "mdi:clock-end", "h", 1, 24, 1),
     _n(C.CONF_FIXED_FEE, "mdi:cash-register", "EUR", 0, 200, 0.01), _n(C.CONF_FEED_LIMIT_PCT, "mdi:percent", "%", 0, 100, 1), _n(C.CONF_SOLAR_KWP, "mdi:solar-power", "kWp", 0, 100, 0.1),
-    SettingDef(C.CONF_SHOW_ALL, "switch", "mdi:eye-outline"),
+    SettingDef(C.CONF_SHOW_ALL, "switch", "mdi:eye-outline"), SettingDef(C.CONF_VOLG_HA, "switch", "mdi:palette-outline"),
     SettingDef(C.CONF_EMS_AANSLUITEN, "switch", "mdi:lan-connect"), SettingDef(C.CONF_EMS_GEVRAAGD, "switch", "mdi:help-network-outline"),  # koppeling v1.1 stap A
     # numbers: Flanders (own limit shown in kW, stored in W)
     _n(C.CONF_CAP_TARIFF, "mdi:chart-areaspline", "EUR/kW/jaar", 0, 200, 0.01),
@@ -127,9 +133,10 @@ BY_PLATFORM: dict[str, tuple[SettingDef, ...]] = {p: tuple(d for d in SETTING_DE
 
 
 # (12-12-2026, punt 15) what the first start in the panel reads and writes; a new installation gets only these until the first start is finished (per battery: steer, confirm and the two power limits)
-FIRST_START = ("contract_soort", "tarief", "prijs_basis", "prijs_land", "stuurmodus", "setup_done", "vlaanderen", "sensor_net", "sensor_zon", "sensor_ev", "sensor_warmtepomp", "prijs_sensor", "leverancier",
+FIRST_START = ("contract_soort", "vast_soort", "tarief", "prijs_basis", "prijs_land", "stuurmodus", "setup_done", "vlaanderen", "sensor_net", "sensor_zon", "sensor_ev", "sensor_warmtepomp", "prijs_sensor", "leverancier",
                "prijs_dag", "prijs_nacht", "prijs_vast", "terugleverprijs_vast", "opslag", "energiebelasting", "btw", "teruglever_toeslag", "teruglever_opslag_pct", "capaciteitstarief", "eigen_grens",
-               "aansluiting_fasen", "hoofdzekering", "hoofdzekering_eigen", "zekering_bevestigd", "marktprijs_factor", "marktprijs_factor_terug")
+               "aansluiting_fasen", "hoofdzekering", "hoofdzekering_eigen", "zekering_bevestigd", "marktprijs_factor", "marktprijs_factor_terug",
+               "zon_kwp")  # zon_kwp: the question about the peak power of the panels
 FIRST_START_UNIT = ("max_laden_w", "max_ontladen_w")
 
 
@@ -217,7 +224,7 @@ SUITE_NAMEN: dict[str, str] = {}  # the tag an app puts on its call -> another n
 
 
 def app_name(hass: Any, context_id: str | None) -> str | None:
-    """The name another app put on the context of its call (HESC: ``hass.data[DOOR_KEY]["apps"][context.id] = "HESC"``)."""
+    """The name another app put on the context of its call (``hass.data[DOOR_KEY]["apps"][context.id] = "another app"``)."""
     if hass is None or not context_id or not hasattr(hass, "data"):
         return None
     naam = hass.data.get(DOOR_KEY, {}).get("apps", {}).get(context_id)
@@ -225,7 +232,7 @@ def app_name(hass: Any, context_id: str | None) -> str | None:
 
 
 def door_from_context(hass: Any, ctx: Any, user_name: str = "", ems: bool = False) -> str:
-    """Who made a call, from its Home Assistant context: another app that put its name on the context (HESC), a user (with the name),
+    """Who made a call, from its Home Assistant context: another app that put its name on the context, a user (with the name),
     an automation or script (the context has a parent), else a service without a user. ``ems``: connected to the EMS; only then the name another app left is read (30-11-2026)."""
     if ctx is None:
         return "dienst zonder gebruiker"
@@ -239,6 +246,37 @@ def door_from_context(hass: Any, ctx: Any, user_name: str = "", ems: bool = Fals
     return "dienst zonder gebruiker"
 
 
+def loslaten(old: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """The energy tax is written again: the amount that was kept from before 1.2.0 is let go. An amount of Pro's table (also when it is the same number) then follows the
+    table per year; any other amount is an own value, as always."""
+    return {C.CONF_ENERGY_TAX_FIXED: ""} if C.CONF_ENERGY_TAX in values and old.get(C.CONF_ENERGY_TAX_FIXED) else {}
+
+
+# The settings whose standard depends on the country, exactly as a new installation in that country gets them (migrate.for_new_install). The energy tax is empty:
+# it follows Pro's table per year; a number entity cannot be set to empty, so these go back through the service ``batterijplan_pro.automatisch``, together in one write.
+LAND_KEYS = (C.CONF_COUNTRY, C.CONF_VAT, C.CONF_ENERGY_TAX, C.CONF_FEED_IN_FEE, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_ON)
+
+
+def land_standaard(land: str | None) -> dict[str, Any]:
+    """The standard of ``LAND_KEYS`` in this country (option key -> value; None = empty)."""
+    nieuw = migrate.for_new_install(dict(C.DEFAULTS), land)
+    return {k: None if k == C.CONF_ENERGY_TAX else nieuw[k] for k in LAND_KEYS}
+
+
+def automatisch(settings: dict[str, Any], keys: Any, ha_country: str | None) -> dict[str, Any]:
+    """What "back to standard" writes for these settings. When the country goes back too, the standard of the country of Home Assistant counts, not that of the country that is left."""
+    keys = list(keys or ())
+    if not keys or any(k not in LAND_KEYS for k in keys):
+        raise ValueError(f"not a setting that Pro fills in per country: {keys}")
+    std = land_standaard(C.effective_country({} if C.CONF_COUNTRY in keys else settings, ha_country))
+    return {k: std[k] for k in keys}
+
+
+def vandaag(hass: Any) -> str:
+    """Today (ISO) in the time zone of Home Assistant."""
+    return datetime.fromtimestamp(time.time(), tijd.zone(getattr(getattr(hass, "config", None), "time_zone", None) or "Europe/Amsterdam")).date().isoformat()
+
+
 async def async_set_settings(hass: Any, entry: Any, values: dict[str, Any], door: str = "", couple: bool = True) -> None:
     """Store settings in the options of Pro's OWN entry (the only write Pro makes). ``values``: option key -> value, already validated.
     ``door``: who writes (for the action log; empty = not known). ``couple``: a real change of the kind of contract also sets the rules of that kind (besluit E; not for a restore of a back-up)."""
@@ -247,12 +285,26 @@ async def async_set_settings(hass: Any, entry: Any, values: dict[str, Any], door
     old = {**dict(entry.data), **dict(entry.options)}
     if old.get(C.CONF_FIRST_DONE) is False and values.get(C.CONF_SETUP_DONE):  # (punt 15) the first start of a new installation is finished: marked once; it is a reload key, so all entities come
         values = {**values, C.CONF_FIRST_DONE: True}
+    vouw: dict[str, Any] = {}
+    if couple:
+        values = {**values, **loslaten(old, values)}
+        dag = vandaag(hass)
+        vouw = {k: v for k, v in leveranciers.vouw(old, dag).items() if k not in values}  # (22-12-2026, v1.2.0) the first write from 1-1-2027 on: the new values of the supplier profile go into the settings, what the user writes goes over them
+        if C.CONF_SUPPLIER in values:  # the profile is chosen or applied again: from now on it changes along on 1-1-2027
+            values = {**values, C.CONF_PROFILE_DAY: dag if str(values[C.CONF_SUPPLIER] or "").strip() in leveranciers.PROFIELEN else ""}
+    if couple and values.get(C.CONF_SENSOR_EV_ON) and values[C.CONF_SENSOR_EV_ON] != old.get(C.CONF_SENSOR_EV_ON) and C.CONF_EV_ON_USE not in values:
+        values = {**values, C.CONF_EV_ON_USE: True}  # (1.2.0, U) another on/off sensor of the car is chosen: Pro uses it, in the same write
+    if couple and values.get(C.CONF_EXP_WEAR) is True and old.get(C.CONF_EXP_WEAR) is not True and C.CONF_WEAR_ON not in values:
+        values = {**values, C.CONF_WEAR_ON: True}  # the experiment on = the alternating on too
     rules = rules_for_switch(old, values) if couple else {}
     note_writer(hass, entry.entry_id, values, door)
     if rules:
         why = f"contract naar {values[C.CONF_CONTRACT]}"
         note_writer(hass, entry.entry_id, rules, "Pro zelf", {k: why for k in rules})
-    hass.config_entries.async_update_entry(entry, options={**dict(entry.options), **values, **rules})
+    if vouw:
+        why = "nieuwe waarden van de leverancier vanaf 1-1-2027"
+        note_writer(hass, entry.entry_id, vouw, "Pro zelf", {k: why for k in vouw})
+    hass.config_entries.async_update_entry(entry, options={**dict(entry.options), **vouw, **values, **rules})
 
 
 async def async_set_setting(hass: Any, entry: Any, d: SettingDef, value: Any, door: str = "") -> None:

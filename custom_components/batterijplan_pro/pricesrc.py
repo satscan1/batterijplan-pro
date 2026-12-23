@@ -41,7 +41,7 @@ class Source:
 
 # Order = preference when more than one is found: Nord Pool first (the price source Pro was made for), then the other readable sources, then those Pro cannot read yet.
 SOURCES: tuple[Source, ...] = (
-    Source(NORDPOOL, "Nord Pool (HACS)", ("nordpool",), True, ("raw_today",)),
+    Source(NORDPOOL, "Nord Pool (Marketplace)", ("nordpool",), True, ("raw_today",)),
     Source("energidataservice", "Energi Data Service", ("energidataservice", "energi_data_service"), True, ("raw_today",)),
     Source("epex_spot", "EPEX Spot", ("epex_spot",), True, ("data",)),
     Source("entsoe", "ENTSO-e", ("entsoe", "entso_e"), True, ("prices_today", "prices")),
@@ -137,9 +137,9 @@ _WAAROM = {
                 "Deine Preisquelle {naam} hat keine Preise f\u00fcr heute (erste Viertelstunde {eerste}, letzte {laatste})."),
     "actie": ("De prijzen ophalen bij {naam} lukt niet.", "Fetching the prices from {naam} fails.", "Die Preise von {naam} lassen sich nicht abrufen."),
 }
-_DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Controleer de prijsintegratie in Home Assistant, of kies bij Instellingen, onder Sensoren, een andere sensor met een prijslijst.",
-         "That is why there is no plan. Pro tries again every few minutes. Check the price integration in Home Assistant, or choose another sensor with a price list in Settings, under Sensors.",
-         "Deshalb gibt es keinen Plan. Pro versucht es alle paar Minuten erneut. Pr\u00fcfe die Preisintegration in Home Assistant, oder w\u00e4hle unter Einstellungen, Sensoren, einen anderen Sensor mit Preisliste.")
+_DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Controleer de prijsintegratie in Home Assistant, of kies bij Instellingen, tegel Contract en prijzen, onder Doet Pro zelf een andere prijsbron.",
+         "That is why there is no plan. Pro tries again every few minutes. Check the price integration in Home Assistant, or choose another price source in Settings, tile Contract and prices, under Pro does this itself.",
+         "Deshalb gibt es keinen Plan. Pro versucht es alle paar Minuten erneut. Pr\u00fcfe die Preisintegration in Home Assistant, oder w\u00e4hle unter Einstellungen, Kachel Vertrag und Preise, unter Macht Pro selbst eine andere Preisquelle.")
 
 
 def no_price_text(code: str, naam: str = "", eerste: str = "-", laatste: str = "-") -> dict[str, str]:
