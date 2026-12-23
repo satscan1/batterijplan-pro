@@ -57,7 +57,7 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 ### Changed
 
-- Learning how your battery reacts, and following it, is further optimised for all batteries. Pro now adjusts at the pace that suits your battery.
+- The renewed steering was not in v1.2.0 yet. This quickfix adds it, for all batteries. Pro learns how fast your battery reacts and adjusts at the pace that suits it.
 
 ## New in 1.2.0
 

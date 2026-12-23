@@ -57,7 +57,7 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 ### Geändert
 
-- Das Lernen, wie deine Batterie reagiert, und das Folgen darauf sind für alle Batterien weiter optimiert. So steuert Pro in dem Tempo nach, das zu deiner Batterie passt.
+- Die erneuerte Steuerung war in v1.2.0 noch nicht enthalten. Mit diesem Quickfix bekommst du sie doch noch, für alle Batterien. Pro lernt, wie schnell deine Batterie reagiert, und steuert in dem Tempo nach, das dazu passt.
 
 ## Neu in 1.2.0
 

@@ -57,7 +57,7 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 ### Veranderd
 
-- Leren hoe je batterij reageert, en dat volgen, is verder geoptimaliseerd voor alle batterijen. Zo stuurt Pro bij in het tempo dat bij jouw batterij past.
+- De vernieuwde sturing zat nog niet in v1.2.0. Met deze quickfix krijg je hem alsnog, voor alle batterijen. Pro leert hoe snel jouw batterij reageert en stuurt bij in het tempo dat daarbij past.
 
 ## Nieuw in 1.2.0
 
