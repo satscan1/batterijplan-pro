@@ -4,7 +4,7 @@
 
 ## Zusammenarbeit mit anderen Apps: der EMS-Schalter
 
-Du findest ihn unter Einstellungen, **Mit dem EMS verbinden**. Er ist standardmäßig aus. Findet Pro eine App, mit der er zusammenarbeiten kann, fragt er, ob er sich verbinden darf.
+Du findest ihn unter Einstellungen, System, **Mit dem EMS verbinden**. Er ist standardmäßig aus. Findet Pro eine App, mit der er zusammenarbeiten kann, fragt er, ob er sich verbinden darf.
 
 Derselbe Schalter, **Mit EMS verbinden**, steht oben in der Schaltflächenzeile neben Schatten / Steuern.
 
@@ -16,14 +16,16 @@ Pro steht für sich. Er nutzt seine eigenen Messungen und Einstellungen und die 
 
 Pro lädt sich neu und arbeitet dann so:
 
-**Pro teilt** (als Sensoren, die mit `sensor.batterijplan_pro_ems_` beginnen): den Plan, den Vorteil heute und gesamt, den freien Platz in den Batterien, den Wert des Speicherns jetzt und den aktuellen Preis. Als Experiment auch: wie viel das Auto nachts aus dem Heimspeicher nehmen darf (siehe unten).
+**Pro teilt** (als Sensoren, die mit `sensor.batterijplan_pro_ems_` beginnen): den Plan, den Vorteil heute und gesamt, den freien Platz in den Batterien, den Wert des Speicherns jetzt, den aktuellen Preis und deinen Energievertrag. Als Experiment auch: wie viel das Auto nachts aus dem Heimspeicher nehmen darf (siehe unten).
 
 Pro teilt je Batterie auch ihr Profil (was sie ist, welche Entitäten sie nutzt, was messbar ist, Kapazität, Garantie, ob und wie Pro sie steuert) und ihre Zelltemperatur (die höchste Zelle oder die Batterietemperatur, wenn die Zellen nicht angegeben sind).
+
+**Dein Energievertrag** (`sensor.batterijplan_pro_ems_prijs_contract`) ist nur zum Lesen: Vertragsart, Anbieter, MwSt., Energiesteuer, Aufschlag, Festpreis oder Tag- und Nachtpreis, Niedertarifzeiten und Einspeisung. Bei einem dynamischen Vertrag auch der Faktor auf den Marktpreis und das zeitabhängige Netzentgelt. Für die Einspeisung stehen die Regeln je Zeitraum darin, am 31. Dezember also auch schon die vom 1. Januar. Von einem eigenen Preissensor teilt Pro nur, ob du einen gewählt hast und ob Pro ihn gerade nutzt, nie welchen. Beträge stehen in Cent pro kWh; bei jedem Feld steht, ob es inklusive oder exklusive MwSt. ist. Was du nicht ausgefüllt hast, ist leer. Ist dein Vertrag nicht vollständig, sagt der zugehörige Zustandssensor, was fehlt. Der Name deines Anbieters steht in diesem Sensor, aber nicht im Bericht.
 
 **Pro liest:**
 
 - von **Battery Capacity Pro**: die gemessene Kapazität je Batterie (der Plan rechnet damit) und die Zahl der Zyklen (für Verschleiß und Garantie), gelesen über das Gerät der Batterie;
-- von **EV-Control Pro**: ob das Auto lädt, und für das Experiment den Ladeplan mit der Quelle je Viertelstunde (Netz oder Heimspeicher). Ein Ein/Aus-Sensor des Autos, den du selbst gewählt hast, geht vor.
+- von **EV-Control Pro**: ob das Auto lädt, und für das Experiment den Ladeplan mit der Quelle je Viertelstunde (Netz oder Heimspeicher). Ein Ein/Aus-Sensor oder Schalter des Autos, den du selbst gewählt hast, geht vor.
 
 **Vertrag mit EV-Control Pro:** ist der EMS-Schalter in beiden Apps eingeschaltet, gibst du den Vertrag an einer Stelle ein, in Pro. EV-Control Pro übernimmt ihn. Änderst du den Vertrag in EV-Control Pro, geht die Änderung an Pro; der Bericht von Pro nennt EV-Control Pro dann unter Aktionen.
 
@@ -31,13 +33,13 @@ Fehlt ein gemeinsamer Wert oder ist er nicht aktuell, nutzt Pro seinen eigenen W
 
 ## Experiment: Auto aus dem Heimspeicher
 
-Ist das Experiment **Auto aus Heimspeicher** an (Einstellungen, Experimente) und steht Pro auf **Steuern**, lässt Pro den Heimspeicher nachts wirklich für das Auto entladen. Pro rechnet aus, wie viel das Auto in der Talzeit der Nacht nehmen darf (die Zeiten deines Landes oder die, die du selbst eingestellt hast; für jeden Vertrag gleich, Wochenenden zählen nicht): zuerst das Haus, dann das Auto, dann der Verkauf, und nur das, was die Sonne am nächsten Tag zurückbringt und was mehr einbringt, als es kostet. EV-Control Pro plant das Auto in diesen Vierteln und meldet das Pro in seinem Ladeplan. In so einem Viertel entlädt die Batterie für Haus und Auto, auch wenn „Während das Auto lädt“ auf „Nicht entladen“ steht, bis zur freigegebenen Leistung und den freigegebenen kWh. Das Haus geht immer vor, innerhalb der Phasenüberwachung und der anderen Grenzen, und Pro speist für das Auto nie ein. Es hört auf, wenn die freigegebenen kWh aufgebraucht sind oder bei der Untergrenze der Batterie.
+Ist das Experiment **Auto aus Heimspeicher** an (Einstellungen, Experimente) und steht Pro auf **Steuern**, lässt Pro den Heimspeicher nachts wirklich für das Auto entladen. Pro rechnet aus, wie viel das Auto im Nachtfenster nehmen darf (von und bis stellst du an derselben Stelle ein, Standard 23:00 bis 07:00; unabhängig von deinen Niedertarifzeiten; für jeden Vertrag gleich, Wochenenden zählen nicht; sind von und bis gleich, gibt es keine Nacht und Pro gibt nichts frei): zuerst das Haus, dann das Auto, dann der Verkauf, und nur das, was die Sonne am nächsten Tag zurückbringt und was mehr einbringt, als es kostet. EV-Control Pro plant das Auto in diesen Vierteln und meldet das Pro in seinem Ladeplan. In so einem Viertel entlädt die Batterie für Haus und Auto, auch wenn „Während das Auto lädt“ auf „Nicht entladen“ steht, bis zur freigegebenen Leistung und den freigegebenen kWh. Das Haus geht immer vor, innerhalb der Phasenüberwachung und der anderen Grenzen, und Pro speist für das Auto nie ein. Es hört auf, wenn die freigegebenen kWh aufgebraucht sind oder bei der Untergrenze der Batterie.
 
-Ist das Experiment aus oder steht Pro im Schatten, rechnet Pro nur und teilt die Zahl; das Fenster und der Bericht sagen, welcher der beiden Fälle es ist. Ohne aktuellen, gesunden Ladeplan (nicht älter als 30 Minuten) oder ohne Freigabe, oder außerhalb dieser Zeiten, verhält sich Pro wie bisher. Unter Aktionen im Bericht steht je Viertel eine Zeile mit den kWh, die das Auto bekam.
+Ist das Experiment aus oder steht Pro im Schatten, rechnet Pro nur und teilt die Zahl; das Fenster und der Bericht sagen, welcher der beiden Fälle es ist. Ohne aktuellen, gesunden Ladeplan (nicht älter als 30 Minuten) oder ohne Freigabe, oder außerhalb dieser Zeiten, verhält sich Pro wie bisher. Unter Aktionen im Bericht steht je Viertel eine Zeile mit den kWh, die das Auto bekam. Hast du kein Auto (keine Ladestation und kein EV-Control Pro), berechnet Pro diesen Wert nicht und teilt ihn nicht; kommt eine Ladestation oder EV-Control Pro dazu, ist er von selbst wieder da.
 
 ## Battery Capacity Pro und deine Speicher
 
-Pro sucht zu jedem Speicher den passenden Speicher von Battery Capacity Pro: über einen gemeinsamen Sensor oder ein gemeinsames Gerät, sonst über den gleichen Namen (mt1 für den ersten). Prüfe im (i) der Zeile EMS-Verbindung, ob die Werte zum richtigen Speicher gehören. Für „Verschleiß einrechnen“ liest Pro aus dieser App auch das Alter des Speichers: trage dort das Kaufdatum ein.
+Pro sucht zu jedem Speicher den passenden Speicher von Battery Capacity Pro: über einen gemeinsamen Sensor oder ein gemeinsames Gerät, sonst über den gleichen Namen (mt1 für den ersten). Prüfe im (i) der Zeile EMS-Verbindung, ob die Werte zum richtigen Speicher gehören. Für „Verschleiß einrechnen“ (Einstellungen, Batterien, Mehr) liest Pro aus dieser App auch das Alter des Speichers: trage dort das Kaufdatum ein.
 
 ## Die Zeile EMS-Verbindung
 

@@ -22,7 +22,7 @@
 
 ### 🔌 Three routes to a Marstek
 - **Modbus TCP/IP** (from V3, without extra hardware).
-- An **ESP32 board** (ESPHome, RS485).
+- An **ESP32 board** (RS485).
 - **MQTT**.
 
 ### 📏 Your values

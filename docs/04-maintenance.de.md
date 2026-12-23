@@ -9,7 +9,7 @@
 
 ## Wartungsladung
 
-Eine Batterie bleibt am besten in Form, wenn sie ab und zu ganz voll wird. Unter Einstellungen, Experte, Batterie und Plan, **Wartungsladung** wählst du: aus (Standard) oder alle 1, 2, 3 oder 4 Wochen. War die Batterie in dieser Zeit nicht bei 100 %, plant Pro eine volle Ladung. Mit Solaranlage ist das am Tag mit der wenigsten Sonne in der Prognose; ohne Solaranlage bei einem dynamischen Vertrag in den günstigsten Viertelstunden und bei einem festen Vertrag nachts. Wann die Batterie zuletzt voll war, kommt von Pro selbst oder von Battery Capacity Pro, wenn er da ist. Das Briefing sagt, wann die Ladung geplant ist.
+Eine Batterie bleibt am besten in Form, wenn sie ab und zu ganz voll wird. Unter Einstellungen, Batterien, Mehr, **Wartungsladung** wählst du: aus (Standard) oder alle 1, 2, 3 oder 4 Wochen. War die Batterie in dieser Zeit nicht bei 100 %, plant Pro eine volle Ladung. Mit Solaranlage ist das am Tag mit der wenigsten Sonne in der Prognose; ohne Solaranlage bei einem dynamischen Vertrag in den günstigsten Viertelstunden und bei einem festen Vertrag nachts. Wann die Batterie zuletzt voll war, kommt von Pro selbst oder von Battery Capacity Pro, wenn er da ist. Das Briefing sagt, wann die Ladung geplant ist.
 
 ## Aktualisieren
 
@@ -25,11 +25,11 @@ Nach einem Neustart merkt sich Pro Schatten oder Steuern. Bei Steuern wartet er,
 
 ## Sicherung
 
-Die Kachel **Sicherung** (Einstellungen, Standard) speichert die Einstellungen von Pro und stellt sie wieder her. Was Pro steuern darf, ändert eine Sicherung nie.
+Unter Einstellungen, System speicherst du die Einstellungen von Pro und stellst sie wieder her. Dort siehst du auch, wann die letzte Sicherung erstellt wurde. Vor dem Zurücksetzen zeigt Pro, was sich ändert, und speichert zuerst eine Kopie deiner Einstellungen von diesem Moment. Was Pro steuern darf, ändert eine Sicherung nie.
 
 ## Ein Speicher mehr oder weniger
 
-Starte Home Assistant neu. Prüfe danach unter Einstellungen, Batterien die Werte und bestätige, ob Pro den Speicher steuern darf.
+Starte Home Assistant neu. Prüfe danach unter Einstellungen, Batterien die Werte und bestätige, ob Pro den Speicher steuern darf. Einen Speicher entfernen oder selbst einen hinzufügen kannst du dort unter Mehr, **Batterien hinzufügen oder entfernen**.
 
 ## Entfernen
 

@@ -4,9 +4,29 @@
 
 ## Steuern ist an, aber die Batterie tut nichts
 
-- Du hast bei der Batterie noch nicht bestätigt: **Pro darf diese Batterie steuern**.
+- Pro hat die Batterie selbst gefunden und du hast bei „Darf Pro sie steuern?“ noch nicht auf **Ja** gedrückt (Einstellungen, Batterien).
 - Etwas anderes steuert die Batterie. Pro beginnt erst nach 10 Minuten ohne Befehl von etwas anderem (nach einer Übernahme beim Steuern: 30 Minuten).
 - Der Plan hat gerade nichts zu tun. Das Briefing sagt, warum.
+
+## Pro steuert keine Batterie
+
+Ist Steuern an und steuert Pro keine Batterie, wird der Schalter in der Knopfleiste orange und zeigt „keine Batterie gesteuert“ (oder „steuert 1 von 2“, wenn nur ein Teil gesteuert wird). Tippe auf diesen Text, dann öffnen sich die Einstellungen bei der Kachel Batterien. Der Bericht zeigt dasselbe oben in der Zusammenfassung, mit dem Grund je Batterie, und nach 10 Minuten schickt Pro eine Meldung auf dein Telefon (eigener Schalter unter Einstellungen, Benachrichtigungen, Mehr). Die Gründe:
+
+- **Die Steuer-Entitäten sind in der Integration ausgeschaltet.** Bei einer Marstek Venus über Modbus schaltet die Integration vier Steuer-Entitäten standardmäßig aus: RS485 Control Mode, Force Mode, Set Charge Power und Set Discharge Power. Schalte sie ein: Einstellungen, Geräte & Dienste, Entitäten, die Entität wählen und **Aktiviert** einschalten. Tu das bei allen vieren und lade Pro danach neu (Einstellungen, Geräte & Dienste, Batterijplan Pro, drei Punkte, Neu laden).
+- **Die Steuer-Entitäten fehlen.** Pro findet nicht alle Entitäten, die es zum Steuern dieser Batterie braucht. Prüfe die Integration der Batterie.
+- **Du hast noch nicht bestätigt, dass Pro sie steuern darf.** Eine Batterie, die Pro selbst fand, bleibt auf Schatten, bis du sie bestätigst (Einstellungen, Batterien).
+- **Der Steuerschalter dieser Batterie ist aus.** Jede Batterie hat einen eigenen Schalter; schalte ihn unter Einstellungen, Batterien ein.
+- **Nur lesen, oder von deinem Anbieter gesteuert.** Pro kann diese Batterie nur lesen, oder dein Anbieter steuert sie; Pro steuert sie nicht.
+
+## Pro sagt Steuern an, aber bei Einstellungen > Batterien steht nur „mitgerechnet“
+
+Steht der Schalter auf Steuern, zeigt Einstellungen > Batterien bei einer Batterie aber nur, dass Pro sie mitrechnet, und nicht, dass sie gesteuert wird? Dann findet Pro die Steuer-Entitäten dieser Batterie nicht. Bei einer Marstek Venus über Modbus gibt es die vier Steuer-Entitäten (RS485 Control Mode, Force Mode, Set Charge Power und Set Discharge Power) zwar, sie sind aber standardmäßig ausgeschaltet und Home Assistant blendet sie aus. So schaltest du sie ein:
+
+Bei Einstellungen > Batterien steht dann bei dieser Batterie „Benötigte Entitäten sind in der Integration deaktiviert“. Ein Administrator drückt auf **Aktivieren** (auch bei Meine Installation prüfen, über den Kacheln der Einstellungen). Pro aktiviert nur, was er braucht und was die Integration selbst ausgeschaltet hatte (die Steuer-Entitäten und die Zelltemperaturen), Home Assistant lädt die Integration neu und danach Pro (etwa 45 Sekunden). Drücke danach bei „Darf Pro sie steuern?“ auf **Ja**.
+
+Die Zelltemperatur („kein Sensor“) löst derselbe Knopf: bei einer Marstek Venus über Modbus sind **Max. Celtemperatuur** und **Min. Celtemperatuur** standardmäßig aus.
+
+Hast du eine Entität selbst deaktiviert? Dann lässt Pro sie aus. Aktiviere sie unter Einstellungen > Geräte & Dienste > die Integration > deine Batterie (Zahnrad der Entität > **Aktiviert** > **Aktualisieren**) und lade Pro neu.
 
 ## Muss ich meine andere Regelung entfernen?
 
@@ -20,7 +40,7 @@ Du musst sonst nichts in der App ändern. Stellst du Pro auf **Steuern**, übern
 
 ## Es gibt keinen Plan
 
-Ohne Preise macht Pro bei einem dynamischen Vertrag keinen Plan. Briefing und Bericht sagen, warum und was du tun kannst. Prüfe den Preissensor unter Einstellungen, Sensoren.
+Ohne Preise macht Pro bei einem dynamischen Vertrag keinen Plan. Briefing und Bericht sagen, warum und was du tun kannst. Prüfe die Preisquelle unter Einstellungen, Vertrag und Preise, Macht Pro selbst, **Preisquelle**.
 
 ## Der Solarsensor liefert nachts keinen Wert
 
@@ -36,11 +56,11 @@ Das ist oft Absicht. Die häufigsten Gründe:
 
 - Pro steht auf **Schatten**: er steuert nichts.
 - Der Plan **hält die Ladung** für einen teureren Zeitpunkt.
-- Der **Preisunterschied ist zu klein**: beim Laden und Entladen geht ein Teil verloren, und darüber hinaus müssen mindestens 2 Cent je kWh bleiben.
+- Der **Preisunterschied ist zu klein**: beim Laden und Entladen geht ein Teil verloren, und darüber hinaus müssen mindestens 2 Cent je kWh bleiben, plus der Betrag für Verschleiß, wenn du ihn einrechnen lässt. Pro rechnet das selbst aus; du siehst es unter Einstellungen, Steuern und Regeln, Macht Pro selbst, **Preisunterschied zum Entladen**.
 - Es gibt **Solarüberschuss**: dann plant Pro kein Entladen.
-- Das **Auto lädt**: die Batterie entlädt dann nicht in das Auto.
-- Die Batterie ist auf dem **niedrigsten Ladestand**, oder der Rest ist deine **Mindestreserve**.
-- Die Regel **Entladen** oder **Einspeisen** ist aus. Bei einer neuen Installation ist die Einspeisung aus.
+- Das **Auto lädt**: die Batterie entlädt dann nicht in das Auto. Hast du unter Einstellungen, E-Auto und Großverbraucher einen Ein/Aus-Sensor oder Schalter gewählt, prüfe, ob er nur an ist, wenn das Auto wirklich lädt. Bleibt er immer an, entlädt die Batterie nicht: wähle dort Leistung, mit dem Leistungssensor deiner Ladestation.
+- Die Batterie ist auf dem **niedrigsten Ladestand**, oder der Rest ist deine **Reserve** (Einstellungen, Batterien).
+- **Einspeisen aus der Batterie** ist aus (Einstellungen, Steuern und Regeln), oder **Entladen nach Plan** ist aus (dort unter Mehr). Bei einer neuen Installation ist die Einspeisung aus.
 - Einspeisen würde Geld kosten (negativer Einspeisepreis).
 - Eine Messung fehlt: ohne Netzmessung oder Ladestand tut Pro nichts mit der Batterie.
 
@@ -48,12 +68,12 @@ Das Briefing in der Hauptansicht und der Bericht zeigen, was Pro tut.
 
 ## Warum lädt Pro nicht aus dem Netz?
 
-Laden aus dem Netz lohnt nur, wenn Speichern und späteres Nutzen günstiger ist als der Einkauf zu diesem späteren Zeitpunkt. Es spielt vor allem bei einem dynamischen Vertrag eine Rolle. Prüfe auch, ob die Regel **Laden** eingeschaltet ist.
+Laden aus dem Netz lohnt nur, wenn Speichern und späteres Nutzen günstiger ist als der Einkauf zu diesem späteren Zeitpunkt. Es spielt vor allem bei einem dynamischen Vertrag eine Rolle. Prüfe auch, ob **Laden aus dem Netz** eingeschaltet ist (Einstellungen, Steuern und Regeln).
 
 ## Ich sehe eine rote Meldung
 
-Seit 1.0.9 starten die Karten nach einem Neustart oder Update von selbst; nur wenn die Meldung bleibt, gehe so vor. - **Steuern** in Rot: kein Fehler. Pro steuert die Batterien.
-- **„Ohne Netzmessung bleiben die Batterien im Standby“**: der Sensor deines Stromzählers liefert keinen Wert. Repariere den Sensor oder wähle unter Einstellungen, Sensoren einen anderen.
+- **Steuern** in Rot: kein Fehler. Pro steuert die Batterien.
+- **„Ohne Netzmessung bleiben die Batterien im Standby“**: der Sensor deines Stromzählers liefert keinen Wert. Repariere den Sensor oder wähle unter Einstellungen, Zähler und Solar einen anderen.
 - Eine Quelle mit **fehlt**: suche erneut oder wähle einen anderen Sensor.
 - **EMS-Verbindung** in Rot: die Verbindung ist eingeschaltet, wegen Fehlern wird aber nichts geteilt. Prüfe die andere App oder schalte die Verbindung aus.
 - Eine rote Karte von Home Assistant, dass ein Element nicht existiert, direkt nach Installation oder Aktualisierung: starte Home Assistant neu und lade den Browser neu (am Telefon: App schließen und wieder öffnen).
@@ -62,7 +82,7 @@ Orange **Steuern blockiert** bedeutet, dass etwas anderes die Batterie steuert o
 
 ## Ich sehe Fehlerkacheln statt der Karten
 
-Dein Browser oder die App hat die Karten von Pro noch nicht geladen. Das passiert, wenn die Seite schon offen war, als du Pro hinzugefügt oder aktualisiert hast. Starte Home Assistant neu, falls noch nicht geschehen, lade die Seite neu (F5) oder schließe die App ganz und öffne sie wieder. Ab 1.0.2 öffnet sich das Dashboard immer: oben steht, was Pro noch fehlt, auch ohne die Karten.
+Seit 1.0.9 starten die Karten nach einem Neustart oder Update von selbst; nur wenn die Meldung bleibt, gehe so vor. Dein Browser oder die App hat die Karten von Pro noch nicht geladen. Das passiert, wenn die Seite schon offen war, als du Pro hinzugefügt oder aktualisiert hast. Starte Home Assistant neu, falls noch nicht geschehen, lade die Seite neu (F5) oder schließe die App ganz und öffne sie wieder. Ab 1.0.2 öffnet sich das Dashboard immer: oben steht, was Pro noch fehlt, auch ohne die Karten.
 
 ## Wie findet Pro meine Speicher?
 
@@ -74,25 +94,40 @@ Beim ersten Start siehst du die gefundenen Speicher und bestätigst sie. Ist dei
 
 Pro sucht die Speicher beim Start. Starte Home Assistant zuerst neu.
 
-- **Zähler und Solar:** Einstellungen, Standard, Sensoren. Pro zeigt dort eine Liste mit den passendsten Sensoren oben. Ist deiner nicht dabei? Tippe einen Teil des Namens, dann sucht Pro in all deinen Sensoren. Auch der erste Start hat unter jeder Liste ein Suchfeld: es durchsucht alle Leistungssensoren (W/kW), auch einen ohne Wort wie Solar im Namen, ohne Begrenzung der Anzahl.
-- **Speicher:** Pro erkennt einen Marstek automatisch auf drei Wegen: über Modbus TCP/IP (ab V3, ohne zusätzliche Hardware), über ein ESP32-Board (ESPHome, RS485) oder über MQTT, auch wenn du die Sensoren umbenannt hast. Bei Modbus TCP/IP müssen die Steuer-Entitäten in der Integration eingeschaltet sein; Pro nennt die noch ausgeschalteten. Wird sonst nichts gefunden, nimmt Pro jeden Speicher, der Ladestand und Batterieleistung meldet, nur zum Auslesen. Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Standard, Batterieprofile, **Gerät unbekannten Modells hinzufügen**.
+- **Zähler und Solar:** Einstellungen, Zähler und Solar. Pro zeigt höchstens zehn Sensoren, die gut passen, mit einem Vorschlag oben, wenn Pro sicher genug ist. Ist der richtige nicht dabei? Tippe auf **In allen Sensoren suchen** und gib einen Teil des Namens ein. Dann sucht Pro auch unter Sensoren ohne Wort wie Solar im Namen. Der erste Start funktioniert genauso.
+- **Speicher:** Pro erkennt einen Marstek automatisch auf drei Wegen: über Modbus TCP/IP (ab V3, ohne zusätzliche Hardware), über ein ESP32-Board (RS485) oder über MQTT, auch wenn du die Sensoren umbenannt hast. Bei Modbus TCP/IP müssen die Steuer-Entitäten in der Integration eingeschaltet sein; Pro nennt die noch ausgeschalteten. Wird sonst nichts gefunden, nimmt Pro jeden Speicher, der Ladestand und Batterieleistung meldet, nur zum Auslesen. Bei einer anderen Anbindung fügst du ihn selbst hinzu über Einstellungen, Batterien, Mehr, **Batterien hinzufügen oder entfernen**: dort kannst du auch ein Gerät unbekannten Modells hinzufügen.
 - **Melden:** Melde es danach über Bericht, Etwas melden, **Neues Gerät**. Deine Meldung landet auf GitHub mit allen Entitäten des Geräts, anonym: keine Namen und keine IDs. So klappt es in einer nächsten Version von selbst.
 
 ## Die Meldung „Batterie folgt Pro nicht“
 
-Pro sendet sie, wenn eine Batterie, die Pro steuert, 5 Minuten lang mehr als 150 W anders lädt oder entlädt, als Pro verlangt, auch wenn Pro Ruhe verlangt. Eine Batterie, die in der richtigen Richtung weniger liefert als verlangt, zählt nicht (sie ist voll, leer oder an einer Grenze). Meist steuert etwas anderes die Batterie: ein CT der Batterie selbst, die App des Herstellers (nicht auf manuell stellen) oder eine andere Regelung. Schalte das aus; Pro meldet, wenn die Batterie wieder folgt. Der Bericht zeigt den Zeitpunkt unter Aktionen. Du kannst diese Meldung unter Einstellungen, Basis, Benachrichtigungen ausschalten.
+Pro sendet sie, wenn eine Batterie, die Pro steuert, 5 Minuten lang mehr als 150 W anders lädt oder entlädt, als Pro verlangt, auch wenn Pro Ruhe verlangt. Eine Batterie, die in der richtigen Richtung weniger liefert als verlangt, zählt nicht (sie ist voll, leer oder an einer Grenze). Meist steuert etwas anderes die Batterie: ein CT der Batterie selbst, die App des Herstellers (nicht auf manuell stellen) oder eine andere Regelung. Schalte das aus; Pro meldet, wenn die Batterie wieder folgt. Der Bericht zeigt den Zeitpunkt unter Aktionen. Du kannst diese Meldung unter Einstellungen, Benachrichtigungen, Mehr ausschalten.
 
 ## Mein Tagesergebnis ist negativ an einem Tag, an dem Pro viel geladen hat
 
 Das kann sein. An einem Tag, an dem Pro vor allem für später lädt, zählt die zusätzliche Ladung im Speicher mit, aber zum niedrigsten Einkaufspreis des Plans. Laden kostet mehr, und beim Laden geht etwas verloren. Der Vorteil kommt an dem Tag, an dem diese Ladung die teuren Viertelstunden abdeckt.
 
-Die Meldung „Ersparnis unter Null am Zähler“ zählt den Wert der gespeicherten Ladung mit: Ein Tag, an dem Pro Ladung im Speicher hielt, sieht nicht teurer aus als Null am Zähler. Sie kommt, wenn die letzten zwei Tage zusammen mehr als 0,25 Euro teurer waren.
+Die Meldung „Ersparnis unter Null am Zähler“ zählt den Wert der gespeicherten Ladung mit: Ein Tag, an dem Pro Ladung im Speicher hielt, sieht nicht teurer aus als Null am Zähler. Sie kommt, wenn die letzten zwei Tage zusammen mehr als 0,10 Euro teurer waren.
 
 In Version 1.0.0 steckte außerdem ein Rechenfehler: Pro begann jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählte dadurch nirgends mit. Das ist in 1.0.1 behoben: Die Rechnung läuft von Tag zu Tag durch, und nach dem Update werden alle Tage einmalig neu berechnet.
 
 ## Melden
 
-Kommst du nicht weiter? [Melde es](https://github.com/satscan1/batterijplan-pro/issues), oder nutze die Schaltfläche **Bericht** in Pro. Der Bericht enthält Sensornamen: lies ihn, bevor du ihn teilst.
+Kommst du nicht weiter? Melde es aus Pro selbst: **Bericht**, **Etwas melden**. Dann schickt Pro die Angaben mit, mit denen ein Problem schnell zu finden ist.
+
+<p align="center"><img src="screenshots/de/22-iets-melden.webp" width="50%" alt="Etwas melden"></p>
+
+1. Wähle **Fehler** und trage ein, was schiefging.
+2. Wähle wann: **Jetzt** oder **Datum und Uhrzeit**. Pro behält die Messwerte eine halbe Stunde und seine Aktionen einen Tag, melde es also so bald wie möglich.
+3. Lass das Häkchen **Angaben für den Entwickler mitschicken** an. Unter **Alles lesen, was mitgeht** steht vorher genau, was das ist.
+4. Tippe auf **Auf GitHub öffnen**. Passt die Liste nicht in den Link, legt Pro sie in deine Zwischenablage und du fügst sie an der leeren Stelle ein. Klappt das Kopieren nicht, sagt Pro das. Tippe dann auf **Als Datei speichern** und füge die Datei deiner Meldung hinzu.
+5. Drücke auf GitHub selbst auf Senden. Pro sendet nie etwas.
+
+- **Öffentlich:** Jeder kann eine Meldung auf GitHub lesen, und du brauchst dafür ein kostenloses Konto. Kein Konto? Tippe auf **Für Discord kopieren** und füge die kurze Zusammenfassung im [SatScan-Discord](https://discord.gg/eASY4eu7rF) ein.
+- **Was geht mit?** Versionen, deine Vertragsart, deine Batterien, die Quellen, die Einstellungen, die vom Standard abweichen, der Plan, und die Aktionen und Messwerte um diesen Moment.
+- **Was geht nie mit?** Namen, Sensornamen, Seriennummern, Adressen und Passwörter. Ein Anbieter, den du selbst getippt hast, heißt in den Angaben "eigen invoer" (eigene Eingabe).
+- **Aus einer Warnung heraus:** In den Einstellungen, Meine Installation prüfen, hat jede Zeile, die nicht in Ordnung ist, die Schaltfläche **Das melden**.
+
+Nur ein Administrator von Home Assistant kann die Angaben mitschicken. Der Bericht selbst (**Bericht öffnen**) enthält Sensornamen: lies ihn, bevor du ihn teilst. Alle Meldungen stehen auf [GitHub](https://github.com/satscan1/batterijplan-pro/issues).
 
 Fragen oder mitreden? Komm auf den [SatScan-Discord](https://discord.gg/eASY4eu7rF).
 

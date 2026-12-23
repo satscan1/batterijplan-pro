@@ -13,11 +13,11 @@ Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, ber�
 Pro schaut so weit voraus, wie die Preise bekannt sind, mit deinem erwarteten Hausverbrauch und der Solarprognose je Viertelstunde, und passt je Viertelstunde an. Für jede kWh stellt er vier Fragen:
 
 1. **Wie viel Sonne kommt?** Was die Sonne übrig hat, geht in die Batterie und deckt später dein Haus. Das ist Null am Zähler, der Ausgangspunkt. In einer Viertelstunde mit Sonnenüberschuss entlädt Pro nie.
-2. **Lohnt günstiges Nachladen für den eigenen Verbrauch?** Nur wenn der Preisunterschied größer ist als das, was beim Laden und Entladen verloren geht (der gemessene Wirkungsgrad deiner Batterien), plus 2 Cent je kWh. Was die Sonne später noch liefert, lädt Pro nicht aus dem Netz.
-3. **Lohnt Einspeisen?** Dein Haus geht vor. Pro verkauft nur die kWh, die mehr bringen als das Aufheben, nach dem Verlust und den 2 Cent.
+2. **Lohnt günstiges Nachladen für den eigenen Verbrauch?** Nur wenn der Preisunterschied größer ist als das, was beim Laden und Entladen verloren geht (der gemessene Wirkungsgrad deiner Batterien), plus 2 Cent je kWh. Lässt du den Verschleiß einrechnen, kommt er noch dazu. Was die Sonne später noch liefert, lädt Pro nicht aus dem Netz.
+3. **Lohnt Einspeisen?** Dein Haus geht vor. Pro verkauft nur die kWh, die mehr bringen als das Aufheben, nach dem Verlust, den 2 Cent und dem Verschleiß, wenn du ihn einrechnen lässt.
 4. **Bringt der Plan mehr als nur Null am Zähler?** Wenn nicht, macht Pro Null am Zähler. Der Unterschied in Euro steht im Briefing.
 
-Im Diagramm hat jede Aktion eine Farbe: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Willst du etwas nicht, schalte es unter Regeln aus.
+Im Diagramm hat jede Aktion eine Farbe: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Willst du etwas nicht, schalte es unter Einstellungen, Steuern und Regeln aus.
 
 ## Warum verkauft Pro manchmal fast den ganzen Speicher?
 
@@ -34,12 +34,24 @@ Pro rechnet so weit voraus, wie die Preise bekannt sind, und trifft diese Abwäg
 
 **Und was ist mit Null am Zähler?** Pro vergleicht seine berechnete Strategie ständig mit der Situation, in der du den Speicher nur nutzt, um deinen eigenen Verbrauch so weit wie möglich zu decken (Null am Zähler). Bringt die schlaue Strategie finanziell weniger als diese Grundstrategie, wählt Pro Null am Zähler. Dein Speicher wird also nicht einfach leer verkauft. Pro tut das nur, wenn der berechnete Ertrag höher ist als der Wert der Energie, die du für deinen eigenen Verbrauch behalten würdest.
 
+## Der Preisunterschied zum Entladen
+
+Laden oder Entladen nach Preis lohnt sich nur, wenn etwas übrig bleibt. Pro bestimmt selbst, wie viel Preisunterschied dafür nötig ist; du musst nichts einstellen. Er zählt drei Dinge zusammen:
+
+- den Verlust beim Laden und Entladen, so wie Pro ihn bei deinen eigenen Batterien misst;
+- fest 2 Cent je kWh;
+- den Betrag für Verschleiß, den du selbst einträgst, wenn du den Verschleiß einrechnen lässt. Rechnet Pro mit den gemessenen Werten von Battery Capacity Pro, zählt der Verschleiß auf andere Weise mit (siehe [unten](#verschleiß-einrechnen)).
+
+Die Werte von jetzt siehst du unter Einstellungen, Steuern und Regeln, Macht Pro selbst, **Preisunterschied zum Entladen**. Diese Zeile ist nur zum Lesen.
+
+In älteren Versionen konntest du selbst einen Preisunterschied eintragen oder Pro ihn lernen lassen. Das rechnet nicht mehr mit und steht deshalb nicht mehr auf dem Bildschirm. Die zwei Entitäten `number.batterijplan_pro_prijsverschil` und `switch.batterijplan_pro_prijsverschil_auto` bleiben in Home Assistant bestehen, damit deine eigenen Automationen keinen Fehler melden. Sie haben keine Wirkung.
+
 ## Verschleiß einrechnen
 
-Standardmäßig aus: nur der Wirkungsgrad und die 2 Cent zählen. Mit eingeschaltetem Schalter (Einstellungen, Experte, Batterie und Plan) gibt es zwei Wege:
+Standardmäßig aus: nur der Wirkungsgrad und die 2 Cent zählen. Mit eingeschaltetem Schalter (Einstellungen, Batterien, Mehr, **Verschleiß einrechnen**) gibt es zwei Wege:
 
 - **Mit Battery Capacity Pro und eingeschaltetem „Mit dem EMS verbinden“** nutzt Pro die gemessenen Werte dieser App: die Zyklen und das Alter jedes Speichers. Pro hält den Plan dann im Zyklenbudget der Garantie. Die kleinsten Gewinne fallen zuerst weg; Strom für dein Haus wird nie begrenzt. Trage in dieser App das Kaufdatum jedes Speichers ein.
-- **Ohne diese Werte** trägst du **Verschleiß je kWh** selbst ein, in Cent. Standard 0. Pro zählt den Betrag zu den 2 Cent dazu.
+- **Ohne diese Werte** trägst du den **Betrag je kWh** selbst ein, in Cent. Standard 0. Pro zählt den Betrag zu den 2 Cent dazu.
 
 Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh. Beispiel: € 1500 / 6000 / 5,12 kWh = ungefähr 5 Cent. Pro rechnet das nicht selbst aus.
 
@@ -47,12 +59,14 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 - Du kannst Speicher verschiedener Marken gemeinsam nutzen. Pro kennt je Speicher seine Leistung und Grenzen.
 - Bei wenig Bedarf arbeitet ein Speicher. Bei mehr Bedarf kommen Speicher dazu.
-- Welcher Speicher vorangeht, wechselt je Tag oder je Woche (Einstellungen, Experte, Batterien abwechseln).
-- Eine Batterie mit Temperatursensor, die wärmer wird als **Zu warm ab** (Standard 35 °C), wird entlastet: Die anderen übernehmen ihre Arbeit, bis sie unter dieser Grenze minus 5 Grad ist. Mindestens 30 Minuten zwischen zwei Wechseln. Pro liefert dadurch nie weniger.
+- Beim Entladen geht der Speicher mit der niedrigsten maximalen Leistung voran; ein größerer kommt dazu, wenn der Bedarf höher ist. Die Reihenfolge je Tag oder je Woche wechselt nur zwischen Speichern mit gleicher Leistung. Beim Laden bleibt die Reihenfolge, wie sie ist.
+- Gibt ein Speicher weniger, als Pro verlangt (kalt, fast leer oder fast voll), springt der nächste ein. Pro rechnet nur einige Minuten mit dieser niedrigeren Leistung und versucht es dann erneut, einen Speicher nach dem anderen. Bei einem langsamen Speicher wartet Pro zuerst die gelernte Reaktionszeit ab.
+- Welcher Speicher vorangeht, wechselt je Tag oder je Woche, wenn du das einschaltest (Einstellungen, Experimente, **Batterien abwechseln**).
+- Eine Batterie mit Temperatursensor, die wärmer wird als **Zu warm ab** (Einstellungen, Batterien, Mehr; Standard 35 °C), wird entlastet: Die anderen übernehmen ihre Arbeit, bis sie unter dieser Grenze minus 5 Grad ist. Mindestens 30 Minuten zwischen zwei Wechseln. Pro liefert dadurch nie weniger.
 - Solange Pro eine Batterie steuert, hält Pro ihren Steuermodus an, auch wenn sie ruht oder hält. Sonst folgt die Batterie ihrem eigenen Modus oder einem CT statt Pro.
 - Kennt Pro die Zyklen aller Speicher und können sie gleich viel Leistung liefern, geht der Speicher mit den wenigsten Zyklen öfter voran.
 - Jeder Speicher stoppt bei seinem eigenen niedrigsten und höchsten Ladestand; die anderen machen weiter.
-- Je Speicher wählst du, ob Pro ihn steuern darf.
+- Je Speicher wählst du, ob Pro ihn steuern darf (Einstellungen, Batterien).
 - In der Ansicht Messwerte zeigt die Zeichnung vier Speicher und zählt den Rest dazu.
 
 ## Welche Batterien
@@ -62,16 +76,16 @@ Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zen
 **Einen Marstek steuert Pro auf drei Wegen:**
 
 - über **Modbus TCP/IP** (ab V3, ohne zusätzliche Hardware);
-- über ein **ESP32-Board** (ESPHome, RS485);
+- über ein **ESP32-Board** (RS485);
 - über **MQTT**.
 
-**Nur auslesen:** eine Batterie, die dein Anbieter steuert, und eine Batterie, deren Integration keine Leistung setzen kann. Im Batteriefenster und auf der Kachel steht dann, dass Steuern noch nicht möglich ist und warum, ohne "Pro darf diese Batterie steuern". In einem Batteriestapel ist nur die Hauptbatterie (Master) steuerbar.
+**Nur auslesen:** eine Batterie, die dein Anbieter steuert, und eine Batterie, deren Integration keine Leistung setzen kann. Im Fenster Batterien und unter Einstellungen, Batterien steht dann, dass Steuern noch nicht möglich ist und warum; du kannst das Steuern dort nicht einschalten. In einem Batteriestapel ist nur die Hauptbatterie (Master) steuerbar.
 
 **Pro steuert die Batterien dieser Integration mit vielen Marken** mit einem Leistungs-Sollwert (Plus ist Laden, Minus ist Entladen, 0 ist Ruhe). Pro merkt sich deinen Betriebsmodus (zum Beispiel den KI-Modus oder Manual) vor dem ersten Befehl und stellt genau diesen wieder ein, wenn es die Batterie zurückgibt. Pro merkt sich nie einen Modus, den es selbst verursacht hat: ist nichts gemerkt, wählt Pro keinen.
 
 **Eine Batterie, die Pro nicht kennt:** Pro liest alle Entitäten desselben Geräts anonym aus (keine Namen, keine IDs) und macht einen Vorschlag für den Sollwert und den Betriebsmodus. Du bestätigst nur; Pro steuert nie ohne deine Bestätigung. Die Liste geht auch in "Neues Gerät melden" und in den Bericht.
 
-Sind Steuer-Entitäten in der Integration ausgeschaltet, nennt Pro die, die du einschalten musst. Bei Sigenergy darf die Integration nicht auf Nur-Lesen stehen.
+Sind Steuer-Entitäten in der Integration ausgeschaltet, nennt Pro die, die du einschalten musst, mit dem Knopf **Aktivieren** unter Einstellungen, Batterien. Bei Sigenergy darf die Integration nicht auf Nur-Lesen stehen.
 
 ## Warum steht Pro auf Schatten?
 
@@ -106,14 +120,14 @@ Pro überwacht deine Hauptsicherung je Phase, wenn dein Smart Meter jede Phase m
 - Je Phase ist der Platz: Hauptsicherung × 230 V, minus was das Haus auf dieser Phase verbraucht. Es zählt die höchste Last der letzten 10 Sekunden.
 - Batterien auf derselben Phase teilen diesen Platz nach ihrer Leistung. Ohne Messung setzt Pro keine Grenze.
 - Eine Wärmepumpe oder Ladestation zählt von selbst mit, denn sie steckt in der Messung des Smart Meters.
-- Wählst du nichts, rechnet Pro mit 25 A.
+- Die Hauptsicherung stellst du unter Einstellungen, Anschluss ein. Wählst du nichts, rechnet Pro mit 25 A.
 
-**Auf welcher Phase sitzt deine Batterie?** Wähle bei der Batterie 1, 2 oder 3 oder lass **Weiß nicht** stehen. Dann macht Pro selbst einen kurzen Testschritt: wenn er steuert, das Haus ruhig ist und der Ladestand zwischen 20 und 80 % liegt, lädt diese Batterie 30 Sekunden lang 600 W mehr und entlädt danach 30 Sekunden lang 600 W mehr (zusammen 2 Minuten mit den Pausen). Pro sieht, welche Phase mitgeht. Ohne klares Ergebnis versucht er es nach 10 Minuten erneut, höchstens 6-mal am Tag. Ein abgebrochener Testschritt zählt nicht. Solange die Phase unbekannt ist, rechnet Pro mit der am stärksten belasteten Phase und bremst nur.
+**Auf welcher Phase sitzt deine Batterie?** Wähle 1, 2 oder 3 unter Einstellungen, Anschluss, Mehr, **An welcher Phase jede Batterie hängt**, oder lass **Weiß nicht** stehen. Dann macht Pro selbst einen kurzen Testschritt: wenn er steuert, das Haus ruhig ist und der Ladestand zwischen 20 und 80 % liegt, lädt diese Batterie 30 Sekunden lang 600 W mehr und entlädt danach 30 Sekunden lang 600 W mehr (zusammen 2 Minuten mit den Pausen). Pro sieht, welche Phase mitgeht. Ohne klares Ergebnis versucht er es nach 10 Minuten erneut, höchstens 6-mal am Tag. Ein abgebrochener Testschritt zählt nicht. Solange die Phase unbekannt ist, rechnet Pro mit der am stärksten belasteten Phase und bremst nur.
 
 **Aktiv entlasten.** Kommt eine Phase über 95 % der Hauptsicherung, hören die Batterien auf dieser Phase zuerst auf zu laden und entladen dann so viel wie nötig. Bei zu viel Einspeisung geht es umgekehrt. Das geht vor dem Plan und vor der Regel bei ladendem Auto und wirkt nur bei Batterien, deren Phase bekannt ist.
 
 **Deine Installation ist Plan A, Pro ist Plan B.** Schließe Batterien an einen eigenen Stromkreis an oder stelle auf einem gemeinsamen Kreis die erlaubte Leistung ein. Das machst du in der App des Herstellers.
 
-Weiter: [04 · Wartung und Aktualisieren](04-maintenance.de.md)
+**Die Solarprognose.** Pro sucht sie selbst, in dieser Reihenfolge: der Sensor, den du gewählt hast (Einstellungen, Zähler und Solar), dann eine Solarprognose, die Pro an ihren Sensoren erkennt, dann die Solarprognose des Energie-Dashboards von Home Assistant. So findet Pro die üblichen Solarprognosen von selbst.
 
-**Die Solarprognose.** Pro sucht sie selbst, in dieser Reihenfolge: der Sensor, den du gewählt hast, dann Solcast, dann die Standard-Solarprognose von Home Assistant (das Energie-Dashboard). So werden auch Forecast.Solar und ähnliche Integrationen gefunden.
+Weiter: [04 · Wartung und Aktualisieren](04-maintenance.de.md)
