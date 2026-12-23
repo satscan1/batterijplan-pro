@@ -93,6 +93,12 @@ Pro always starts in Shadow: it calculates along and shows what it would do, but
 
 Pro can also be in Shadow after something else took over: set the switch to Steer again.
 
+## How often does Pro adjust a battery?
+
+Pro adjusts at the pace of the slowest of three: your meter, the measured reaction time of your battery, and the fastest pace that is known to be safe for your make. So Pro never writes to a battery more often than is good for it. Several batteries of different makes work together at the pace of the slowest one. Until the reaction time is measured, Pro starts at a calm pace, and with some makes it stays at every 30 seconds or every minute. A battery that only accepts a work mode is adjusted once per quarter of an hour.
+
+If the regulation swings, or if the connection keeps falling away, Pro chooses a calmer pace by itself until it has a good measurement again. A stop always goes at once. When you go over your limit for import, feed-in or a phase, Pro adjusts some brands faster than at the normal pace. Settings, Batteries, **How Pro steers it** shows the pace of your own battery, and whether its reaction time is measured or estimated.
+
 ## What does "Learning" mean?
 
 The status card has two things that learn:
@@ -101,6 +107,8 @@ The status card has two things that learn:
 - **Zero Grid**: Pro learns how tightly it keeps the grid at zero. First "measuring", then "Learning" with a verdict (fair, good, very good) and later "Tuned". Learning counts only in hours in which Zero Grid was really possible.
 
 You do not have to do anything. Tap the (i) for details.
+
+**Reaction time**. Pro measures how fast your battery follows, from normal changes in the power it asks for. Are there too few of those, then Pro does a short test at a quiet moment: three times 30 seconds to a minute with 150 W more charging or less discharging, one battery at a time. If your battery reports no usable power, Pro reads it from your grid meter. Until it is measured, Pro uses an estimate.
 
 ## Can Pro already learn before my battery is there?
 

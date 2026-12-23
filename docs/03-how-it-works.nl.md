@@ -93,6 +93,12 @@ Pro begint altijd in Schaduw: hij rekent mee en laat zien wat hij zou doen, maar
 
 Ook na een overname door iets anders kan Pro in Schaduw staan: zet de schakelaar dan opnieuw op Sturen.
 
+## Hoe vaak stuurt Pro een batterij bij?
+
+Pro stuurt bij in het tempo van de traagste van drie: je meter, de gemeten reactietijd van je batterij en het snelste tempo waarvan bekend is dat het veilig is voor jouw merk. Zo schrijft Pro nooit vaker naar een batterij dan goed is voor die batterij. Meer batterijen van verschillende merken werken samen in het tempo van de traagste. Tot de reactietijd gemeten is, begint Pro rustig, en bij sommige merken blijft het elke 30 seconden of elke minuut. Een batterij die alleen een werkmodus aanneemt, stuurt Pro één keer per kwartier bij.
+
+Schommelt het bijsturen, of valt de verbinding steeds weg? Dan kiest Pro zelf een rustiger tempo, tot er weer een goede meting is. Een stop gaat altijd meteen door. Kom je boven je grens voor afname, teruglevering of een fase, dan stuurt Pro bij sommige merken sneller bij dan in het gewone tempo. Bij Instellingen, Batterijen, **Hoe Pro hem aanstuurt** zie je het tempo van je eigen batterij, en of de reactietijd gemeten of geschat is.
+
 ## Wat betekent "Lerend"?
 
 Op de statuskaart staan twee dingen die leren:
@@ -101,6 +107,8 @@ Op de statuskaart staan twee dingen die leren:
 - **Nul op de Meter**: Pro leert hoe strak hij het net op nul houdt. Eerst "aan het meten", dan "Lerend" met een oordeel (redelijk, goed, zeer goed) en later "Afgesteld". Leren telt alleen in uren waarin Nul op de Meter echt kon.
 
 Je hoeft niets te doen. Tik op de (i) voor de details.
+
+**Reactietijd**. Pro meet hoe snel je batterij volgt, aan gewone veranderingen van het gevraagde vermogen. Zijn dat er te weinig, dan doet Pro op een rustig moment een korte proef: drie keer 30 seconden tot een minuut met 150 W meer laden of minder ontladen, steeds één batterij tegelijk. Geeft je batterij geen bruikbaar vermogen, dan leest Pro het af aan je netmeter. Tot hij gemeten is, rekent Pro met een schatting.
 
 ## Kan Pro al leren voordat mijn batterij er is?
 

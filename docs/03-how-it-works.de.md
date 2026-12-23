@@ -93,6 +93,12 @@ Pro beginnt immer im Schatten: er rechnet mit und zeigt, was er tun würde, steu
 
 Pro kann auch im Schatten stehen, nachdem etwas anderes übernommen hat: stelle den Schalter dann erneut auf Steuern.
 
+## Wie oft steuert Pro eine Batterie nach?
+
+Pro steuert im Tempo des Langsamsten von dreien nach: dein Zähler, die gemessene Reaktionszeit deiner Batterie und das schnellste Tempo, das für deine Marke als sicher bekannt ist. So schreibt Pro nie öfter an eine Batterie, als gut für sie ist. Mehrere Batterien verschiedener Marken arbeiten zusammen im Tempo der langsamsten. Bis die Reaktionszeit gemessen ist, beginnt Pro ruhig, und bei manchen Marken bleibt es bei alle 30 Sekunden oder jede Minute. Eine Batterie, die nur einen Arbeitsmodus annimmt, steuert Pro einmal pro Viertelstunde nach.
+
+Schwingt die Regelung, oder fällt die Verbindung immer wieder weg? Dann wählt Pro selbst ein ruhigeres Tempo, bis es wieder eine gute Messung gibt. Ein Stopp geht immer sofort durch. Überschreitest du deine Grenze für Bezug, Einspeisung oder eine Phase, steuert Pro manche Marken schneller nach als im normalen Tempo. Bei Einstellungen, Batterien, **Wie Pro sie steuert** siehst du das Tempo deiner eigenen Batterie, und ob die Reaktionszeit gemessen oder geschätzt ist.
+
 ## Was bedeutet „Lernend“?
 
 Auf der Statuskarte lernen zwei Dinge:
@@ -101,6 +107,8 @@ Auf der Statuskarte lernen zwei Dinge:
 - **Null am Zähler**: Pro lernt, wie straff er das Netz bei null hält. Zuerst „misst noch“, dann „Lernend“ mit einem Urteil (ordentlich, gut, sehr gut) und später „Abgestimmt“. Lernen zählt nur in Stunden, in denen Null am Zähler wirklich möglich war.
 
 Du musst nichts tun. Tippe auf das (i) für die Einzelheiten.
+
+**Reaktionszeit**. Pro misst, wie schnell deine Batterie folgt, an normalen Änderungen der angeforderten Leistung. Gibt es davon zu wenige, macht Pro in einem ruhigen Moment einen kurzen Test: dreimal 30 Sekunden bis eine Minute mit 150 W mehr Laden oder weniger Entladen, immer nur eine Batterie. Meldet deine Batterie keine brauchbare Leistung, liest Pro sie an deinem Netzzähler ab. Bis sie gemessen ist, rechnet Pro mit einer Schätzung.
 
 ## Kann Pro schon lernen, bevor meine Batterie da ist?
 
