@@ -9,7 +9,7 @@
 
 ## Wartungsladung
 
-Eine Batterie bleibt am besten in Form, wenn sie ab und zu ganz voll wird. Unter Einstellungen, Batterien, Mehr, **Wartungsladung** wählst du: aus (Standard) oder alle 1, 2, 3 oder 4 Wochen. War die Batterie in dieser Zeit nicht bei 100 %, plant Pro eine volle Ladung. Mit Solaranlage ist das am Tag mit der wenigsten Sonne in der Prognose; ohne Solaranlage bei einem dynamischen Vertrag in den günstigsten Viertelstunden und bei einem festen Vertrag nachts. Wann die Batterie zuletzt voll war, kommt von Pro selbst oder von Battery Capacity Pro, wenn er da ist. Das Briefing sagt, wann die Ladung geplant ist.
+Eine Batterie bleibt am besten in Form, wenn sie ab und zu ganz voll wird. Unter Einstellungen, Batterien, Mehr, **Wartungsladung** wählst du: aus (Standard) oder alle 1, 2, 3 oder 4 Wochen. War die Batterie in dieser Zeit nicht bei 100 %, plant Pro eine volle Ladung. Pro wählt dafür den günstigsten Zeitpunkt: mit der Sonne, aus dem Netz oder beidem. Dabei berücksichtigt er, was dein Haus selbst braucht. Wann die Batterie zuletzt voll war, kommt von Pro selbst oder von Battery Capacity Pro, wenn er da ist. Das Briefing sagt, wann die Ladung geplant ist.
 
 ## Aktualisieren
 

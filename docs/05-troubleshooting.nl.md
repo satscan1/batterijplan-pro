@@ -70,6 +70,14 @@ De briefing op het hoofdscherm en het rapport laten zien wat Pro doet.
 
 Laden van het net loont alleen als opslaan en later gebruiken goedkoper is dan op dat latere moment inkopen. Het speelt vooral bij een dynamisch contract. Controleer ook of **Laden van het net** aan staat (Instellingen, Sturen en regels).
 
+## Mijn batterij komt in de winter nooit vol
+
+Zet de **Onderhoudslading** aan bij Instellingen, Batterijen, Meer. Je kiest elke 1, 2, 3 of 4 weken; standaard staat hij uit. Is de batterij in die tijd niet helemaal vol geweest, dan plant Pro één volle lading in. Pro kiest daarvoor het goedkoopste moment: met de zon, van het net, of allebei. Hij rekent mee wat je huis zelf nodig heeft.
+
+Zet de **hoogste lading** van je batterij op 100 %, anders wordt hij niet echt vol.
+
+Zegt Battery Capacity Pro dat de SOC-meter ernaast zit? Laat de batterij dan eerst één keer leeglopen tot de laagste lading en daarna helemaal vol worden.
+
 ## Ik zie een rode melding
 
 - **Sturen** in rood: geen fout. Pro stuurt de batterijen.

@@ -70,6 +70,14 @@ The briefing on the main screen and the report show what Pro does.
 
 Charging from the grid only pays when storing and using later is cheaper than buying at that later moment. It matters mainly with a dynamic contract. Also check that **Charge from the grid** is on (Settings, Control and rules).
 
+## My battery never gets full in winter
+
+Switch on the **Maintenance charge** under Settings, Batteries, More. You choose every 1, 2, 3 or 4 weeks; it is off by default. If the battery was not completely full during that time, Pro plans one full charge. Pro picks the cheapest moment for this: with the sun, from the grid, or both. It takes into account what your house needs itself.
+
+Set the **highest charge** of your battery to 100 %, otherwise it does not really get full.
+
+Does Battery Capacity Pro say the SOC meter is off? Let the battery run down to the lowest charge once first, and then let it get completely full.
+
 ## I see a red message
 
 - **Steer** in red: not an error. Pro controls the batteries.

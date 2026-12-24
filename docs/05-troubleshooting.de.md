@@ -70,6 +70,14 @@ Das Briefing in der Hauptansicht und der Bericht zeigen, was Pro tut.
 
 Laden aus dem Netz lohnt nur, wenn Speichern und späteres Nutzen günstiger ist als der Einkauf zu diesem späteren Zeitpunkt. Es spielt vor allem bei einem dynamischen Vertrag eine Rolle. Prüfe auch, ob **Laden aus dem Netz** eingeschaltet ist (Einstellungen, Steuern und Regeln).
 
+## Meine Batterie wird im Winter nie voll
+
+Schalte die **Wartungsladung** ein unter Einstellungen, Batterien, Mehr. Du wählst alle 1, 2, 3 oder 4 Wochen; standardmäßig ist sie aus. War die Batterie in dieser Zeit nicht ganz voll, plant Pro eine volle Ladung. Pro wählt dafür den günstigsten Zeitpunkt: mit der Sonne, aus dem Netz oder beidem. Dabei berücksichtigt er, was dein Haus selbst braucht.
+
+Stelle den **höchsten Ladestand** deiner Batterie auf 100 %, sonst wird sie nicht wirklich voll.
+
+Meldet Battery Capacity Pro, dass die SOC-Anzeige danebenliegt? Lass die Batterie dann zuerst einmal bis zum niedrigsten Ladestand leer laufen und danach ganz voll werden.
+
 ## Ich sehe eine rote Meldung
 
 - **Steuern** in Rot: kein Fehler. Pro steuert die Batterien.
