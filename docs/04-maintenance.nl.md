@@ -21,7 +21,7 @@ Werk Pro bij via de Marketplace en herstart daarna Home Assistant.
 - Zie je **"Nieuwe versie — tik om te verversen"**: tik erop; de pagina laadt dan opnieuw.
 - Na een wijziging van **instellingen** is geen herstart nodig. Bij een andere bron of batterij laadt Pro zichzelf opnieuw.
 
-Na een herstart onthoudt Pro Schaduw of Sturen. Bij Sturen wacht hij tot Home Assistant gestart is en de controles kloppen. Was Pro uitgestapt en wachtte hij op de schakelaar, dan begint hij in Schaduw. De grafiek van de laatste minuten begint opnieuw.
+Na een herstart onthoudt Pro Schaduw of Sturen. Bij Sturen wacht hij tot Home Assistant gestart is en de controles kloppen. Was Pro gestopt met sturen en wachtte hij op de schakelaar, dan begint hij in Schaduw. De grafiek van de laatste minuten begint opnieuw.
 
 ## Back-up
 

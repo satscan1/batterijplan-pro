@@ -86,7 +86,7 @@ Does Battery Capacity Pro say the SOC meter is off? Let the battery run down to 
 - **EMS coupling** in red: the coupling is on, but nothing is shared because of errors. Check the other app or switch the coupling off.
 - A red Home Assistant card saying an element does not exist, right after installing or updating: restart Home Assistant and refresh the browser (on a phone: close the app and open it again).
 
-Orange **Steering blocked** means something else is steering the battery or Pro is still starting. Switch the other control off. When Pro stepped out while steering, it starts again by itself after 30 quiet minutes, at most once a day; after that you set the switch to Steer yourself.
+Orange **Steering blocked** means something else is steering the battery or Pro is still starting. Switch the other control off. If Pro stopped steering because of it, it starts again by itself after 30 quiet minutes, at most once a day; after that you set the switch to Steer yourself.
 
 ## I see ‘Configuration error’ instead of the cards
 

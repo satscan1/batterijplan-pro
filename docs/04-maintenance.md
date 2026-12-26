@@ -21,7 +21,7 @@ Update Pro via the Marketplace and then restart Home Assistant.
 - When you see **"New version — tap to refresh"**: tap it; the page loads again.
 - After changing **settings** no restart is needed. With another source or battery Pro reloads itself.
 
-After a restart Pro remembers Shadow or Steer. In Steer it waits until Home Assistant has started and the checks are fine. When Pro had stepped out and was waiting for the switch, it starts in Shadow. The chart of the last minutes starts again.
+After a restart Pro remembers Shadow or Steer. In Steer it waits until Home Assistant has started and the checks are fine. When Pro had stopped steering and was waiting for the switch, it starts in Shadow. The chart of the last minutes starts again.
 
 ## Back-up
 

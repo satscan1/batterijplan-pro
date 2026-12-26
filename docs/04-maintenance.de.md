@@ -21,7 +21,7 @@ Aktualisiere Pro über den Marketplace und starte danach Home Assistant neu.
 - Siehst du **„Neue Version — zum Aktualisieren tippen“**: tippe darauf; die Seite lädt neu.
 - Nach einer Änderung der **Einstellungen** ist kein Neustart nötig. Bei einer anderen Quelle oder Batterie lädt Pro sich selbst neu.
 
-Nach einem Neustart merkt sich Pro Schatten oder Steuern. Bei Steuern wartet er, bis Home Assistant gestartet ist und die Prüfungen stimmen. War Pro ausgestiegen und wartete auf den Schalter, beginnt er im Schatten. Das Diagramm der letzten Minuten beginnt neu.
+Nach einem Neustart merkt sich Pro Schatten oder Steuern. Bei Steuern wartet er, bis Home Assistant gestartet ist und die Prüfungen stimmen. Hatte Pro mit dem Steuern aufgehört und auf den Schalter gewartet, beginnt er im Schatten. Das Diagramm der letzten Minuten beginnt neu.
 
 ## Sicherung
 
