@@ -137,9 +137,10 @@ Details and what you need: [01 · Installation](docs/01-installation.md).
 | [02 · The screen](docs/02-screen.md) | What every screen shows and what you do |
 | [03 · How it works](docs/03-how-it-works.md) | The plan, wear, several batteries, learning, safety |
 | [04 · Maintenance and updating](docs/04-maintenance.md) | Updating, restarting, back-up, removing |
-| [05 · Troubleshooting](docs/05-troubleshooting.md) | Why Pro does not do something, red messages, reporting |
+| [05 · Troubleshooting](docs/05-troubleshooting.md) | When something goes wrong, red messages, reporting |
 | [06 · Contracts](docs/06-contracts.md) | Dynamic, fixed, countries and Flanders |
 | [07 · Working with other SatScan apps via the EMS](docs/07-ems.md) | The EMS switch, EV-Control Pro and Battery Capacity Pro |
+| [08 · Frequently asked questions](docs/08-faq.md) | Net metering, charging and discharging, batteries and meters |
 | [Roadmap](ROADMAP.md) | What is planned |
 
 ## Status

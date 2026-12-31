@@ -28,7 +28,7 @@ When you choose your supplier, the profile sets every part of the contract to th
 
 Up to and including 31-12-2026 net metering (in Dutch: salderen) gives the energy tax back on what you feed in, up to your own consumption. From 1-1-2027 that ends. Your supplier then pays at least 50 percent of the bare supply tariff (the price without energy tax and VAT) until 2030. Using what you generate yourself earns more from then on. Pro calculates every quarter with the rules of that day, also in a plan over New Year. With a fixed contract, check whether your feed-in price changes in 2027 and adjust it under **Contract and prices**.
 
-What exactly you get back and what Pro does with it, with examples, is in [05 · Troubleshooting](05-troubleshooting.md#net-metering-has-ended-in-the-netherlands-what-do-i-still-get-back-and-what-does-pro-do-with-that).
+What exactly you get back and what Pro does with it, with examples, is in [08 · Frequently asked questions](08-faq.md#net-metering-has-ended-in-the-netherlands-what-do-i-still-get-back-and-what-does-pro-do-with-that).
 
 ## Fixed contract
 

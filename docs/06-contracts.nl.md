@@ -28,7 +28,7 @@ Kies je je leverancier, dan zet het profiel alle onderdelen van het contract in 
 
 Tot en met 31-12-2026 krijg je bij salderen de energiebelasting terug over wat je teruglevert, tot je eigen verbruik. Vanaf 1-1-2027 kan dat niet meer. Je leverancier vergoedt dan tot 2030 minstens 50 procent van het kale leveringstarief (de prijs zonder energiebelasting en btw). Zelf gebruiken wat je opwekt levert daarna dus meer op. Pro rekent per kwartier met de regels van die dag, ook in een plan over de jaarwisseling. Heb je een vast contract, kijk dan na of je terugleverprijs in 2027 anders wordt en pas hem aan bij **Contract en prijzen**.
 
-Wat je precies terugkrijgt en wat Pro daarmee doet, met voorbeelden, staat in [05 · Problemen oplossen](05-troubleshooting.nl.md#salderen-is-gestopt-wat-krijg-ik-nog-terug-en-wat-doet-pro-daarmee).
+Wat je precies terugkrijgt en wat Pro daarmee doet, met voorbeelden, staat in [08 · Veelgestelde vragen](08-faq.nl.md#salderen-is-gestopt-wat-krijg-ik-nog-terug-en-wat-doet-pro-daarmee).
 
 ## Vast contract
 

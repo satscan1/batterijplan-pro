@@ -137,9 +137,10 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 | [02 · Die Ansichten](docs/02-screen.de.md) | Was jede Ansicht zeigt und was du tust |
 | [03 · So funktioniert es](docs/03-how-it-works.de.md) | Der Plan, Verschleiß, mehrere Speicher, Lernen, Sicherheit |
 | [04 · Wartung und Aktualisieren](docs/04-maintenance.de.md) | Aktualisieren, neu starten, Sicherung, entfernen |
-| [05 · Probleme lösen](docs/05-troubleshooting.de.md) | Warum Pro etwas nicht tut, rote Meldungen, melden |
+| [05 · Probleme lösen](docs/05-troubleshooting.de.md) | Wenn etwas schiefläuft, rote Meldungen, melden |
 | [06 · Verträge](docs/06-contracts.de.md) | Dynamisch, fest, Länder und Flandern |
 | [07 · Zusammenarbeit mit anderen SatScan-Apps über das EMS](docs/07-ems.de.md) | Der EMS-Schalter, EV-Control Pro und Battery Capacity Pro |
+| [08 · Häufige Fragen](docs/08-faq.de.md) | Saldierung, Laden und Entladen, Batterien und Zähler |
 | [Roadmap](ROADMAP.md) | Was geplant ist (Englisch) |
 
 ## Status

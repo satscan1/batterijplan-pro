@@ -137,9 +137,10 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 | [02 · Het scherm](docs/02-screen.nl.md) | Wat elk scherm laat zien en wat je doet |
 | [03 · Hoe het werkt](docs/03-how-it-works.nl.md) | Het plan, slijtage, meer batterijen, leren, veiligheid |
 | [04 · Onderhoud en bijwerken](docs/04-maintenance.nl.md) | Bijwerken, herstarten, back-up, verwijderen |
-| [05 · Problemen oplossen](docs/05-troubleshooting.nl.md) | Waarom Pro iets niet doet, rode meldingen, melden |
+| [05 · Problemen oplossen](docs/05-troubleshooting.nl.md) | Als er iets misgaat, rode meldingen, melden |
 | [06 · Contracten](docs/06-contracts.nl.md) | Dynamisch, vast, landen en Vlaanderen |
 | [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, EV-Control Pro en Battery Capacity Pro |
+| [08 · Veelgestelde vragen](docs/08-faq.nl.md) | Salderen, laden en ontladen, batterijen en meters |
 | [Roadmap](ROADMAP.md) | Wat er op de planning staat (Engels) |
 
 ## Status

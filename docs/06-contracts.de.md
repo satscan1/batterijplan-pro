@@ -28,7 +28,7 @@ Wählst du deinen Lieferanten, setzt das Profil alle Teile des Vertrags auf einm
 
 Bis einschließlich 31.12.2026 bekommst du bei der Saldierung (niederländisch: salderen) die Energiesteuer auf deine Einspeisung zurück, bis zu deinem eigenen Verbrauch. Ab dem 1.1.2027 geht das nicht mehr. Dein Lieferant vergütet dann bis 2030 mindestens 50 Prozent des reinen Liefertarifs (der Preis ohne Energiesteuer und MwSt.). Selbst zu verbrauchen, was du erzeugst, bringt ab dann mehr. Pro rechnet jede Viertelstunde mit den Regeln dieses Tages, auch in einem Plan über den Jahreswechsel. Hast du einen festen Vertrag, prüfe, ob dein Einspeisepreis 2027 anders wird, und passe ihn unter **Vertrag und Preise** an.
 
-Was du genau zurückbekommst und was Pro damit macht, mit Beispielen, steht in [05 · Probleme lösen](05-troubleshooting.de.md#die-saldierung-in-den-niederlanden-ist-beendet-was-bekomme-ich-noch-zurück-und-was-macht-pro-damit).
+Was du genau zurückbekommst und was Pro damit macht, mit Beispielen, steht in [08 · Häufige Fragen](08-faq.de.md#die-saldierung-in-den-niederlanden-ist-beendet-was-bekomme-ich-noch-zurück-und-was-macht-pro-damit).
 
 ## Fester Vertrag
 
