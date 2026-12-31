@@ -14,6 +14,20 @@ Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Vo
 
 <p align="center"><img src="docs/infographic-de.webp" width="100%" alt="Batterijplan Pro in zehn Punkten"></p>
 
+## Was Batterijplan Pro tut
+
+- **Null am Zähler.** Hält den Zähler so nah wie möglich bei null: Sonne speichern und das Haus aus dem Speicher versorgen.
+- **Klug laden und entladen.** Macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, passt ihn bei Bedarf je Viertelstunde an und weicht von Null am Zähler ab, wenn das nach dem Verlust des Speichers mehr bringt.
+- **Lernt deinen Verbrauch.** Je Tagesstunde, und danach laufend weiter.
+- **Verschleiß einrechnen.** Mit den gemessenen Werten von Battery Capacity Pro oder mit einem Betrag je kWh, den du selbst einträgst.
+- **Auto und Spitze.** Der Speicher entlädt nicht in dein Auto, solange es lädt; in Flandern hält Pro deine Monatsspitze niedrig (Peak Shaving) für den Kapazitätstarif.
+- **Zeigt, was es bringt.** Je Tag, Woche, Monat, Quartal und Jahr, zusätzlich zu Null am Zähler.
+- **Bericht und Meldungen.** Eine Berichtsseite und Meldungen auf dein Telefon, wenn etwas nicht stimmt.
+- **Überwacht deine Sicherung.** Je Phase, und entlastet eine Phase, die zu voll zu werden droht.
+- **Mehrere Marken gemeinsam.**
+- **Beginnt sicher.** Zuerst Schatten; steuern tut Pro erst nach deiner Wahl und je Speicher nach deiner Bestätigung.
+- **Mit anderen SatScan-Apps.** Über das EMS mit EV-Control Pro und Battery Capacity Pro. Ohne diese Apps arbeitet Pro völlig selbstständig.
+
 <p align="center"><img src="docs/screenshots/de/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: die Hauptansicht mit Nummern"></p>
 
 Die Beträge im Bild sind Beispielwerte.
@@ -32,20 +46,6 @@ Die Beträge im Bild sind Beispielwerte.
 12. **Balken je Viertelstunde**: was Pro tut.
 
 Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
-
-## Was Batterijplan Pro tut
-
-- **Null am Zähler.** Hält den Zähler so nah wie möglich bei null: Sonne speichern und das Haus aus dem Speicher versorgen.
-- **Klug laden und entladen.** Macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, passt ihn bei Bedarf je Viertelstunde an und weicht von Null am Zähler ab, wenn das nach dem Verlust des Speichers mehr bringt.
-- **Lernt deinen Verbrauch.** Je Tagesstunde, und danach laufend weiter.
-- **Verschleiß einrechnen.** Mit den gemessenen Werten von Battery Capacity Pro oder mit einem Betrag je kWh, den du selbst einträgst.
-- **Auto und Spitze.** Der Speicher entlädt nicht in dein Auto, solange es lädt; in Flandern hält Pro deine Monatsspitze niedrig (Peak Shaving) für den Kapazitätstarif.
-- **Zeigt, was es bringt.** Je Tag, Woche, Monat, Quartal und Jahr, zusätzlich zu Null am Zähler.
-- **Bericht und Meldungen.** Eine Berichtsseite und Meldungen auf dein Telefon, wenn etwas nicht stimmt.
-- **Überwacht deine Sicherung.** Je Phase, und entlastet eine Phase, die zu voll zu werden droht.
-- **Mehrere Marken gemeinsam.**
-- **Beginnt sicher.** Zuerst Schatten; steuern tut Pro erst nach deiner Wahl und je Speicher nach deiner Bestätigung.
-- **Mit anderen SatScan-Apps.** Über das EMS mit EV-Control Pro und Battery Capacity Pro. Ohne diese Apps arbeitet Pro völlig selbstständig.
 
 **Weitere Ansichten**
 

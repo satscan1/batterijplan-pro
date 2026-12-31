@@ -14,6 +14,20 @@ Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the 
 
 <p align="center"><img src="docs/infographic-en.webp" width="100%" alt="Batterijplan Pro in ten points"></p>
 
+## What it does
+
+- **Zero Grid.** Keeps the meter as close to zero as possible: store solar and feed your house from the battery.
+- **Smart charging and discharging.** Makes a plan as far ahead as the energy prices are known, adjusts it per quarter of an hour when needed, and leaves Zero Grid when that brings more, after the loss of the battery.
+- **Learns your use.** Per hour of the day, and then keeps learning.
+- **Include wear.** With the measured values of Battery Capacity Pro, or with an amount per kWh you fill in yourself.
+- **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro keeps your monthly peak low (peak shaving) for the capacity tariff.
+- **Shows what it earns.** Per day, week, month, quarter and year, on top of Zero Grid.
+- **Report and notifications.** A report page and messages on your phone when something is wrong.
+- **Guards your fuse.** Per phase, and relieves a phase that threatens to get too full.
+- **Several brands side by side.**
+- **Starts safely.** Shadow first; Pro steers only after your choice, and per battery after your confirmation.
+- **Together with other SatScan apps.** Via the EMS with EV-Control Pro and Battery Capacity Pro. Without those apps Pro works entirely on its own.
+
 <p align="center"><img src="docs/screenshots/en/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: the main screen with numbers"></p>
 
 The amounts in the picture are sample figures.
@@ -32,20 +46,6 @@ The amounts in the picture are sample figures.
 12. **Bar per quarter**: what Pro does.
 
 Each screen is explained in [02 · The screen](docs/02-screen.md).
-
-## What it does
-
-- **Zero Grid.** Keeps the meter as close to zero as possible: store solar and feed your house from the battery.
-- **Smart charging and discharging.** Makes a plan as far ahead as the energy prices are known, adjusts it per quarter of an hour when needed, and leaves Zero Grid when that brings more, after the loss of the battery.
-- **Learns your use.** Per hour of the day, and then keeps learning.
-- **Include wear.** With the measured values of Battery Capacity Pro, or with an amount per kWh you fill in yourself.
-- **Car and peak.** The battery does not discharge into your car while it charges; in Flanders Pro keeps your monthly peak low (peak shaving) for the capacity tariff.
-- **Shows what it earns.** Per day, week, month, quarter and year, on top of Zero Grid.
-- **Report and notifications.** A report page and messages on your phone when something is wrong.
-- **Guards your fuse.** Per phase, and relieves a phase that threatens to get too full.
-- **Several brands side by side.**
-- **Starts safely.** Shadow first; Pro steers only after your choice, and per battery after your confirmation.
-- **Together with other SatScan apps.** Via the EMS with EV-Control Pro and Battery Capacity Pro. Without those apps Pro works entirely on its own.
 
 **Other screens**
 

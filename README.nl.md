@@ -14,6 +14,20 @@ Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als 
 
 <p align="center"><img src="docs/infographic-nl.webp" width="100%" alt="Batterijplan Pro in tien punten"></p>
 
+## Wat Batterijplan Pro doet
+
+- **Nul op de Meter.** Houdt de meter zo dicht mogelijk bij nul: zon opslaan en je huis voeden uit de batterij.
+- **Slim laden en ontladen.** Maakt een plan zo ver vooruit als de energieprijzen bekend zijn, stuurt dat zo nodig per kwartier bij, en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
+- **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
+- **Slijtage meerekenen.** Met de gemeten waarden van Battery Capacity Pro, of met een bedrag per kWh dat je zelf invult.
+- **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen houdt Pro je maandpiek laag (peak shaving) voor het capaciteitstarief.
+- **Laat zien wat het oplevert.** Per dag, week, maand, kwartaal en jaar, bovenop Nul op de Meter.
+- **Rapport en meldingen.** Een rapportpagina en meldingen op je telefoon als iets niet klopt.
+- **Bewaakt je zekering.** Per fase, en ontlast een fase die te vol dreigt te raken.
+- **Meer merken door elkaar.**
+- **Begint veilig.** Eerst Schaduw; sturen doet Pro pas na jouw keuze en per batterij na jouw bevestiging.
+- **Samen met andere SatScan-apps.** Via EMS met EV-Control Pro en Battery Capacity Pro. Zonder die apps werkt Pro volledig zelfstandig.
+
 <p align="center"><img src="docs/screenshots/nl/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: het hoofdscherm met nummers"></p>
 
 De bedragen in het plaatje zijn voorbeeldcijfers.
@@ -32,20 +46,6 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 12. **Balk per kwartier**: wat Pro doet.
 
 De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
-
-## Wat Batterijplan Pro doet
-
-- **Nul op de Meter.** Houdt de meter zo dicht mogelijk bij nul: zon opslaan en je huis voeden uit de batterij.
-- **Slim laden en ontladen.** Maakt een plan zo ver vooruit als de energieprijzen bekend zijn, stuurt dat zo nodig per kwartier bij, en wijkt van Nul op de Meter af als dat meer oplevert, na het verlies van de batterij.
-- **Leert je verbruik.** Per uur van de dag, en daarna doorlopend verder.
-- **Slijtage meerekenen.** Met de gemeten waarden van Battery Capacity Pro, of met een bedrag per kWh dat je zelf invult.
-- **Auto en piek.** De batterij ontlaadt niet in je auto zolang die laadt; in Vlaanderen houdt Pro je maandpiek laag (peak shaving) voor het capaciteitstarief.
-- **Laat zien wat het oplevert.** Per dag, week, maand, kwartaal en jaar, bovenop Nul op de Meter.
-- **Rapport en meldingen.** Een rapportpagina en meldingen op je telefoon als iets niet klopt.
-- **Bewaakt je zekering.** Per fase, en ontlast een fase die te vol dreigt te raken.
-- **Meer merken door elkaar.**
-- **Begint veilig.** Eerst Schaduw; sturen doet Pro pas na jouw keuze en per batterij na jouw bevestiging.
-- **Samen met andere SatScan-apps.** Via EMS met EV-Control Pro en Battery Capacity Pro. Zonder die apps werkt Pro volledig zelfstandig.
 
 **Andere schermen**
 
