@@ -1,9 +1,9 @@
-"""Check of the feed-in price .
+"""Check of the feed-in price (no Home Assistant imports).
 
 Some suppliers publish the feed-in price of this moment in a sensor of their own (the ending of the key is ``current_return_price``). Pro compares it with its own calculation for the same
 quarter and tells when the difference stays. Nothing is replaced: Pro keeps calculating with its own price; this only says that the contract settings may not match the real price.
 
-The supplier shows its price without VAT and without the energy tax back. Up to and including 31-12-2026 Pro's own price holds both while saldering counts, so both are taken off
+(E4) The supplier shows its price without VAT and without the energy tax back. Up to and including 31-12-2026 Pro's own price holds both while saldering counts, so both are taken off
 before the two are compared (``engine.saldering_nu``). From 1-1-2027 Pro calculates without VAT too: nothing is taken off. The Zonneplan integration has this sensor since 2026.12.0 and has always shown it without VAT;
 older versions do not have the sensor, so there is nothing to tell apart.
 """

@@ -1,10 +1,10 @@
-"""De Engelse en Duitse tekst van de tegels : dezelfde nieuwe opbouw als het Nederlandse scherm, in drie talen.
+"""De Engelse en Duitse tekst van de tegels: dezelfde nieuwe opbouw als het Nederlandse scherm, in drie talen.
 
 De tekst van de tegels staat in ``tegels.py`` in het Nederlands. Wat daar uit de vertaalbestanden (``translations/*.json``) en uit de tekst van ``dashboard.py`` komt (namen van instellingen,
 tabbladen, onderdelen, uitleg) is al vertaald; dit bestand vertaalt de rest: wat alleen in ``tegels.py``, ``contractmodel.py`` en ``leveranciers.py`` staat. De sleutel is steeds de Nederlandse tekst
 zoals die in de code staat. Woorden zijn die van de bestaande vertalingen (Teruglevering = feed-in = Einspeisung, Toeslag = add-on = Zuschlag, Nettarief = network tariff = Netzentgelt,
 Meldingen = Notifications = Benachrichtigungen, Batterijen afwisselen = Alternate batteries = Batterien abwechseln, Nul op de Meter = Zero on the Meter = Null am Zähler).
-Wat hier niet staat blijft zoals het is (de namen van leveranciers en de namen van de batterijen zijn dezelfde in elke taal); de test ``test_pro_tegels_talen.py`` controleert dat er geen Nederlandse
+Wat hier niet staat blijft zoals het is (de namen van leveranciers en de namen van de batterijen zijn dezelfde in elke taal); er hoort geen Nederlandse
 tegeltekst overblijft.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Batterij", "Battery", "Batterie"),
     ("Batterijprofielen", "Battery profiles", "Batterieprofile"),
     ("Meldingen", "Notifications", "Benachrichtigungen"),
-    ("Aansluiten op EMS", "Connect to the EMS", "Mit dem EMS verbinden"),
+    ("Aansluiten op EMS", "Connect to EMS", "Mit dem EMS verbinden"),
     ("Batterij, regels en back-up", "Battery, rules and back-up", "Batterie, Regeln und Sicherung"),
     ("Batterijen afwisselen", "Alternate batteries", "Batterien abwechseln"),
     ("Contractmodel", "Contract model", "Vertragsmodell"),
@@ -82,9 +82,9 @@ _REGELS: tuple[tuple[str, str, str], ...] = (
     ("Per batterij zie je welk type Pro herkent, of Pro hem bedient of alleen meekijkt, en hoe snel hij reageert. Een snelle batterij houdt je meter elke seconde bij nul, een trage alleen gemiddeld over een kwartier. Weet Pro iets niet, dan staat er onbekend. Vul het dan zelf in; Pro verzint nooit een getal. Staat je batterij er niet bij, voeg hem dan toe onder Meer, bij Batterijen toevoegen of weghalen",
      "For each battery you see which type Pro recognises, whether Pro controls it or only watches, and how fast it reacts. A fast battery keeps your meter at zero every second, a slow one only on average over a quarter. If Pro does not know something, it says unknown. Fill it in yourself then; Pro never makes up a number. If your battery is not listed, add it under More, at Add or remove batteries",
      "Je Batterie siehst du, welchen Typ Pro erkennt, ob Pro sie bedient oder nur mitschaut, und wie schnell sie reagiert. Eine schnelle Batterie hält deinen Zähler jede Sekunde bei null, eine langsame nur im Mittel über eine Viertelstunde. Weiß Pro etwas nicht, steht dort unbekannt. Trage es dann selbst ein; Pro erfindet nie eine Zahl. Fehlt deine Batterie, füge sie unter Mehr hinzu, bei Batterien hinzufügen oder wegnehmen"),
-    (", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)",
-     ", and under Simulation Pro imitates batteries to show what it would write. In the simulation nothing is ever sent to a battery. (job G, demo board only)",
-     ", und unter Simulation ahmt Pro Batterien nach, um zu zeigen, was es schreiben würde. In der Simulation wird nie etwas an eine Batterie gesendet. (Auftrag G, nur Demoboard)"),
+    (", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd.",
+     ", and under Simulation Pro imitates batteries to show what it would write. In the simulation nothing is ever sent to a battery.",
+     ", und unter Simulation ahmt Pro Batterien nach, um zu zeigen, was es schreiben würde. In der Simulation wird nie etwas an eine Batterie gesendet."),
     ("Pro stuurt een bericht naar je telefoon als er iets mis is, bijvoorbeeld als een batterij of je stroommeter niet meer antwoordt. Je kunt ook elke dag een korte samenvatting krijgen, op een tijd die jij kiest. Elke soort zet je apart aan of uit.\n\nBij een storing krijg je één bericht, en nog een als het weer goed is. Tik je erop, dan opent het juiste venster. Kies je geen telefoon, dan stuurt Pro niets.",
      "Pro sends a message to your phone when something is wrong, for example when a battery or your electricity meter no longer answers. You can also get a short summary every day, at a time you choose. You switch each kind on or off separately.\n\nWith a fault you get one message, and another when it is fine again. Tap on it and the right window opens. If you choose no phone, Pro sends nothing.",
      "Pro schickt eine Nachricht an dein Telefon, wenn etwas nicht stimmt, zum Beispiel wenn eine Batterie oder dein Stromzähler nicht mehr antwortet. Du kannst auch jeden Tag eine kurze Zusammenfassung bekommen, zu einer Zeit, die du wählst. Jede Art schaltest du einzeln ein oder aus.\n\nBei einer Störung bekommst du eine Nachricht, und noch eine, wenn es wieder gut ist. Tippst du darauf, öffnet sich das richtige Fenster. Wählst du kein Telefon, schickt Pro nichts."),

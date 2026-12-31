@@ -10,7 +10,7 @@ Die Beträge und Werte in den Bildern sind Beispielwerte.
 
 1. **Steuern**: der Schalter zwischen Schatten und Steuern. Im Schatten rechnet Pro mit und steuert nichts. Orange mit „wartet auf Batterien“ heißt: Steuern ist an, aber eine Batterie liefert gerade keine Werte. Pro wartet auf diese Batterie und steuert die anderen weiter.
 2. **Mit EMS verbinden**: die Verbindung mit anderen SatScan-Apps, an oder aus. Der Punkt zeigt den Zustand; tippe darauf für die Erklärung.
-3. **Schaltflächen**: Messwerte, Batterien, Ertrag, Bericht, Empfehlung, Einstellungen und Kapazität. Jede öffnet ein Fenster. Schaltest du das Experiment Auto aus Heimspeicher ein, kommt rechts dessen Schaltfläche mit blauem Rand dazu.
+3. **Schaltflächen**: Messwerte, Batterien, Ertrag, Bericht, Empfehlung, Einstellungen und Kapazität. Jede öffnet ein Fenster. Daneben stehen **Etwas melden** (nur für Administratoren) und **Discord**. Discord öffnet den SatScan Discord in einem neuen Tab. Schaltest du das Experiment Auto aus Heimspeicher ein, kommt rechts dessen Schaltfläche mit blauem Rand dazu.
 4. **Statuskarte**: Holt Pro mehr aus der Batterie als Null am Zähler? Mit dem, was er gerade lernt, was er in der nächsten Viertelstunde tut, ob das Auto lädt und ob du abwesend bist. Das (i) hinter einer Zeile erklärt sie.
 5. **Briefing und Plan**: was in der Batterie ist, was Pro in dieser Viertelstunde tut, was das gegenüber Null am Zähler bringt und warum.
 6. **Regeln**: aus dem Netz laden, halten, entladen, einspeisen, das Auto und Abwesend.
@@ -19,9 +19,9 @@ Die Beträge und Werte in den Bildern sind Beispielwerte.
 9. **Noch zu sparen** gegenüber Null am Zähler, bis zum Ende des Fensters.
 10. **Jetzt in der Batterie**: die Ladung, der Ladestand und was der Plan für diesen Moment erwartet hat.
 11. **Diagramm**: links der Linie Jetzt die letzten 24 Stunden (gemessene Ladung durchgezogen, erwartete Ladung gepunktet, die gemessene Sonne orange, die erwartete Sonne violett), rechts der Plan. Zeigen oder tippen für Einzelheiten.
-12. **Balken je Viertelstunde**: was Pro in dieser Viertelstunde tut.
+12. **Balken je Viertelstunde**: farbig, wo Pro in dieser Viertelstunde etwas anderes macht als Null am Zähler.
 
-Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen.
+Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Das Diagramm färbt nur, wo Pro etwas anderes macht als Null am Zähler. Grün ist dann zusätzliches Entladen für dein Haus. Keine Farbe bedeutet: Pro folgt Null am Zähler.
 
 ## Die Statuskarte
 
@@ -33,7 +33,7 @@ Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grü
 
 **Du siehst:** die aktuelle Leistung von Haus, Auto, Solar und Netz, wie lange die Batterie noch reicht, den Leistungsfluss und die letzten 5 oder 30 Minuten. Im Schatten steht auch da, was Pro tun würde.
 
-**Du tust:** prüfe, ob die Werte zu deinem Haus passen. Stimmt eine Messung nicht, wähle den richtigen Sensor unter Einstellungen, Zähler und Solar (für die Ladestation: Einstellungen, E-Auto und Großverbraucher). Plus beim Netz ist Bezug, Minus ist Einspeisung.
+**Du tust:** prüfe, ob die Werte zu deinem Haus passen. Stimmt eine Messung nicht, wähle den richtigen Sensor in den Einstellungen unter der Kachel **Zähler und Solar** (für die Ladestation: unter der Kachel **E-Auto und Großverbraucher**). Plus beim Netz ist Bezug, Minus ist Einspeisung.
 
 ## Batterien
 
@@ -86,7 +86,7 @@ Es gibt neun Kacheln, eine je Thema. Tippe auf eine Kachel und ändere den Wert;
 | [Zähler und Solar](#zähler-und-solar) | Stromzähler, Solaranlage, Solarprognose |
 | [Steuern und Regeln](#steuern-und-regeln) | Laden aus dem Netz, Einspeisen, abwesend, Null am Zähler |
 | [E-Auto und Großverbraucher](#e-auto-und-großverbraucher) | Ladestation, was die Batterie tut, wenn das Auto lädt, Wärmepumpe |
-| [Benachrichtigungen](#benachrichtigungen) | Telefone, Arten von Benachrichtigungen, tägliches Update |
+| [Benachrichtigungen](#benachrichtigungen) | Telefone, Benachrichtigungstypen, tägliches Update |
 | [Anschluss](#anschluss) | Phasen, Sicherung, Spitzenkappung in Flandern |
 | [System](#system) | EMS, Sicherung, erster Start |
 | [Experimente](#experimente) | Neue Funktionen zum Ausprobieren: Auto aus Heimspeicher, Batterien abwechseln |
@@ -140,7 +140,7 @@ Warst du die vorige Aufteilung mit drei Reitern gewohnt? Alle deine Einstellunge
 - **Lade- und Entladeleistung begrenzen**, je Batterie.
 - **Sicherheitsmarge**: Strom, den Pro immer in der Batterie lässt, zusätzlich zum niedrigsten Ladestand und zur Reserve. Stelle sie auf 0, wenn du alles nutzen willst. Die Zahl gilt für alle Batterien zusammen. Mit der Spitzenregel (Flandern) darf nur die Spitzenkappung ihn trotzdem nutzen.
 - **Zu warm ab**, siehe unten.
-- **Wartungsladung**: ab und zu ganz voll, siehe [04](04-maintenance.de.md#wartungsladung).
+- **Wartungsladung**: ab und zu ganz leer und danach ganz voll, siehe [04](04-maintenance.de.md#wartungsladung).
 - **Verschleiß einrechnen**, mit dem Betrag pro kWh, siehe [03](03-how-it-works.de.md#verschleiß-einrechnen).
 - **Batterien hinzufügen oder entfernen**: auch ein Gerät eines Modells, das Pro nicht kennt.
 
@@ -208,13 +208,14 @@ Unter **Wärmepumpe**: der **Wärmepumpensensor**. Wähle den Leistungssensor de
 
 <p align="center"><img src="screenshots/de/19-meldingen.webp" width="80%" alt="Einstellungen, Benachrichtigungen"></p>
 
-**Sofort sichtbar:** die Telefone, die eine Meldung bekommen, mit einer Testmeldung, und das tägliche Update mit der Uhrzeit. **Mehr:** ein Schalter je Art der Benachrichtigung.
+**Sofort sichtbar:** die Telefone, die eine Meldung bekommen, mit einer Testmeldung, und das tägliche Update mit der Uhrzeit. **Mehr:** ein Schalter je Benachrichtigungstyp.
 
-Pro meldet ein Problem einmal, nach einer Wartezeit, und meldet es wieder, wenn es vorbei ist. Drei Arten, die du kennen solltest:
+Pro meldet ein Problem einmal, nach einer Wartezeit, und meldet es wieder, wenn es vorbei ist. Nach einem Neustart von Home Assistant bleibt Pro eine Viertelstunde still, weil dann noch alles startet. Beginnt etwas anderes deine Batterie zu steuern, erfährst du das sofort. Vier Typen, die du kennen solltest:
 
-- **Pro steuert keine Batterie**: Steuern ist an, aber 10 Minuten lang wird keine Batterie gesteuert. Die Meldung nennt je Batterie den Grund, siehe [Probleme lösen](05-troubleshooting.de.md#pro-steuert-keine-batterie).
-- **Batterie folgt Pro nicht**: eine gesteuerte Batterie lädt oder entlädt 5 Minuten lang mehr als 150 W anders, als Pro verlangt, auch in Ruhe. Eine Batterie, die in der richtigen Richtung weniger liefert als verlangt, zählt nicht. Prüfe, ob ein CT, die App des Herstellers oder eine andere Regelung eingeschaltet ist.
-- **Ersparnis unter Null am Zähler**: die letzten zwei Tage zusammen mehr als 0,10 Euro teurer als Null am Zähler. Der Wert der gespeicherten Ladung zählt mit, sodass ein Tag, an dem Pro Ladung im Speicher hielt, nicht teurer aussieht.
+- **Steuern gestoppt**: Etwas anderes hat eine Batterie geändert, und Pro hört auf zu steuern, damit nicht zwei gleichzeitig steuern. Die Meldung sagt, was sich geändert hat. Bleibt es danach 10 Minuten ruhig, fragt Pro, ob es wieder steuern darf, mit den Schaltflächen **Ja, übernehmen** und **Nein, so lassen**. Dieselbe Frage steht in der Übersicht.
+- **Pro steuert keine Batterie**: Steuern ist an, aber 10 Minuten lang wird keine Batterie gesteuert. Die Meldung nennt je Batterie den Grund, siehe [Probleme lösen](05-troubleshooting.de.md#pro-steuert-keine-batterie). Fällt bei einer deiner Batterien die Steuerung weg, meldet Pro auch das. Nicht, wenn du den Schalter dieser Batterie selbst ausgeschaltet hast.
+- **Batterie folgt Pro nicht**: Eine gesteuerte Batterie tut 5 Minuten lang etwas anderes, als Pro verlangt, oder steht still, obwohl sie arbeiten kann. Pro versucht es zuerst dreimal. Ist eine Batterie voll, leer oder zu kalt, bekommst du diese Meldung nicht. Prüfe, ob ein CT, die App des Herstellers oder eine andere Regelung eingeschaltet ist.
+- **Ersparnis unter Null am Zähler**: die letzten zwei Tage zusammen mehr als 0,10 Euro teurer als Null am Zähler. Der Wert der gespeicherten Ladung zählt mit, sodass ein Tag, an dem Pro Ladung im Speicher hielt, nicht teurer aussieht. Ein Tag mit einer Wartungsladung zählt nicht mit, denn die kostet absichtlich etwas mehr.
 
 ### Anschluss
 
@@ -243,7 +244,7 @@ Neue Funktionen zum Ausprobieren. Sie funktionieren, können sich aber noch änd
 
 <p align="center"><img src="screenshots/de/21-auto-uit-thuisbatterij.webp" width="95%" alt="Auto aus dem Heimspeicher (Experiment)"></p>
 
-**Batterien abwechseln.** Das ist ein Experiment und deshalb standardmäßig aus. So wenige Batterien wie möglich arbeiten gleichzeitig; dieser Schalter entscheidet nur, welche Batterie vorangeht: je Tag oder je Woche. Beim Entladen wechselt die Reihenfolge nur zwischen Batterien mit gleicher Leistung; die niedrigste Leistung geht voran.
+**Batterien abwechseln.** Das ist ein Experiment und deshalb standardmäßig aus. So wenige Batterien wie möglich arbeiten gleichzeitig; dieser Schalter entscheidet nur, welche Batterie vorangeht. Bei **Pro halbe Stunde** schaut Pro jede halbe Stunde auf den Ladestand: Beim Entladen geht die vollste voran, beim Laden die leerste. Wähle das, wenn du viele kleine Batterien hast, die nicht gleich schnell leer werden. Bei **Pro Tag** und **Pro Woche** wechseln sie sich ab. Beim Entladen wechselt die Reihenfolge nur zwischen Batterien mit gleicher Leistung; die niedrigste Leistung geht voran.
 
 Geht etwas bei dir noch nicht, steht in einer Zeile, was dafür nötig ist: Auto aus Heimspeicher funktioniert, wenn Pro weiß, wann das Auto lädt (mit einem Ladestationssensor oder mit EV-Control Pro), Batterien abwechseln mit zwei oder mehr Batterien.
 
@@ -255,7 +256,7 @@ Diese Zeile steht über den Kacheln. Tippe darauf, dann siehst du je Teil grün,
 
 **Du siehst:** die Viertelstundenleistung, die Monatsspitze und die Grenze, unter der Pro zu bleiben versucht. Die Schaltfläche gibt es nur, wenn Flandern an ist.
 
-**Du tust:** schalte den Kapazitätstarif unter Einstellungen, Anschluss ein. Deine eigene Grenze und der Tarif pro kW stehen dort unter Mehr.
+**Du tust:** öffne die Einstellungen, wähle die Kachel **Anschluss** und schalte den Kapazitätstarif ein. Öffne dort **Mehr** für deine eigene Grenze und den Tarif pro kW.
 
 ## Kapazität
 

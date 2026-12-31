@@ -1,8 +1,8 @@
-"""The block "Gegevens voor de maker" of the window Iets melden : what Pro adds to a bug report, anonymously.
+"""The block "Gegevens voor de maker" of the window Iets melden (no Home Assistant imports): what Pro adds to a bug report, anonymously.
 
 The rule is a list of what IS allowed, never a list of what is forbidden. Every field is written out in ``blok`` and passes one of the filters below: a number, a yes or no, a moment, a version, or a word
 that stands in a table of Pro itself. Whatever does not fit the filter is not passed on: a free text becomes nothing, or the fixed word "anders" / "eigen invoer". So a name, an entity id, an address, a serial
-number or a token cannot come through, also not in a field where nobody expected it (``test_meldgegevens.py`` puts such data in every input).
+number or a token cannot come through, also not in a field where nobody expected it.
 
 It uses what Pro already has (the data of the sensors and the report). Nothing is asked from a device, and Pro never sends anything itself: the user reads the block and sends it."""
 from __future__ import annotations
@@ -34,10 +34,10 @@ MAX_TEKENS = 30_000  # of the block as json: far below the 65,536 characters of 
 WOORDEN = frozenset("""
 actueel niet_actueel niet-actueel ontbreekt onbekend geen eigen ems berekend automatisch model batterij integratie pro
 groen oranje rood grijs ok aan uit
-geen_sensor geen_meting geen_prijzen contract_onvolledig geen_voorspelling niet_ingesteld geen_batterij niet_leesbaar niet_stuurbaar fase_onbekend geen_toestel
+geen_sensor geen_meting geen_prijzen contract_onvolledig geen_voorspelling niet_ingesteld geen_batterij niet_leesbaar niet_stuurbaar zelf_toegevoegd fase_onbekend geen_toestel
 sturen schaduw start laden_net laden_zon zelfverbruik verkopen stand_by nom ontladen vasthouden rust laden stop charge discharge terugleveren leeg vol auto_laadt
 eerst_leeg ruimte slijtage doorgeschoven bewaarniveau fase_ontlasten zeer_goed uitstekend weinig
-afnamegrens auto_huis auto_onbekend auto_uit_batterij exportgrens geen_eenheid geen_netmeting geen_plan niet_gestuurd piek_reserve proefstap regel_laden regel_ontladen regel_terugleveren regel_vasthouden
+afnamegrens auto_huis auto_onbekend auto_uit_batterij exportgrens geen_eenheid leverancier_nu geen_netmeting geen_plan niet_gestuurd piek_reserve proefstap regel_laden regel_ontladen regel_terugleveren regel_vasthouden
 soc_boven soc_onbekend soc_onder terugleverprijs_negatief vasthouden_zon verkoop_soc voorrang_geen zon_terug bewaard offline ontlast stroomuitval
 ander_stuurt ander_stuurt_vast stapel geen_besturing
 lerend afgesteld meten goed redelijk rustig zon wolken avond koken p1_1 p1_5 p1_10 p1_30 traag snel
@@ -48,11 +48,11 @@ laadt terug houdt te_klein wint_niets anders
 """.split()) | frozenset(k for t in meldingen.NIET_GESTUURD.values() for k in t)
 ONDERDELEN = frozenset(("p1", "prijs", "zon", "batterij", "fase", "meldingen", "ems"))
 BRONNEN = frozenset(("net", "zon", "laadpaal", "huis", "laadsessie", "voorrang", "prijs", "zonvoorspelling", *(f"batterij_mt{i}" for i in range(1, MAX_BATTERIJEN + 1))))
-SOORTEN = frozenset(("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf", "fasetest", "volgt_niet"))
+SOORTEN = frozenset(("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf", "fasetest", "volgt_niet", "onderhoud"))
 # the fixed sentences Pro itself writes in the log of actions (whole, never a part of one)
-ACTIE_TEKSTEN = frozenset(("sturen gestart", "sturen gestopt", "sturen gestopt, niets geschreven", "weer vanzelf na 30 rustige minuten", "iets anders stuurt", "batterij weg", "batterij terug", "batterij ongeldig", "batterij weer geldig",
-                           "laden kan niet", "ontladen kan niet", "levert meer dan gevraagd", "volgt Pro niet", "auto uit thuisbatterij", "afwezig achteraf", "reserve vannacht", "fasetest gestart", "fasetest afgebroken", "geen uitslag",
-                           "fase 1 gevonden", "fase 2 gevonden", "fase 3 gevonden"))
+ACTIE_TEKSTEN = frozenset(("sturen gestart", "sturen gestopt", "sturen gestopt, niets geschreven", "weer vanzelf na 30 rustige minuten", "mag Pro weer sturen: ja", "mag Pro weer sturen: nee", "iets anders stuurt", "batterij weg", "batterij terug", "leverancier stuurt", "leverancier klaar", "batterij ongeldig", "batterij weer geldig",
+                           "laden kan niet", "ontladen kan niet", "levert meer dan gevraagd", "volgt Pro niet", "opdracht opnieuw geschreven", "auto uit thuisbatterij", "afwezig achteraf", "reserve vannacht", "fasetest gestart", "fasetest afgebroken", "geen uitslag",
+                           "fase 1 gevonden", "fase 2 gevonden", "fase 3 gevonden", "onderhoudslading: batterij loopt leeg", "onderhoudslading: batterij gaat vol", "onderhoudslading: klaar"))
 DIENSTEN = frozenset(("number.set_value", "select.select_option", "switch.turn_on", "switch.turn_off")) | frozenset(str(d) for p in profielen.PROFILES for d in p.diensten.values())
 STANDEN = frozenset(("enable", "disable", "stop", "charge", "discharge", "on", "off")) | frozenset(str(o) for p in profielen.PROFILES for o in p.opties.values())
 NIVEAUS = frozenset(("WARNING", "ERROR", "CRITICAL"))

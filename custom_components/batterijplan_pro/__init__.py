@@ -18,7 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from . import buildid, ems_koppeling, leveranciers, migrate
+from . import buildid, ems_delen, ems_koppeling, leveranciers, meldingen, migrate
 from . import settings as pro_settings
 from .const import CONF_EXP_AUTO, CARD_FILE, CARD_VERSIONS_KEY, CONF_EMS_AANSLUITEN, CONF_CONTRACT, CONF_ENERGY_TAX_FIXED, CONF_PROFILE_TOLD, DEFAULTS as C_DEFAULTS, DOMAIN, REPORT_URL, VERSION, FRONTEND_URL, NORDPOOL_DOMAIN, TWOX_DOMAIN, unit_of_key
 from .coordinator import ProConfigEntry, ProCoordinator
@@ -118,8 +118,8 @@ def _maker_view() -> Any:
     return MakerView()
 
 
-AUTO_UIT_TXT = {"nl": "Auto uit thuisbatterij is uitgezet. Wil je het weer aan, dan kan dat bij Instellingen, tegel Experimenten.", "en": "Car from home battery has been switched off. If you want it on again, go to Settings, tile Experiments.",
-                "de": "Auto aus Heimspeicher wurde ausgeschaltet. Möchtest du es wieder einschalten, geht das unter Einstellungen, Kachel Experimente."}
+AUTO_UIT_TXT = {"nl": "Auto uit thuisbatterij is uitgezet. Wil je het weer aan, dan kan dat in Instellingen, bij de tegel Experimenten.", "en": "Car from home battery has been switched off. If you want it on again, you can do that in Settings, under the Experiments tile.",
+                "de": "Auto aus Heimspeicher wurde ausgeschaltet. Möchtest du es wieder einschalten, geht das in den Einstellungen unter der Kachel Experimente."}
 
 
 def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
@@ -160,7 +160,7 @@ def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
     if clean == opts and data_schoon == dict(entry.data):  # nothing to fill and nothing retired
         return
     kw = {"options": clean, **({"data": data_schoon} if data_schoon != dict(entry.data) else {})}
-    pro_settings.note_writer(hass, entry.entry_id, [k for k in set(clean) | set(opts) if clean.get(k) != opts.get(k)], "opstart")  # (besluit G) the log says the start changed it
+    pro_settings.note_writer(hass, entry.entry_id, [k for k in set(clean) | set(opts) if clean.get(k) != opts.get(k)], "opstart")  # the log says the start changed it
     hass.config_entries.async_update_entry(entry, **kw)
     if auto_uit:
         persistent_notification.async_create(hass, AUTO_UIT_TXT.get(taal, AUTO_UIT_TXT["en"]), title="Batterijplan Pro", notification_id=f"{DOMAIN}_auto_uitgezet")
@@ -171,20 +171,23 @@ def _migrate(hass: HomeAssistant, entry: ProConfigEntry) -> None:
         _LOGGER.info("Batterijplan Pro: settings filled once (%s)", "taken over from the previous version" if twox_used else "defaults")
 
 
+EMS_PER_BATTERIJ = ("profiel", "celtemperatuur", *ems_delen.PER_BATTERIJ)  # the shared data every battery has its own sensors for
+
+
 def _drop_retired_entities(hass: HomeAssistant, entry: ProConfigEntry) -> None:
     """The entities of the settings that were removed (the time schedules) leave the registry once, so no orphan stays behind. Only entities of this entry, only exactly those keys."""
     from homeassistant.helpers import entity_registry as er
 
     reg = er.async_get(hass)
     ems_weg = not bool({**C_DEFAULTS, **dict(entry.options)}.get(CONF_EMS_AANSLUITEN))  # koppeling v1.1: not connected = the ten shared-data sensors do not exist (no orphan stays in the registry)
-    ems_ids = {f"{entry.entry_id}_{k}" for k in ems_koppeling.all_sensor_keys()}
+    ems_ids = {f"{entry.entry_id}_{k}" for k in (*ems_koppeling.all_sensor_keys(), *ems_delen.sensor_keys())}
     for e in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
-        if migrate.is_retired(e.unique_id, entry.entry_id) or (ems_weg and e.entity_id.startswith("sensor.") and (e.unique_id in ems_ids or str(e.unique_id).startswith((f"{entry.entry_id}_ems_profiel_", f"{entry.entry_id}_ems_celtemperatuur_")))):
+        if migrate.is_retired(e.unique_id, entry.entry_id) or (ems_weg and e.entity_id.startswith("sensor.") and (e.unique_id in ems_ids or str(e.unique_id).startswith(tuple(f"{entry.entry_id}_ems_{x}_" for x in EMS_PER_BATTERIJ)))):
             reg.async_remove(e.entity_id)
 
 
 def _drop_absent_units(hass: HomeAssistant, entry: ProConfigEntry, coordinator: ProCoordinator) -> None:
-    """(13-12-2026, issue 12) The entities of a battery number that is not there (the empty second battery of earlier versions) leave the registry. Only when at least one battery was really found."""
+    """(13-12-2026, GH-12) The entities of a battery number that is not there (the empty second battery of earlier versions) leave the registry. Only when at least one battery was really found."""
     from homeassistant.helpers import entity_registry as er
 
     units = getattr(getattr(coordinator.engine, "adapter", None), "units", ())
@@ -193,7 +196,7 @@ def _drop_absent_units(hass: HomeAssistant, entry: ProConfigEntry, coordinator: 
     there = coordinator.unit_keys()
     reg = er.async_get(hass)
     for e in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
-        unit = unit_of_key(str(e.unique_id)[len(entry.entry_id) + 1:].removesuffix("_health") if str(e.unique_id).startswith((f"{entry.entry_id}_ems_profiel_", f"{entry.entry_id}_ems_celtemperatuur_")) else str(e.unique_id)[len(entry.entry_id) + 1:])  # (v1.2) the profile datum of a battery that is gone leaves too
+        unit = unit_of_key(str(e.unique_id)[len(entry.entry_id) + 1:].removesuffix("_health") if str(e.unique_id).startswith(tuple(f"{entry.entry_id}_ems_{x}_" for x in EMS_PER_BATTERIJ)) else str(e.unique_id)[len(entry.entry_id) + 1:])  # (v1.2) the profile datum of a battery that is gone leaves too
         if unit and unit not in there:
             reg.async_remove(e.entity_id)
 
@@ -214,7 +217,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry) -> bool:
 
 
 def _register_services(hass: HomeAssistant) -> None:
-    """Services of Pro, all only for Pro's own records: ``batterijplan_pro.afwezig`` / ``afwezig_stop`` (away from-to, punt 17), ``batterijplan_pro.apparaten`` (the devices the user adds, apparaten.py) and ``batterijplan_pro.meldingen`` (the choices for the messages
+    """Services of Pro, all only for Pro's own records: ``batterijplan_pro.afwezig`` / ``afwezig_stop`` (away from-to), ``batterijplan_pro.apparaten`` (the devices the user adds, apparaten.py) and ``batterijplan_pro.meldingen`` (the choices for the messages
     to the mobile app and a test message, meldingen.py). Neither writes anything to a battery; they only reach the coordinator. Both change Pro's records, so only administrators may call them."""
     import voluptuous as vol
     from homeassistant.helpers.service import async_register_admin_service
@@ -222,6 +225,13 @@ def _register_services(hass: HomeAssistant) -> None:
     def _runtime() -> Any:
         entry = next((e for e in hass.config_entries.async_entries(DOMAIN) if getattr(e, "runtime_data", None) is not None), None)
         return None if entry is None else entry.runtime_data
+
+    def _weigering(problems: list[str]) -> Exception:
+        """Pro itself refuses this: with its own text, marked with the domain of Pro, so that the screen does not say that Home Assistant refused it."""
+        from homeassistant.exceptions import ServiceValidationError
+
+        uitleg = meldingen.geweigerd(hass.config.language, problems)
+        return ServiceValidationError(uitleg, translation_domain=DOMAIN) if uitleg else ServiceValidationError(", ".join(problems))
 
     if not hass.services.has_service(DOMAIN, "afwezig"):
 
@@ -233,9 +243,7 @@ def _register_services(hass: HomeAssistant) -> None:
             try:
                 await coord.async_afwezig(van, tot)
             except ValueError as err:
-                from homeassistant.exceptions import ServiceValidationError
-
-                raise ServiceValidationError(str(err)) from err
+                raise _weigering([str(err)]) from err
 
         async def _handle_afwezig_stop(call: Any) -> None:
             coord = _runtime()
@@ -249,15 +257,13 @@ def _register_services(hass: HomeAssistant) -> None:
             try:
                 await coord.async_afwezig_achteraf(str(call.data["van"]), str(call.data.get("tot") or ""))
             except ValueError as err:
-                from homeassistant.exceptions import ServiceValidationError
-
-                raise ServiceValidationError(str(err)) from err
+                raise _weigering([str(err)]) from err
 
         async_register_admin_service(hass, DOMAIN, "afwezig_achteraf", _handle_afwezig_achteraf, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig", _handle_afwezig, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig_stop", _handle_afwezig_stop, schema=vol.Schema({}))
     if not hass.services.has_service(DOMAIN, "apparaten"):
-        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie", "aanzetten"]
+        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie", "aanzetten", "laten_herkennen", "zelfde_batterij", "andere_batterij"]
 
         async def _handle(call: Any) -> None:
             coord = _runtime()
@@ -265,10 +271,12 @@ def _register_services(hass: HomeAssistant) -> None:
                 return
             problems = await coord.async_devices(call.data["actie"], dict(call.data.get("gegevens") or {}))
             if problems:
-                _LOGGER.warning("Batterijplan Pro: devices %s not done: %s", call.data["actie"], ", ".join(problems))
+                _LOGGER.warning("Batterijplan Pro: devices %s not done: %s", call.data["actie"], ", ".join(p.split(":", 1)[0] for p in problems))
+                if meldingen.geweigerd(hass.config.language, problems):  # the screen shows why, in plain words
+                    raise _weigering(problems)
 
         async_register_admin_service(hass, DOMAIN, "apparaten", _handle, schema=vol.Schema({vol.Required("actie"): vol.In(acts), vol.Optional("gegevens"): dict}))
-    if not hass.services.has_service(DOMAIN, "automatisch"):  # (22-12-2026, v1.2.0, P) back to the standard of the country: a number entity cannot be made empty
+    if not hass.services.has_service(DOMAIN, "automatisch"):  # back to the standard of the country: a number entity cannot be made empty
         async def _handle_automatisch(call: Any) -> None:
             coord = _runtime()
             if coord is None:
@@ -278,9 +286,7 @@ def _register_services(hass: HomeAssistant) -> None:
             try:
                 await coord.async_automatisch(list(call.data["velden"]), door_from_context(hass, getattr(call, "context", None)))
             except ValueError as err:
-                from homeassistant.exceptions import ServiceValidationError
-
-                raise ServiceValidationError(str(err)) from err
+                raise _weigering([str(err)]) from err
 
         async_register_admin_service(hass, DOMAIN, "automatisch", _handle_automatisch, schema=vol.Schema({vol.Required("velden"): [str]}))
     if not hass.services.has_service(DOMAIN, "meldingen"):
@@ -288,18 +294,20 @@ def _register_services(hass: HomeAssistant) -> None:
             coord = _runtime()
             if coord is None:
                 return
-            problems = await coord.async_meldingen(call.data["actie"], dict(call.data.get("gegevens") or {}))
+            from .settings import door_from_context
+
+            problems = await coord.async_meldingen(call.data["actie"], dict(call.data.get("gegevens") or {}), door_from_context(hass, getattr(call, "context", None)))
             if problems:
                 _LOGGER.warning("Batterijplan Pro: messages %s not done: %s", call.data["actie"], ", ".join(problems))
 
-        async_register_admin_service(hass, DOMAIN, "meldingen", _handle_meldingen, schema=vol.Schema({vol.Required("actie"): vol.In(["instellen", "test"]), vol.Optional("gegevens"): dict}))
+        async_register_admin_service(hass, DOMAIN, "meldingen", _handle_meldingen, schema=vol.Schema({vol.Required("actie"): vol.In(["instellen", "test", "antwoord"]), vol.Optional("gegevens"): dict}))
 
 
 async def _settings_changed(hass: HomeAssistant, entry: ProConfigEntry) -> None:
     """Options saved (form or dashboard). A changed source or battery adapter needs a reload; every other change is applied live."""
     coordinator = entry.runtime_data
     if coordinator.reload_signature() != coordinator._signature:
-        coordinator.note_settings()  # (besluit G) logged before the reload, with who did it
+        coordinator.note_settings()  # logged before the reload, with who did it
         await hass.config_entries.async_reload(entry.entry_id)
         return
     coordinator.apply_settings()

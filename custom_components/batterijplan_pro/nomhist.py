@@ -1,5 +1,4 @@
-# Versie: 23--11--2026 11:13 | Map: /config/custom_components/batterijplan_pro/nomhist.py | Tag: [BATTERIJPLAN PRO]
-"""Uurgeschiedenis Nul op de Meter .
+"""Uurgeschiedenis Nul op de Meter (no Home Assistant imports).
 
 Per volledig uur een samenvatting van de NOM-kwaliteit, 7 dagen bewaard in eigen storage (1x per uur schrijven).
 De schakelaar Uurgeschiedenis NUL op de Meter (Expert) bepaalt of er bijgehouden wordt; uit = niets schrijven,

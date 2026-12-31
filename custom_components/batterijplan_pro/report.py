@@ -135,14 +135,19 @@ class Page:
         return "–" if x is None else datetime.fromtimestamp(x, self.tz).strftime("%d-%m %H:%M")
 
 
-def trend(v: float, older: float | None) -> str:
-    """The trend of a period against the one before it: ▲ more, ▼ less, = about the same, • no period before it."""
+def trend_code(v: float, older: float | None) -> str | None:
+    """The trend of a period against the one before it: "meer", "minder", "gelijk" (about the same), None without a period before it."""
     if older is None:
-        return '<span class="mut">•</span>'
+        return None
     d = v - older
     if abs(d) < max(TREND_MIN, abs(older) * TREND_PCT):
-        return '<span class="mut">=</span>'
-    return '<span class="ok">▲</span>' if d > 0 else '<span class="wr">▼</span>'
+        return "gelijk"
+    return "meer" if d > 0 else "minder"
+
+
+def trend(v: float, older: float | None) -> str:
+    """The trend as the page shows it: ▲ more, ▼ less, = about the same, • no period before it."""
+    return {None: '<span class="mut">•</span>', "gelijk": '<span class="mut">=</span>', "meer": '<span class="ok">▲</span>', "minder": '<span class="wr">▼</span>'}[trend_code(v, older)]
 
 
 def _table(head: list[str], rows: list[list[str]], p: "Page | None" = None, limit: int = SHORT) -> str:
@@ -219,6 +224,10 @@ PARAM_TXT = {"nom_sprong_w": ("sprong vanaf (W)", "jump from (W)", "Sprung ab (W
              "nom_slinger_pct": ("slingerdemping (%)", "overshoot damping (%)", "Überschwingdämpfung (%)"), "nom_fijn_pct": ("versterking bij kleine fout (%)", "gain for small errors (%)", "Verstärkung bei kleinem Fehler (%)")}
 
 
+OORDEEL_TXT = {"goed": ("goed", "good", "gut"), "matig": ("matig", "fair", "mäßig"), "slecht": ("slecht", "poor", "schlecht")}
+TOESTAND_TXT = {"lerend": ("lerend", "learning", "lernend"), "afgesteld": ("afgesteld", "tuned", "eingestellt"), "opnieuw_lerend": ("opnieuw lerend", "re-learning", "neu lernend")}
+
+
 def _ts_date(p: Page, ts: Any) -> str:
     try:
         return p.d(datetime.fromtimestamp(float(ts), p.tz).date().isoformat())
@@ -266,31 +275,36 @@ def _leer_log(p: Page, leer: dict[str, Any]) -> str:
     return _table([p.t("tijd", "time", "Zeit"), p.t("wat", "what", "was"), p.t("waarom", "why", "warum"), p.t("effect", "effect", "Wirkung"), p.t("besluit", "decision", "Entscheidung")], rows, p)
 
 
+def core_rows(nom_days: list[Any], days: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The figures of "Does Pro do its core work?", newest first, the newest 14 days Pro knows. ``ouder``: the last measured day before it (for the trend), ``meer``: euro above Zero Grid, never below 0."""
+    gain = {x["d"]: max(float(x["total"]), 0.0) for x in days}
+    nom = {str(x["dag"]): x for x in nom_days if isinstance(x, dict) and x.get("dag")}
+    rows_in = [nom.get(d, {"dag": d}) for d in sorted(set(nom) | {str(d) for d in gain}, reverse=True)[:14]]
+    return [{"dag": str(d["dag"]), "p50": _f(d.get("p50")), "p100": _f(d.get("p100")), "pieken": d.get("pieken"), "oorzaak": d.get("hoofdoorzaak"), "bewust": _f(d.get("bewust")),
+             "ouder": next((v for v in (_f(r.get("p50")) for r in rows_in[i + 1:]) if v is not None), None),  # the trend compares measured days only
+             "meer": gain.get(str(d["dag"]))} for i, d in enumerate(rows_in)]
+
+
 def _core_table(p: Page, nom_days: list[Any], days: list[dict[str, Any]]) -> str:
     """The two core tasks of Pro per day, newest first, the trend straight after the label: (1) how tight Nul op de Meter held the grid (% of the time inside +-50 W, peaks above 300 W with the main
     cause) and (2) what the plan earned above Nul op de Meter in euro (never shown below 0: when the plan would cost more, Pro follows Nul op de Meter). Every day Pro knows is shown (30-11-2026,
     ), the newest 14; "–" where Nul op de Meter was not measured that day."""
     t = p.t
-    gain = {x["d"]: max(float(x["total"]), 0.0) for x in days}
-    nom = {str(x["dag"]): x for x in nom_days if isinstance(x, dict) and x.get("dag")}
-    rows_in = [nom.get(d, {"dag": d}) for d in sorted(set(nom) | {str(d) for d in gain}, reverse=True)[:14]]
-    if not rows_in:
+    rows = core_rows(nom_days, days)
+    if not rows:
         return f'<p class="mut">{t("Nog geen gegevens: de eerste dag verschijnt zodra Pro stuurt met Nul op de Meter.", "No data yet: the first day appears as soon as Pro steers with Zero Grid.", "Noch keine Daten: der erste Tag erscheint, sobald Pro mit Null am Zähler steuert.")}</p>'
     out = []
-    for i, d in enumerate(rows_in):
-        p50, p100, pieken, bewust = _f(d.get("p50")), _f(d.get("p100")), d.get("pieken"), _f(d.get("bewust"))
-        older = next((v for v in (_f(r.get("p50")) for r in rows_in[i + 1:]) if v is not None), None)  # the trend compares measured days only
-        main = CAUSE_TXT.get(str(d.get("hoofdoorzaak")), None)
-        cause = f' <span class="mut">({main[{"nl": 0, "en": 1, "de": 2}.get(p.lang, 1)]})</span>' if main and pieken else ""
-        g = gain.get(str(d["dag"]))
+    for r in rows:
+        main = CAUSE_TXT.get(str(r["oorzaak"]), None)
+        cause = f' <span class="mut">({main[{"nl": 0, "en": 1, "de": 2}.get(p.lang, 1)]})</span>' if main and r["pieken"] else ""
         pct = lambda v: "–" if v is None else f"{p.n(v, 0)} %"  # noqa: E731
-        out.append([p.d(str(d["dag"])), "–" if p50 is None else trend(p50, older), pct(p50), pct(p100), "–" if pieken is None else f"{int(pieken)}{cause}", pct(bewust), p.eur(g) if g is not None else "–"])
+        out.append([p.d(r["dag"]), "–" if r["p50"] is None else trend(r["p50"], r["ouder"]), pct(r["p50"]), pct(r["p100"]), "–" if r["pieken"] is None else f"{int(r['pieken'])}{cause}", pct(r["bewust"]), p.eur(r["meer"]) if r["meer"] is not None else "–"])
     return _table([t("dag", "day", "Tag"), p.t("trend", "trend", "Trend"), t("binnen ±50 W", "within ±50 W", "innerhalb ±50 W"), t("binnen ±100 W", "within ±100 W", "innerhalb ±100 W"),
                    t("pieken > 300 W", "peaks > 300 W", "Spitzen > 300 W"), t("bewust afnemen", "import on purpose", "Bezug mit Absicht"), t("meer dan Nul op de Meter", "more than Zero Grid", "mehr als Null am Zähler")], out, p)
 
 
 def _hour_table(p: Page, nom_leren: dict[str, Any]) -> str:
-    """The hourly NOM quality table : newest first, colored good/fair/poor, plus today/yesterday summary."""
+    """The hourly NOM quality table: newest first, colored good/fair/poor, plus today/yesterday summary."""
     t = p.t
     uren = nom_leren.get("nom_uren") or {}
     if not uren.get("aan"):
@@ -299,8 +313,8 @@ def _hour_table(p: Page, nom_leren: dict[str, Any]) -> str:
     if not rows_in:
         return f'<p class="mut">{t("Nog geen uren gemeten.", "No hours measured yet.", "Noch keine Stunden gemessen.")}</p>'
     color_map = {"goed": "var(--ok)", "matig": "var(--wr)", "slecht": "var(--bad)"}
-    oordeel_txt = {"goed": t("goed", "good", "gut"), "matig": t("matig", "fair", "mäßig"), "slecht": t("slecht", "poor", "schlecht")}
-    toestand_txt = {"lerend": t("lerend", "learning", "lernend"), "afgesteld": t("afgesteld", "tuned", "eingestellt"), "opnieuw_lerend": t("opnieuw lerend", "re-learning", "neu lernend")}
+    oordeel_txt = {k: t(*v) for k, v in OORDEEL_TXT.items()}
+    toestand_txt = {k: t(*v) for k, v in TOESTAND_TXT.items()}
     summary_parts = []
     for key, label in [("vandaag", t("vandaag", "today", "heute")), ("gisteren", t("gisteren", "yesterday", "gestern"))]:
         s = uren.get(key)
@@ -373,19 +387,19 @@ def explain(p: Page, key: str) -> str:
         "<b>Pieken &gt; 300 W</b>: hoe vaak het net even meer dan 300 W afweek, met tussen haakjes de meest voorkomende oorzaak: zonsprong, auto, wachten op de batterij, de batterij haalt het setpoint niet, of overig. "
         "<b>Bewust afnemen</b>: het deel van de tijd dat Pro het net bewust liet afnemen (kwartieren met vasthouden of alleen zon, de batterij op zijn laagste niveau, de auto aan het laden). Die tijd telt niet mee als fout in de percentages en pieken. "
         "<b>Meer dan Nul op de Meter</b>: wat het plan die dag extra opleverde in euro; hier nooit onder 0, want als het plan meer zou kosten volgt Pro Nul op de Meter. "
-        "De trendkolom vergelijkt de strakheid met de dag ervoor: ▲ strakker, ▼ minder strak, = ongeveer gelijk, • de eerste dag. Een klus is pas klaar als deze twee niet slechter worden.",
+        "De trendkolom vergelijkt de strakheid met de dag ervoor: ▲ strakker, ▼ minder strak, = ongeveer gelijk, • de eerste dag.",
         "Pro has two core tasks: (1) Zero Grid where it can, and (2) smart charging and discharging that earns more than Zero Grid. Each row is a day, newest first. "
         "<b>Within ±50 W</b> and <b>within ±100 W</b>: what percent of the time Pro steered the grid stayed inside that limit (higher is tighter). "
         "<b>Peaks &gt; 300 W</b>: how often the grid strayed more than 300 W for a moment, with the most common cause in brackets: solar jump, car, waiting for the battery, the battery misses the set-point, or other. "
         "<b>Import on purpose</b>: the part of the time that Pro let the grid supply on purpose (quarters with hold or solar only, the battery at its lowest level, the car charging). That time does not count as a fault in the percentages and peaks. "
         "<b>More than Zero Grid</b>: what the plan earned extra that day in euro; never below 0 here, because when the plan would cost more Pro follows Zero Grid. "
-        "The trend column compares the tightness with the day before: ▲ tighter, ▼ less tight, = about the same, • the first day. A job is only done when these two do not get worse.",
+        "The trend column compares the tightness with the day before: ▲ tighter, ▼ less tight, = about the same, • the first day.",
         "Pro hat zwei Kernaufgaben: (1) Null am Zähler, wo es geht, und (2) intelligentes Laden und Entladen, das mehr bringt als Null am Zähler. Jede Zeile ist ein Tag, neueste zuerst. "
         "<b>Innerhalb ±50 W</b> und <b>innerhalb ±100 W</b>: wie viel Prozent der Zeit, in der Pro steuerte, das Netz innerhalb dieser Grenze blieb (höher ist straffer). "
         "<b>Spitzen &gt; 300 W</b>: wie oft das Netz kurz mehr als 300 W abwich, mit der häufigsten Ursache in Klammern: Sonnensprung, Auto, Warten auf die Batterie, die Batterie erreicht den Sollwert nicht oder sonstiges. "
         "<b>Bezug mit Absicht</b>: der Teil der Zeit, in dem Pro das Netz absichtlich liefern ließ (Viertelstunden mit Halten oder nur Sonne, die Batterie auf ihrem niedrigsten Stand, das Auto lädt). Diese Zeit zählt in den Prozenten und Spitzen nicht als Fehler. "
         "<b>Mehr als Null am Zähler</b>: was der Plan an dem Tag zusätzlich einbrachte, in Euro; hier nie unter 0, denn wenn der Plan mehr kosten würde, folgt Pro Null am Zähler. "
-        "Die Trendspalte vergleicht die Straffheit mit dem Vortag: ▲ straffer, ▼ weniger straff, = ungefähr gleich, • der erste Tag. Eine Aufgabe ist erst fertig, wenn diese beiden nicht schlechter werden.")
+        "Die Trendspalte vergleicht die Straffheit mit dem Vortag: ▲ straffer, ▼ weniger straff, = ungefähr gleich, • der erste Tag.")
     tuner = t(
         "Pro leert zijn eigen Nul op de Meter-regeling en stelt hem bij, zonder dat jij iets hoeft in te stellen. Per situatie (rustig, wisselende zon, grote lasten) verandert hij één regelwaarde met één kleine stap (binnen veilige grenzen). De stap blijft alleen als 6 uur met de nieuwe waarde minstens 2 punten beter zijn dan 6 uur met de oude, twee keer achter elkaar; anders gaat hij terug. Geven 4 proeven op rij niets beters en heeft Pro minstens 14 dagen geleerd, dan is de regeling afgesteld; hij blijft rustig proeven (24 uur rust na elke proef). Pro leert doorlopend en gaat zo met de seizoenen mee. Houdt hij het net merkbaar minder strak, dan zoekt hij opnieuw. Nooit tijdens auto laden of bewust afnemen. Elke aanpassing staat hier met wat, waarom en effect.",
         "Pro learns its own Zero Grid regulation and adjusts it, without you having to set anything. Per situation (calm, changing sun, big loads) it changes one regulation value by one small step (inside safe limits). The step stays only when 6 hours with the new value are at least 2 points better than 6 hours with the old one, twice in a row; otherwise it goes back. When 4 trials in a row give nothing better and Pro has learned for at least 14 days, the regulation is tuned; it keeps trying quietly (24 hours of rest after every trial). Pro keeps learning and so moves along with the seasons. When it keeps the grid noticeably less tight, it searches anew. Never while the car charges or while import is on purpose. Every change is listed here with what, why and effect.",
@@ -453,9 +467,15 @@ def _zonder_namen(v: Any) -> Any:
     return v
 
 
-def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
+SAMEN_DELEN = {"geen_plan": ("Geen plan", "No plan", "Kein Plan"), "batterij_weg": ("Batterij weg", "Battery gone", "Batterie weg"), "sturen": ("Sturen", "Steer", "Steuern"), "modus": ("Modus", "Mode", "Modus"),
+               "dit_contractjaar": ("Dit contractjaar", "This contract year", "Dieses Vertragsjahr"), "dit_kalenderjaar": ("Dit kalenderjaar", "This calendar year", "Dieses Kalenderjahr"),
+               "verbruik_leren": ("Verbruik leren", "Learning use", "Verbrauch lernen"), "vergeleken": ("Vergeleken kwartieren vandaag", "Compared quarters today", "Verglichene Viertelstunden heute"),
+               "aantekening": ("Aantekening", "Note", "Hinweis")}
+
+
+def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any] | None = None) -> str:
     """The report page. ``data``: the views of the coordinator (plan, shadow, total, battery, live, uitvoering, bronnen, *_health). ``meta``: name, created (ISO),
-    version, lang, tz, ha_version, filename."""
+    version, lang, tz, ha_version, filename. ``vang``: when given, the rows of the summary and of "How it runs" are also put in it, for the shared report (ems_rapport.py)."""
     data = _zonder_namen(data)
     p = Page(str(meta.get("lang") or "en"), str(meta.get("tz") or "UTC"))
     t = p.t
@@ -513,8 +533,12 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
     if zonder:  # (1.1.2) one of several batteries is gone: the plan goes on with the other ones
         rows.insert(0, (t("Batterij weg", "Battery gone", "Batterie weg"), escape(", ".join(zonder) + t(": Pro plant met de overige batterijen en rekent een nieuw plan zodra hij terug is", ": Pro plans with the other batteries and calculates a new plan as soon as it is back", ": Pro plant mit den anderen Batterien und berechnet sofort einen neuen Plan, sobald sie zurück ist"))))
     gp = _dct(plan.get("geen_prijzen"))
-    if gp:  # (punt 27) why there is no plan and what to do
+    if gp:  # why there is no plan and what to do
         rows.insert(0, (t("Geen plan", "No plan", "Kein Plan"), escape(str(gp.get(p.lang) or gp.get("en") or ""))))
+    if vang is not None:  # which rows are shared: what Pro already shares as a value of its own, and what names a sensor, is left out
+        ids = {t(*woorden): i for i, woorden in SAMEN_DELEN.items()}
+        vang["samenvatting"] = [(ids[lbl], lbl, html) for lbl, html in rows if lbl in ids]
+        vang["contractjaar_eur"] = sum(x["total"] for x in since) if since else None
     sections.append(("summary", t("Samenvatting", "Summary", "Zusammenfassung"), _kv(rows)))
 
     # ---- (1.1.0) the solar forecast adjusted with the measurement, the check of the feed-in price, the hidden options that are on, the experiment "car from the home battery"
@@ -607,13 +631,13 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
     else:
         sections.append(("months", t("Per maand", "Per month", "Pro Monat"), f'<p class="mut">{t("Nog geen data: de eerste dag verschijnt na de eerste vergelijking.", "No data yet: the first day appears after the first comparison.", "Noch keine Daten: der erste Tag erscheint nach dem ersten Vergleich.")}</p>'))
 
-    # ---- the core work : does Pro do its two tasks, per day, newest first, the trend straight after the label
+    # ---- the core work: does Pro do its two tasks, per day, newest first, the trend straight after the label
     leer = _dct(uitv.get("nom_leren"))
     sections.append(("core", t("Doet Pro zijn kernwerk?", "Does Pro do its core work?", "Macht Pro seine Kernarbeit?"), _leer_line(p, leer) + _core_table(p, _lst(uitv.get("nom_dagen")), days)))
     if leer:
         sections.append(("tuner", t("Logboek van de regeling", "Log of the regulation", "Protokoll der Regelung"), _leer_log(p, leer)))
 
-    # ---- hourly NOM quality 
+    # ---- hourly NOM quality
     nom_sens = _dct(data.get("nom_leren"))
     sections.append(("nomhist", t("Nul op de Meter per uur", "Zero Grid per hour", "Null am Zähler pro Stunde"), _hour_table(p, nom_sens)))
 
@@ -700,10 +724,26 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
         return (t("was: ", "was: ", "war: ") if head else "") + "; ".join(reden[d] for d in delen)
 
     log = [[x[0], x[1], woorden(str(x[2])), x[3], x[4], woorden(str(x[5] or "")), *x[6:]] if x[1] == "blokkade" else x for x in log]
-    log = [[*x[:4], t("gewijzigd", "changed", "geändert"), *x[5:]] if x[1] == "instelling" and x[2] in ("leverancier", "eigen_prijs_inkoop", "eigen_prijs_teruglever") else x for x in log]  # people share the report: never the name of the supplier or of an own price sensor
-    blk = [escape(reden.get(str(b), str(b))) for b in _lst(uitv.get("blokkades"))]
+    log = [[*x[:4], t("gewijzigd", "changed", "geändert"), *x[5:]] if x[1] == "instelling" and x[2] in ("leverancier", "eigen_prijs_inkoop", "eigen_prijs_teruglever") else x for x in log]  # (1.1.2 and 1.2.0) people share the report: never the name of the supplier or of an own price sensor
+    # per battery what it still stands on, and what helps: the switch off and on, or only waiting until a time (the same sentences as the status card)
+    uitleg = _dct(uitv.get("blokkade_uitleg"))
+    staat = {"charge": t("{x} staat nog op gedwongen laden.", "{x} is still set to forced charging.", "{x} steht noch auf erzwungenem Laden."), "discharge": t("{x} staat nog op gedwongen ontladen.", "{x} is still set to forced discharging.", "{x} steht noch auf erzwungenem Entladen.")}
+    extra = [staat[b["staat"]].replace("{x}", str(b.get("naam") or b.get("id"))) for b in _lst(uitleg.get("batterijen")) if isinstance(b, dict) and b.get("staat") in staat]
+    vr = uitleg.get("vraag")  # the question whether Pro may steer again: it takes the place of what the user has to do
+    niet = t("Pro stuurt nu niet", "Pro does not steer now", "Pro steuert jetzt nicht")
+    if vr == "straks":
+        extra.append(t("Stuurt er 10 minuten niets anders, dan vraagt Pro of hij weer mag sturen.", "Once nothing else has steered for 10 minutes, Pro asks whether it may steer again.", "Steuert 10 Minuten lang nichts anderes, fragt Pro, ob es wieder steuern darf."))
+    elif vr == "open":
+        extra.append(t("Pro vraagt op het overzicht of hij weer mag sturen.", "Pro asks on the overview whether it may steer again.", "Pro fragt in der Übersicht, ob es wieder steuern darf."))
+    elif vr == "nee":
+        extra = [t("Je antwoordde Nee op de vraag of Pro weer mag sturen. Zet Sturen uit en weer aan als Pro weer mag.", "You answered No to the question whether Pro may steer again. Switch Steer off and on again when Pro may.", "Du hast die Frage, ob Pro wieder steuern darf, mit Nein beantwortet. Schalte Steuern aus und wieder ein, wenn Pro wieder darf.")]
+    elif uitleg.get("schakel"):
+        extra.append(t("Zet Sturen uit en weer aan, dan neemt Pro het over zodra er 10 minuten niets anders stuurt.", "Switch Steer off and on again, then Pro takes over once nothing else has steered for 10 minutes.", "Schalte Steuern aus und wieder ein, dann übernimmt Pro, sobald 10 Minuten lang nichts anderes steuert."))
+    if uitleg.get("begint") and vr != "nee" and not uitleg.get("schakel"):
+        extra.append(t("Pro begint om {t} als er tot dan niets anders stuurt.", "Pro starts at {t} if nothing else steers until then.", "Pro beginnt um {t} Uhr, wenn bis dahin nichts anderes steuert.").replace("{t}", p.hm(uitleg["begint"])))
+    blk = [escape(niet if vr in ("open", "nee") and str(b).startswith("ander_stuurt") else reden.get("ander_stuurt" if (uitleg.get("schakel") or vr) and b == "ander_stuurt_vast" else str(b), str(b))) for b in _lst(uitv.get("blokkades"))]
     rows = [(t("Stuurmodus gevraagd", "Mode requested", "Modus angefordert"), escape(str(uitv.get("stuurmodus") or "–"))), (t("Stuurmodus actief", "Mode active", "Modus aktiv"), escape(str(uitv.get("actief") or "–"))),
-            (t("Blokkades voor sturen", "Blockades for steering", "Sperren für das Steuern"), ", ".join(blk) if blk else t("geen", "none", "keine")), (t("Bron van de actie", "Source of the action", "Quelle der Aktion"), escape(str(uitv.get("bron") or "–")))]
+            (t("Blokkades voor sturen", "Blockades for steering", "Sperren für das Steuern"), ", ".join(blk) + (escape(". " + " ".join(extra)) if extra else "") if blk else t("geen", "none", "keine")), (t("Bron van de actie", "Source of the action", "Quelle der Aktion"), escape(str(uitv.get("bron") or "–")))]
     if sturing_fout:
         rows.append((t("Niet gestuurd", "Not steered", "Nicht gesteuert"), escape(meldingen.niet_gestuurd(p.lang, st_.get("niet")))))
     for x in _lst(uitv.get("kan_niet")):  # (1.1.2) what Pro wants does not fit the number it must write to: nothing is written
@@ -714,10 +754,10 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
     if wacht:  # a battery that is away for a moment (an update): Pro keeps steering and waits for it
         rows.append((t("Wacht op batterijen", "Waiting for batteries", "Wartet auf Batterien"), ", ".join(wacht)))
     w = _dct(uitv.get("ander"))
-    if w:  # what someone else changed last (doc 26): the value, from what to what, who, and from when Pro may begin again by itself
+    if w:  # what someone else changed last: the value, from what to what, who, and from when Pro may begin again by itself
         rows.append((t("Door iets anders veranderd", "Changed by something else", "Von etwas anderem geändert"),
                      escape(f"{p.dm(w.get('t'))}: {w.get('entiteit')} {t('van', 'from', 'von')} {w.get('oud')} {t('naar', 'to', 'auf')} {w.get('nieuw')}" + (f" ({t('door', 'by', 'durch')} {w.get('door')})" if w.get("door") else ""))))
-        if w.get("weer_vanaf"):
+        if w.get("weer_vanaf") and not uitleg:  # with an explanation the time is in there, or there is none: the switch is needed
             rows.append((t("Pro begint vanzelf weer vanaf", "Pro starts again by itself from", "Pro beginnt von selbst wieder ab"), p.dm(w.get("weer_vanaf"))))
     body = _kv(rows)
     if log:
@@ -826,6 +866,9 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
                                    f"{name}: noch zu wenige Daten, {u.get('dagen', 0)} von 30 vollständigen Tagen Zyklusdaten: fester Posten von 2 ct"))
             think.insert(1, (t("Slijtage (cycli tegenover garantie)", "Wear (cycles against the warranty)", "Verschleiß (Zyklen gegenüber Garantie)"), head + mut("<br>".join(lines))))
     body = _kv(rows + think)
+    if vang is not None:
+        vang["werking"] = rows + think
+        vang["rekeneenheden"] = [(k, h.get("state"), h.get("laatste_succes")) for k, h in health if h]
     units_h = [[escape(k.replace("_", " ")), escape(str(h.get("state") or "–")), escape(str(h.get("laatste_succes") or "–")), escape("" if h.get("foutmelding") in (None, "geen") else str(h.get("foutmelding")))] for k, h in health if h]
     if units_h:
         body += f'<h3 style="font-size:13px;margin:14px 0 4px">{t("Rekeneenheden", "Calculation units", "Recheneinheiten")}</h3>' + _table(["", "status", t("laatste succes", "last success", "letzter Erfolg"), t("melding", "message", "Meldung")], units_h, p)
@@ -840,6 +883,8 @@ def render_html(data: dict[str, Any], meta: dict[str, Any]) -> str:
               "Er enthält Sensornamen (unter Was Pro liest): lies ihn durch, bevor du ihn teilst. Er wird beim Öffnen erstellt; es wird nichts gespeichert. Die Kapazitätsempfehlung steht unter dem Knopf Kapazität.")
     sections.append(("about", t("Over dit rapport", "About this report", "Über diesen Bericht"), f'<div class="note">{escape(about)}</div>'))
 
+    if vang is not None:
+        vang["titels"] = {sid: kop for sid, kop, _h in sections}
     # ---- status per section: none = in order, "wr" = look (orange), "bad" = a fault (red); one plain sentence per section, the technical parts folded away
     status: dict[str, tuple[str, str]] = {}
 

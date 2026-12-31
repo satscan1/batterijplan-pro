@@ -1,4 +1,4 @@
-"""Which phase is a battery on? A short test step with one battery, read on the grid meter per phase .
+"""Which phase is a battery on? A short test step with one battery, read on the grid meter per phase (no Home Assistant imports).
 
 The test step itself is the one of the reaction time (``executor.proefstap``): the ask of ONE battery gets W more or less while the regulator waits, so the other batteries stay as they are.
 Five blocks: rest, more charge, rest, more discharge, rest. Per block the average of the three phases and of the battery counts, without the first ``SKIP_S`` seconds. The phase that moves along with

@@ -1,4 +1,4 @@
-"""Adjusting the solar forecast with the measurement of today .
+"""Adjusting the solar forecast with the measurement of today (no Home Assistant imports).
 
 The forecast is per half hour. While the day goes on, Pro adds up what the panels really gave in every half hour that is over and compares it with what was forecast for those same half
 hours. When the measurement stays clearly behind (or ahead), the rest of the day is scaled with the same ratio, within limits. Not when there is little sun: below ``MIN_VOORSPELD_KWH``

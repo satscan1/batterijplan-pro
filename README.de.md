@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Nederlands: [README.nl.md](README.nl.md)*
 
-*Version 1.2.1*
+*Version 1.2.2*
 
 Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, berücksichtigt deinen Hausverbrauch und die Solarprognose und passt den Plan bei Bedarf je Viertelstunde an. Außerdem lernt er laufend deinen Hausverbrauch und die Null-am-Zähler-Regelung am P1-Zähler.
 
@@ -55,6 +55,36 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 
 <p align="center"><img src="docs/screenshots/de/14-meters.webp" width="48%" alt="Messwerte"> <img src="docs/screenshots/de/11-opbrengst.webp" width="48%" alt="Ertrag"> <img src="docs/screenshots/de/12-advies.webp" width="48%" alt="Empfehlung"> <img src="docs/screenshots/de/03-standaard.webp" width="48%" alt="Vertrag und Preise"> <img src="docs/screenshots/de/07-batterijprofielen.webp" width="48%" alt="Einstellungen, Modell und Version je Batterie"> <img src="docs/screenshots/de/13-capaciteit.webp" width="48%" alt="Kapazität"></p>
 
+## Neu in 1.2.2
+
+### Neu
+
+- Ändert etwas anderes deine Batterie, zum Beispiel eine Leistung, die du aus Versehen verschiebst? Dann hört Pro auf zu steuern, sagt, was passiert ist, und fragt nach 10 ruhigen Minuten, ob es wieder steuern darf. Du antwortest auf deinem Telefon oder in der Übersicht.
+- **Batterien abwechseln** geht jetzt auch pro halbe Stunde. Dann geht beim Entladen die vollste Batterie vor und beim Laden die leerste. Praktisch, wenn du viele kleine Batterien hast.
+- Hast du selbst eine Batterie hinzugefügt, die Pro auch selbst erkennt? Dann steht dort die Schaltfläche **Von Pro erkennen lassen**. Dein niedrigster und höchster Ladestand bleiben, und Pro fragt zuerst, ob es steuern darf.
+- EcoFlow STREAM hat ein eigenes Profil, neben PowerOcean.
+
+### Geändert
+
+- Hast du zwei Batterien, stehen sie im Fenster Batterien nebeneinander, wenn Platz ist. Auf deinem Telefon sind die Uhrzeiten am Streifen jetzt gut lesbar.
+- Die Wartungsladung ist eine vollständige Runde: erst leer bis zum niedrigsten Stand, dann voll bis 100 %, zu dem Zeitpunkt, der dich am wenigsten kostet. Bei mehreren Batterien sind sie nacheinander an der Reihe, und die anderen arbeiten normal weiter.
+- Steuert Pro gerade nicht, siehst du in der Übersicht, warum. Zum Beispiel: "Batterie 1 steht noch auf erzwungenem Laden." Du liest dort auch, was du tun kannst oder wann Pro wieder beginnt.
+- Weniger Meldungen, und die, die du bekommst, stimmen: Nach einem Neustart bleibt Pro eine Viertelstunde still, und klappt ein Befehl nicht, versucht Pro es zuerst dreimal. Klappt es wirklich nicht, liest du, warum.
+- Auf deinem Telefon stehen die Schaltflächen oben in der Übersicht jetzt nebeneinander.
+- Bei einem Stromausfall sagt Pro, dass die Batterien mit Notstrom laufen, wenn deine Batterie das weitergibt.
+- Victron: Pro wiederholt seinen Befehl alle 5 Sekunden, damit die Batterie ihm weiter folgt.
+- Pro nutzt jede Batterie jetzt bis zum niedrigsten Ladestand, den du einstellst. Das zusätzliche 1 % entfällt.
+- Ist dein Marstek über die API von Marstek verbunden? Dann rät Pro davon ab, ihn so zu steuern, weil ein Ladebefehl wegfallen kann. Steuern bleibt möglich.
+
+### Behoben
+
+- Manchmal kam die Meldung **Batterie folgt Pro nicht**, obwohl alles in Ordnung war.
+- Hast du Solarmodule und einen Festvertrag, wurde die Wartungsladung manchmal immer wieder um einen Tag verschoben. Jetzt findet sie statt.
+- Hast du selbst eine Leistung eingestellt, konnte die Batterie so stehen bleiben und Pro begann nie wieder. Das ist behoben.
+- Der Verlust in deinem Wechselrichter zählte als Verbrauch deines Hauses. Pro lässt ihn jetzt weg, wenn es diesen Verlust kennt.
+- Bei Zonneplan liest Pro jetzt die Viertelstundenpreise, wenn die Integration sie anbietet.
+- Nennt der Name deines Marstek das Modell nicht? Dann kannst du jetzt Modell und Version selbst wählen.
+
 ## Neu in 1.2.1
 
 ### Geändert
@@ -89,7 +119,7 @@ Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
 - **Zurück auf Standard** bei den Steuern folgt wieder der Tabelle deines Landes. Vorher wurde die Energiesteuer 0 und die MwSt. 21 %. Hast du diese Schaltfläche benutzt, tippe noch einmal darauf.
 - Ein iPhone zoomt nicht mehr hinein, wenn du in einem Feld tippst, und Zurück und das Kreuz bleiben sichtbar, unter der Uhr.
 
-Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den Release Notes von [1.2.1](docs/release-notes-1.2.1.md) und [1.2.0](docs/release-notes-1.2.0.md) (Englisch).
+Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md) und in den Release Notes von [1.2.2](docs/release-notes-1.2.2.md), [1.2.1](docs/release-notes-1.2.1.md) und [1.2.0](docs/release-notes-1.2.0.md) (Englisch).
 
 ## Installation
 

@@ -7,7 +7,7 @@ naam op. Zo is er een bron voor elke instelling en blijven dashboards van vroege
 ``mtX`` in een sleutel = per batterij. ``nrs`` = het nummer uit de bouwspec (alleen voor de test). ``laag``: zicht (meteen zichtbaar), meer, pro (doet Pro zelf). ``wanneer``: wanneer de regel er is, naast de
 voorwaarden die de rij zelf al heeft; ``reden_weg`` zegt met Toon alles of na zoeken waarom hij nu niet geldt. ``stil``: {sleutel: waarde} waarbij de regel niets doet; kent Pro het contract en staat alles zo,
 dan hoort de regel niet bij dit contract en staat hij alleen onder Toon alles. ``telt`` False: hoort bij een blok, is geen regel in de telling. ``exp``: experiment, blauwe rand. ``nodig``: wat er in het venster staat als het experiment hier nog niet kan, met ``nodig_naar`` de regel waar je dat regelt.
-Bron: de goedgekeurde proefpagina (batterijplan_pro_docs/proefbord/indeling).
+
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ TEGELS: list[dict[str, Any]] = [
     {"id": "auto", "naam": T("EV en grootverbruikers", "EV and large consumers", "E-Auto und Großverbraucher"),
      "sub": T("Laadpaal, wat de batterij doet als de auto laadt, warmtepomp", "Charger, what the battery does while the car charges, heat pump", "Ladestation, was die Batterie tut, wenn das Auto lädt, Wärmepumpe")},
     {"id": "meldingen", "naam": T("Meldingen", "Notifications", "Benachrichtigungen"),
-     "sub": T("Telefoons, soorten meldingen, dagelijkse update", "Phones, kinds of notifications, daily update", "Telefone, Arten von Benachrichtigungen, tägliches Update")},
+     "sub": T("Telefoons, type meldingen, dagelijkse update", "Phones, types of notifications, daily update", "Telefone, Benachrichtigungstypen, tägliches Update")},
     {"id": "aansluiting", "naam": T("Aansluiting", "Grid connection", "Anschluss"),
      "sub": T("Fasen, zekering, piekafvlakking in Vlaanderen", "Phases, fuse, peak shaving in Flanders", "Phasen, Sicherung, Spitzenkappung in Flandern")},
     {"id": "systeem", "naam": T("Systeem", "System", "System"),
@@ -209,9 +209,9 @@ REGELS: list[dict[str, Any]] = [
     # ---- Meldingen
     r("n_tel", "meldingen", Z, T("Welke telefoons", "Which phones", "Welche Telefone"), [122], [], vorm="telefoons", extra=["meld:toestellen"], acties=["A13"], zoek=T("toestellen testmelding", "devices test notification", "Geräte Testbenachrichtigung")),
     r("n_dag", "meldingen", Z, T("Dagelijkse update", "Daily update", "Tägliches Update"), [124, 125], [], vorm="dag", extra=["meld:dag_aan", "meld:dag_tijd"], zoek=T("tijdstip", "time", "Uhrzeit")),
-    r("n_soort", "meldingen", M, T("Per soort melding aan of uit", "On or off per kind of notification", "Pro Art der Benachrichtigung an oder aus"), [123], [], vorm="soorten", extra=["meld:aan"], zoek=T("waarschuwing", "warning", "Warnung")),
+    r("n_soort", "meldingen", M, T("Per type melding aan of uit", "On or off per type of notification", "Pro Benachrichtigungstyp an oder aus"), [123], [], vorm="soorten", extra=["meld:aan"], zoek=T("waarschuwing soort soorten meldingen", "warning kind kinds of notifications", "Warnung Art der Benachrichtigung Arten von Benachrichtigungen")),
     # ---- Systeem
-    r("y_ems", "systeem", Z, T("Aansluiten op EMS", "Connect to the EMS", "Mit dem EMS verbinden"), [126], ["ems_aansluiten"], vorm="ems", acties=["A14"], hint=_BALK, zoek=T("koppelen andere apps", "link other apps", "koppeln andere Apps")),
+    r("y_ems", "systeem", Z, T("Aansluiten op EMS", "Connect to EMS", "Mit dem EMS verbinden"), [126], ["ems_aansluiten"], vorm="ems", acties=["A14"], hint=_BALK, zoek=T("koppelen andere apps", "link other apps", "koppeln andere Apps")),
     r("y_backup", "systeem", Z, T("Back-up maken en terugzetten", "Make and restore a back-up", "Sicherung erstellen und wiederherstellen"), [127, 128], [], vorm="backup", extra=["knop:backup_maken", "knop:backup_terugzetten"], waarden=["W7"],
       zoek=T("bewaren herstellen", "save restore", "speichern wiederherstellen")),
     r("y_start", "systeem", M, T("Eerste start opnieuw doorlopen", "Run the first start again", "Ersten Start erneut durchlaufen"), [130], ["setup_done"], vorm="start"),
@@ -221,7 +221,7 @@ REGELS: list[dict[str, Any]] = [
              "With a dark theme, Pro is dark blue. Switch this on if you prefer the colours of your own theme. With a light theme it makes no difference.",
              "Mit einem dunklen Theme ist Pro dunkelblau. Schalte dies ein, wenn du lieber die Farben deines eigenen Themes siehst. Bei einem hellen Theme macht es keinen Unterschied."),
       zoek=T("donker blauw thema kleur achtergrond", "dark blue theme color background", "dunkel blau Theme Farbe Hintergrund")),
-    # ---- Experimenten : elk experiment een eigen blok met blauwe rand, meteen zichtbaar. ``nodig``: wat er staat als het hier nog niet kan
+    # ---- Experimenten: elk experiment een eigen blok met blauwe rand, meteen zichtbaar. ``nodig``: wat er staat als het hier nog niet kan
     r("a_exp", "experimenten", Z, T("Auto uit thuisbatterij", "Car from home battery", "Auto aus Heimspeicher"), [100, 101], ["experiment_auto_thuisbatterij", "auto_nacht_van", "auto_nacht_tot"], vorm="autoexp", exp=True, wanneer="autobekend",
       hint=T("De auto laadt 's nachts uit de thuisbatterij als de zon dat de volgende dag weer aanvult.", "The car charges from the home battery at night if the sun fills it up again the next day.",
              "Das Auto lädt nachts aus dem Heimspeicher, wenn die Sonne ihn am nächsten Tag wieder auffüllt."),
@@ -233,7 +233,7 @@ REGELS: list[dict[str, Any]] = [
       hint=T("Om de beurt gaat een andere batterij voor, zodat ze even hard slijten.", "The batteries take turns to go first, so they wear equally.", "Abwechselnd geht eine andere Batterie vor, damit sie gleich stark verschleißen."),
       reden_weg=T("Alleen bij twee of meer batterijen.", "Only with two or more batteries.", "Nur bei zwei oder mehr Batterien."),
       nodig=T("Dit kan pas met twee of meer batterijen.", "This is only possible with two or more batteries.", "Das geht erst mit zwei oder mehr Batterien."),
-      zoek=T("per dag per week slijtage verdelen experiment", "per day per week spread wear experiment", "pro Tag pro Woche Verschleiß verteilen Experiment")),
+      zoek=T("per half uur halfuur per dag per week slijtage verdelen volste leegste lading experiment", "per half hour per day per week spread wear fullest emptiest charge level experiment", "pro halbe Stunde halbstündlich pro Tag pro Woche Verschleiß verteilen vollste leerste Ladestand Experiment")),
 ]
 
 ACTIES: dict[str, dict[str, Any]] = {  # de knoppen uit de bouwspec: de tegel, de regel waar ze staan, en welke actie van de code erbij hoort. De naam is om op te zoeken
@@ -251,7 +251,7 @@ ACTIES: dict[str, dict[str, Any]] = {  # de knoppen uit de bouwspec: de tegel, d
     "A11": {"naam": T("Opnieuw zoeken naar sensoren", "Search for sensors again", "Erneut nach Sensoren suchen"), "tegel": "meter", "regel": "m_net", "code": []},
     "A12": {"naam": T("Afwezig achteraf opgeven", "Enter away days afterwards", "Abwesenheit nachträglich angeben"), "tegel": "mag", "regel": "p_weg", "code": ["dienst:afwezig_achteraf", "dienst:afwezig", "dienst:afwezig_stop"]},
     "A13": {"naam": T("Testmelding sturen", "Send a test notification", "Testbenachrichtigung senden"), "tegel": "meldingen", "regel": "n_tel", "code": ["meld:test", "meld:instellen"]},
-    "A14": {"naam": T("De vraag Aansluiten op EMS, met ja of nee", "The question Connect to the EMS, with yes or no", "Die Frage Mit dem EMS verbinden, mit Ja oder Nein"), "tegel": "systeem", "regel": "y_ems", "code": ["veld:ems_gevraagd"]},
+    "A14": {"naam": T("De vraag Aansluiten op EMS, met ja of nee", "The question Connect to EMS, with yes or no", "Die Frage Mit dem EMS verbinden, mit Ja oder Nein"), "tegel": "systeem", "regel": "y_ems", "code": ["veld:ems_gevraagd"]},
     "A15": {"naam": T("Terug naar standaard, per blok", "Back to standard, per block", "Zurück zum Standard, je Block"), "tegel": "contract", "regel": None, "code": ["knop:nom_leren_reset", "dienst:automatisch"]},
     "A16": {"naam": T("DSMR-versie aanzetten die in de integratie uit staat", "Switch on the DSMR version that is off in the integration", "DSMR-Version einschalten, die in der Integration aus ist"), "tegel": "meter", "regel": "m_net", "code": ["app:aanzetten"]},
 }
@@ -270,7 +270,7 @@ WAARDEN: dict[str, dict[str, Any]] = {  # de meetwaarden uit de bouwspec en de s
 }
 
 # "Terug naar standaard" per blok (A15). Een blok blijft binnen een tegel. Niet erin: wat je zelf over je huis hebt ingevuld (sensoren, leverancier, ingangsdatum, piekvermogen van de panelen) en het
-# prijsverschil (J3: heeft geen effect meer).
+# prijsverschil (heeft geen effect meer).
 BLOKKEN: list[dict[str, Any]] = [
     {"tegel": "contract", "naam": T("Contract", "Contract", "Vertrag"), "laag": Z, "persoonlijk": True, "velden": ["contract_soort", "vast_soort", "tarief", "prijs_vast", "prijs_dag", "prijs_nacht", "terugleverprijs_vast"]},
     {"tegel": "contract", "naam": T("Details van je contract", "Details of your contract", "Details deines Vertrags"), "laag": M, "persoonlijk": True, "velden": [
@@ -297,13 +297,14 @@ BLOKKEN: list[dict[str, Any]] = [
 
 # Wat bewust niet als regel op het scherm staat, met de reden. De test laat niets anders toe.
 BEWUST: dict[str, str] = {
-    "veld:prijsverschil": "Bewust vervangen (J3): heeft sinds 29-11-2026 geen effect meer, want engine.spread_ct rekent met vaste 2 ct plus slijtage. De alleen-lezen regel Prijsverschil om te ontladen zegt wat er nu geldt. De entiteit blijft bestaan.",
-    "veld:prijsverschil_auto": "Bewust vervangen (J3): heeft sinds 29-11-2026 geen effect meer, zie prijsverschil. De entiteit blijft bestaan.",
+    "meld:antwoord": "Geen instelling: het antwoord op de vraag of Pro weer mag sturen. De vraag met de twee knoppen staat op het overzicht en op de telefoon.",
+    "veld:prijsverschil": "Bewust vervangen: heeft sinds 29-11-2026 geen effect meer, want engine.spread_ct rekent met vaste 2 ct plus slijtage. De alleen-lezen regel Prijsverschil om te ontladen zegt wat er nu geldt. De entiteit blijft bestaan.",
+    "veld:prijsverschil_auto": "Bewust vervangen: heeft sinds 29-11-2026 geen effect meer, zie prijsverschil. De entiteit blijft bestaan.",
     "veld:ems_gevraagd": "Geen instelling voor de gebruiker: het antwoord op de EMS-vraag. De vraag zelf staat er wel (A14).",
     "veld:alles_tonen": ": Toon alles geldt alleen zolang het venster open is en schrijft niets meer. De entiteit blijft bestaan voor dashboards met de tegels van vroeger; de nieuwe tegels luisteren er niet naar.",
     "std:alles_tonen": "Zie veld:alles_tonen: de nieuwe tegels luisteren er niet meer naar, dus is er niets om terug te zetten.",
     "optie:nom_regelaar": "Interne keuze van de regeling, heeft geen regel op het scherm.",
-    "app:simulatie": "Bestaat alleen op het bestaande proefbord (nagemaakte batterijen), nooit op het echte scherm.",
+    "app:simulatie": "Bestaat alleen op het voorbeeldbord (nagemaakte batterijen), nooit op het echte scherm.",
     "sensor:plan": "Geen instelscherm: staat in de grafiek en het venster Plan.",
     "sensor:batterij": "Geen instelscherm: staat in de vensters Meters en Batterijen.",
     "sensor:verschil_vandaag": "Geen instelscherm: staat in het venster Opbrengst.",
@@ -318,11 +319,11 @@ BEWUST: dict[str, str] = {
     "sensor:verschil_vandaag_health": "Technisch gezondheidsrecord, staat in het Rapport.",
     "sensor:verschil_totaal_health": "Technisch gezondheidsrecord, staat in het Rapport.",
     "std:zon_kwp": "Piekvermogen van de panelen is iets van je huis, geen contract: Terug naar standaard laat het staan, net als de gekozen sensoren.",
-    "std:prijsverschil": "J3: heeft geen effect meer, dus ook niets om terug te zetten.",
-    "std:prijsverschil_auto": "J3: heeft geen effect meer, dus ook niets om terug te zetten.",
+    "std:prijsverschil": "Heeft geen effect meer, dus ook niets om terug te zetten.",
+    "std:prijsverschil_auto": "Heeft geen effect meer, dus ook niets om terug te zetten.",
     "rij:cmkort": "De regel 'Je contract' was nodig omdat Contract over twee tegels verdeeld was. Nu staan leverancier en soort bovenaan dezelfde tegel.",
     "rij:contract_aanpassen": "De knop 'Contract aanpassen' opende de tweede contracttegel. Dat is nu de laag Klopt er iets niet?.",
-    "voet:ha": "De link naar het instelscherm van Home Assistant is vervallen (besluit 4): alles staat in de app.",
+    "voet:ha": "De link naar het instelscherm van Home Assistant is vervallen: alles staat in de app.",
 }
 
 # Korte namen van velden binnen een regel (de regel zelf heeft al een naam).
@@ -364,7 +365,7 @@ KORT: dict[str, T] = {
 
 # Uitleg die naar een plek verwijst die er niet meer is: het stukje tekst wordt vervangen, de rest blijft letterlijk (oud, nieuw).
 UITLEG_ANDERS: list[tuple[T, T]] = [
-    (T("Nul op de Meter, drempels van Auto laadt en prijsverschil.", "Zero Grid, thresholds of Car charges and price difference.", "Null am Zähler, Schwellen von Auto lädt und Preisunterschied."),  # J3
+    (T("Nul op de Meter, drempels van Auto laadt en prijsverschil.", "Zero Grid, thresholds of Car charges and price difference.", "Null am Zähler, Schwellen von Auto lädt und Preisunterschied."),
      T("Nul op de Meter en de drempels van Auto laadt.", "Zero Grid and the thresholds of Car charges.", "Null am Zähler und die Schwellen von Auto lädt.")),
     (T("(Nul op de Meter, drempels van Auto laadt, prijsverschil)", "(Zero Grid, thresholds of Car charges, price difference)", "(Null am Zähler, Schwellen von Auto lädt, Preisunterschied)"),
      T("(Nul op de Meter en de drempels van Auto laadt)", "(Zero Grid and the thresholds of Car charges)", "(Null am Zähler und die Schwellen von Auto lädt)")),
@@ -379,7 +380,7 @@ UITLEG_WEG: dict[str, str] = {
     "tegel:experimenten": "Ging over het tonen van een experiment in het menu. De tegel Experimenten (23-12-2026) heeft een eigen zin bovenaan en elk experiment heeft zijn eigen uitleg.",
     "rij:cmkort": "Verwijst naar de tweede contracttegel, die er niet meer is.",
     "rij:contract_aanpassen": "De knop Contract aanpassen is nu de laag Klopt er iets niet?.",
-    "rij:prijsverschil": "J3: het prijsverschil is niet meer in te stellen; de alleen-lezen regel heeft een eigen uitleg.",
+    "rij:prijsverschil": "Het prijsverschil is niet meer in te stellen; de alleen-lezen regel heeft een eigen uitleg.",
 }
 
 # Instellingen waar de rijen van ``tegels.py`` geen eigen rij voor hebben (ze stonden in een samengestelde rij of in een venster met een eigen element): de kaart krijgt hier hun naam en keuzes.
@@ -522,7 +523,7 @@ def _anders(tekst: str, lang: str) -> str:
 
 def _bron_rijen(kaart: dict[str, Any]) -> dict[str, Any]:
     """De tegels van vroeger zoals de kaart ze nodig heeft: als bron van de rijen. Zonder de link onderaan, zonder de uitleg van een tabblad of tegel (die heeft al een plek, of vervalt: ``UITLEG_WEG``) en
-    zonder de rijen die er niet meer zijn (de korte contractregel, de knop naar de tweede contracttegel, het prijsverschil van J3)."""
+    zonder de rijen die er niet meer zijn (de korte contractregel, de knop naar de tweede contracttegel, het oude prijsverschil)."""
     def weg(r_: Any) -> bool:
         return isinstance(r_, dict) and (r_.get("type") in ("cmkort", "prijsverschil") or (r_.get("type") == "knop" and bool(r_.get("tegel"))))
     return {**{k: v for k, v in kaart.items() if k not in ("foot", "tabs")}, "tabs": [

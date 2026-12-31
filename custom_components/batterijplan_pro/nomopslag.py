@@ -1,4 +1,4 @@
-"""How the shadow comparison and the NOM administration are kept on disk: one file per day, not one big file .
+"""How the shadow comparison and the NOM administration are kept on disk: one file per day, not one big file (no Home Assistant imports).
 
 Before, everything of ``shadow.ShadowBook`` was one file that was rewritten as a whole every quarter: the rows of 35 days, the ledger and the value of the stored energy of up to 5
 years. Only today changes. Now the book in memory stays exactly as it is (``ShadowBook.to_dict`` and ``from_dict`` are not touched); only the storage is split here:

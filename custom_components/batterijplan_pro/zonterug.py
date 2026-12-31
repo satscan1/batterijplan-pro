@@ -1,4 +1,4 @@
-"""Selling the solar surplus of the morning instead of storing it .
+"""Selling the solar surplus of the morning instead of storing it (no Home Assistant imports; hidden option ``zon_terug_ochtend``).
 
 Basic rule of Pro stays: a solar surplus is stored, and the battery never discharges while there is a surplus. This is the one exception, and only when ALL THREE hold:
 

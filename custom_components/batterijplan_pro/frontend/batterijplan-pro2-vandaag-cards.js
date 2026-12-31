@@ -1,6 +1,5 @@
-// Versie: 12-11-2026 19:00 
-// Project tag: [BATTERIJPLAN]
-// Drie proefkaarten voor het compacte hoofdscherm met vensters:
+// The compact main screen: status line, savings line and days.
+// Drie kaarten voor het compacte hoofdscherm met vensters:
 //   batterijplan-pro2-regel-card      statusregel (modus, strategie, voorspelling, komend kwartier)
 //   batterijplan-pro2-spaarlijn-card  besparing vandaag als lijn: doorgetrokken tot nu, gestippeld tot 24:00
 //   batterijplan-pro2-dagen-card      opbrengst per dag: label, trend, bedrag; vandaag (verwacht) bovenaan, nieuw naar oud

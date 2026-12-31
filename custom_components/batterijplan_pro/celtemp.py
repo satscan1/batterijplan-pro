@@ -1,4 +1,4 @@
-"""The shared datum ``ems.batterij.celtemperatuur_<b>`` of Batterijplan Pro : per battery that has a temperature sensor the HIGHEST cell
+"""The shared datum ``ems.batterij.celtemperatuur_<b>`` of Batterijplan Pro: per battery that has a temperature sensor the HIGHEST cell
 temperature in degrees C (one decimal), with the lowest one, and whether it is a cell or a battery temperature. No Home Assistant imports; the table is ``profiel_tabel.TEMP``.
 
 Never the temperature of a MOS, a circuit board, an inverter, a PV cooler or a transformer: only the sensors the shared database names for the role ``cell_temperature_max`` (and ``_min``).
@@ -13,16 +13,15 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import profiel_tabel  # type: ignore[no-redef]
 
-CADANS = (60, "elke minuut")
-CADANS_LANGZAAM = (300, "elke 5 minuten")
+REKEN_S, REKEN_S_LANGZAAM = 60, 300  # how often (seconds) the sensor is read for the shared value
 LANGZAAM = ("hoymiles_msa2",)  # Pro profiles whose temperature sensor is slow
 GEEN = "geen"
 BAD = ("unknown", "unavailable", "none", "None", "", "nan")
 MIN_C, MAX_C = -40.0, 100.0  # outside this a reading is not a temperature of a battery
 
 
-def cadans(profiel_key: str | None) -> tuple[int, str]:
-    return CADANS_LANGZAAM if profiel_key in LANGZAAM else CADANS
+def reken_s(profiel_key: str | None) -> int:
+    return REKEN_S_LANGZAAM if profiel_key in LANGZAAM else REKEN_S
 
 
 def def_van(b: str) -> dict[str, str]:

@@ -10,7 +10,7 @@ De bedragen en waarden in de plaatjes zijn voorbeeldcijfers.
 
 1. **Sturen**: de schakelaar tussen Schaduw en Sturen. In Schaduw rekent Pro mee en stuurt niets. Oranje met "wacht op batterijen" betekent dat Sturen aan staat, maar dat een batterij even geen waarden geeft. Pro wacht op die batterij; eventuele andere batterijen stuurt hij door.
 2. **Aansluiten op EMS**: de koppeling met andere SatScan-apps, aan of uit. De stip toont de toestand; tik erop voor uitleg.
-3. **Knoppen**: Meters, Batterijen, Opbrengst, Rapport, Advies, Instellingen en Capaciteit. Elke knop opent een venster. Zet je het experiment Auto uit thuisbatterij aan, dan komt die knop er rechts bij, met een blauwe rand.
+3. **Knoppen**: Meters, Batterijen, Opbrengst, Rapport, Advies, Instellingen en Capaciteit. Elke knop opent een venster. Daarnaast staan **Iets melden** (alleen voor beheerders) en **Discord**. Discord opent de SatScan Discord in een nieuw tabblad. Zet je het experiment Auto uit thuisbatterij aan, dan komt die knop er rechts bij, met een blauwe rand.
 4. **Statuskaart**: haalt Pro meer uit de batterij dan Nul op de Meter? Met wat hij aan het leren is, wat hij het komende kwartier doet, of de auto laadt en of je afwezig bent. De (i) achter een regel legt hem uit.
 5. **Briefing en plan**: wat er in de batterij zit, wat Pro dit kwartier doet, wat dat oplevert ten opzichte van Nul op de Meter en waarom.
 6. **Regels**: laden van het net, vasthouden, ontladen, terugleveren, de auto en Afwezig.
@@ -19,9 +19,9 @@ De bedragen en waarden in de plaatjes zijn voorbeeldcijfers.
 9. **Nog te besparen** ten opzichte van Nul op de Meter, tot het einde van het venster.
 10. **In de batterij nu**: de lading, het laadniveau en wat het plan voor dit moment verwachtte.
 11. **Grafiek**: links van de lijn Nu de afgelopen 24 uur (gemeten lading doorgetrokken, verwachte lading gestippeld, de gemeten zon oranje, de verwachte zon paars), rechts het plan. Wijs of tik voor de details.
-12. **Balk per kwartier**: wat Pro in dat kwartier doet.
+12. **Balk per kwartier**: gekleurd waar Pro in dat kwartier iets anders doet dan Nul op de Meter.
 
-De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen.
+De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen. De grafiek kleurt alleen waar Pro iets anders doet dan Nul op de Meter. Groen is dan extra ontladen voor je huis. Geen kleur betekent: Pro volgt Nul op de Meter.
 
 ## De statuskaart
 
@@ -33,7 +33,7 @@ De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groe
 
 **Je ziet:** het actuele vermogen van huis, auto, zon en net, hoe lang de batterij nog meekan, de stroomverdeling en het verloop van de laatste 5 of 30 minuten. In Schaduw staat er ook wat Pro zou doen.
 
-**Je doet:** controleer of de waarden kloppen met je huis. Klopt een meting niet, kies dan de juiste sensor bij Instellingen, Meter en zon (voor de laadpaal: Instellingen, EV en grootverbruikers). Plus bij het net is afname, min is teruglevering.
+**Je doet:** controleer of de waarden kloppen met je huis. Klopt een meting niet, kies dan de juiste sensor in Instellingen, bij de tegel **Meter en zon** (voor de laadpaal: bij de tegel **EV en grootverbruikers**). Plus bij het net is afname, min is teruglevering.
 
 ## Batterijen
 
@@ -86,7 +86,7 @@ Er zijn negen tegels, één per onderwerp. Tik op een tegel en wijzig de waarde;
 | [Meter en zon](#meter-en-zon) | Slimme meter, zonnepanelen, zonvoorspelling |
 | [Sturen en regels](#sturen-en-regels) | Laden van het net, terugleveren, afwezig, Nul op de Meter |
 | [EV en grootverbruikers](#ev-en-grootverbruikers) | Laadpaal, wat de batterij doet als de auto laadt, warmtepomp |
-| [Meldingen](#meldingen) | Telefoons, soorten meldingen, dagelijkse update |
+| [Meldingen](#meldingen) | Telefoons, type meldingen, dagelijkse update |
 | [Aansluiting](#aansluiting) | Fasen, zekering, piekafvlakking in Vlaanderen |
 | [Systeem](#systeem) | EMS, back-up, eerste start |
 | [Experimenten](#experimenten) | Nieuwe functies om te proberen: auto uit thuisbatterij, batterijen afwisselen |
@@ -140,7 +140,7 @@ Was je de vorige indeling met drie tabbladen gewend? Al je instellingen staan er
 - **Laad- en ontlaadvermogen begrenzen**, per batterij.
 - **Veiligheidsmarge**: stroom die Pro altijd in de batterij laat staan, bovenop de laagste lading en de reserve. Zet hem op 0 als je alles wilt gebruiken. Het getal geldt voor alle batterijen samen. Met de piekregel (Vlaanderen) mag alleen piekafvlakking er toch aan komen.
 - **Te warm vanaf**, zie hieronder.
-- **Onderhoudslading**: af en toe helemaal vol, zie [04](04-maintenance.nl.md#onderhoudslading).
+- **Onderhoudslading**: af en toe helemaal leeg en daarna helemaal vol, zie [04](04-maintenance.nl.md#onderhoudslading).
 - **Slijtage meerekenen**, met het bedrag per kWh, zie [03](03-how-it-works.nl.md#slijtage-meerekenen).
 - **Batterijen toevoegen of weghalen**: ook een apparaat van een model dat Pro niet kent.
 
@@ -208,13 +208,14 @@ Onder **Warmtepomp**: de **warmtepompsensor**. Kies de vermogenssensor van je wa
 
 <p align="center"><img src="screenshots/nl/19-meldingen.webp" width="80%" alt="Instellingen, Meldingen"></p>
 
-**Meteen zichtbaar:** de telefoons die een bericht krijgen, met een testmelding, en de dagelijkse update met het tijdstip. **Meer:** een schakelaar per soort melding.
+**Meteen zichtbaar:** de telefoons die een bericht krijgen, met een testmelding, en de dagelijkse update met het tijdstip. **Meer:** een schakelaar per type melding.
 
-Pro meldt een probleem één keer, na een wachttijd, en meldt het weer als het voorbij is. Drie soorten die je wilt kennen:
+Pro meldt een probleem één keer, na een wachttijd, en meldt het weer als het voorbij is. Na een herstart van Home Assistant is Pro een kwartier stil, want dan is alles nog aan het opstarten. Gaat iets anders je batterij sturen, dan hoor je dat wel meteen. Vier typen die je wilt kennen:
 
-- **Pro stuurt geen batterij**: Sturen staat aan maar 10 minuten lang wordt geen batterij gestuurd. De melding noemt per batterij de reden, zie [Problemen oplossen](05-troubleshooting.nl.md#pro-stuurt-geen-batterij).
-- **Batterij volgt Pro niet**: een gestuurde batterij laadt of ontlaadt 5 minuten lang meer dan 150 W anders dan Pro vraagt, ook bij rust. Een batterij die in de goede richting minder levert dan gevraagd telt niet. Kijk of er een CT, de app van de fabrikant of een andere regeling aan staat.
-- **Besparing onder Nul op de Meter**: de afgelopen twee dagen samen meer dan 0,10 euro duurder dan Nul op de Meter. De waarde van de lading die je bewaarde telt mee, zodat een dag waarop Pro lading in de batterij hield niet duurder lijkt.
+- **Sturen gestopt**: iets anders veranderde een batterij, en Pro stopt met sturen, zodat er niet twee tegelijk sturen. De melding zegt wat er veranderde. Is het daarna 10 minuten stil, dan vraagt Pro of hij weer mag sturen, met de knoppen **Ja, neem over** en **Nee, laat zo**. Dezelfde vraag staat op het overzicht.
+- **Pro stuurt geen batterij**: Sturen staat aan maar 10 minuten lang wordt geen batterij gestuurd. De melding noemt per batterij de reden, zie [Problemen oplossen](05-troubleshooting.nl.md#pro-stuurt-geen-batterij). Valt bij één van je batterijen de besturing weg, dan meldt Pro dat ook. Heb je de schakelaar van die batterij zelf uitgezet, dan niet.
+- **Batterij volgt Pro niet**: een gestuurde batterij doet 5 minuten lang iets anders dan Pro vraagt, of staat stil terwijl hij kan werken. Pro probeert het eerst drie keer. Is een batterij vol, leeg of te koud, dan krijg je deze melding niet. Kijk of er een CT, de app van de fabrikant of een andere regeling aan staat.
+- **Besparing onder Nul op de Meter**: de afgelopen twee dagen samen meer dan 0,10 euro duurder dan Nul op de Meter. De waarde van de lading die je bewaarde telt mee, zodat een dag waarop Pro lading in de batterij hield niet duurder lijkt. Een dag met een onderhoudslading telt niet mee, want die kost met opzet wat extra.
 
 ### Aansluiting
 
@@ -243,7 +244,7 @@ Nieuwe functies om te proberen. Ze werken, maar kunnen nog veranderen. Bevalt er
 
 <p align="center"><img src="screenshots/nl/21-auto-uit-thuisbatterij.webp" width="95%" alt="Auto uit thuisbatterij (experiment)"></p>
 
-**Batterijen afwisselen.** Dit is een experiment en staat dus standaard uit. Zo min mogelijk batterijen werken tegelijk; deze schakelaar bepaalt alleen welke batterij voorgaat: per dag of per week. Bij ontladen wisselt de beurt alleen tussen batterijen met hetzelfde vermogen; het laagste vermogen gaat voor.
+**Batterijen afwisselen.** Dit is een experiment en staat dus standaard uit. Zo min mogelijk batterijen werken tegelijk; deze schakelaar bepaalt alleen welke batterij voorgaat. Bij **Per half uur** kijkt Pro elk half uur naar de lading: bij ontladen gaat de volste voor, bij laden de leegste. Kies dat als je veel kleine batterijen hebt die niet even snel leeg raken. Bij **Per dag** en **Per week** gaan ze om de beurt. Bij ontladen wisselt de beurt alleen tussen batterijen met hetzelfde vermogen; het laagste vermogen gaat voor.
 
 Kan iets bij jou nog niet, dan staat er in één regel wat ervoor nodig is: Auto uit thuisbatterij werkt als Pro weet wanneer de auto laadt (met een laadpaalsensor of met EV-Control Pro), Batterijen afwisselen met twee of meer batterijen.
 
@@ -255,7 +256,7 @@ Deze regel staat boven de tegels. Tik erop en je ziet per onderdeel groen, oranj
 
 **Je ziet:** het kwartiervermogen, de maandpiek en de grens waar Pro onder probeert te blijven. De knop is er alleen als Vlaanderen aan staat.
 
-**Je doet:** zet het capaciteitstarief aan bij Instellingen, Aansluiting. Je eigen grens en het tarief per kW staan daar onder Meer.
+**Je doet:** open Instellingen, kies de tegel **Aansluiting** en zet het capaciteitstarief aan. Open daar **Meer** voor je eigen grens en het tarief per kW.
 
 ## Capaciteit
 

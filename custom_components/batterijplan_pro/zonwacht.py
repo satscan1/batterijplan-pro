@@ -1,4 +1,4 @@
-"""The solar measurement when it drops out or misses a source .
+"""The solar measurement when it drops out or misses a source (no Home Assistant imports).
 
 * An inverter that switches off takes its sensor with it. Between sunset and sunrise a missing solar sensor is 0 W and nothing is told. By day it is 0 W too (an inverter sometimes does
   not start on a dark day), after a short time of holding the last valid value; it is told only when it stayed away for hours while the forecast clearly expects production.

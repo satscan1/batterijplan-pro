@@ -66,6 +66,7 @@ meldingen:
           options:
             - instellen
             - test
+            - antwoord
     gegevens:
       required: false
       selector:

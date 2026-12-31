@@ -1,4 +1,4 @@
-"""How tight Nul op de Meter holds the grid .
+"""How tight Nul op de Meter holds the grid (no Home Assistant imports).
 
 While Pro steers with the regulator, every control step notes the grid power: per hour how long it was inside +-50 W and +-100 W, and how many PEAKS above 300 W there were, each with its cause:
 
@@ -10,7 +10,7 @@ While Pro steers with the regulator, every control step notes the grid power: pe
 
 A peak is one continuous stretch above 300 W; it is counted once, at its start. Only the arithmetic here; the engine hands in the numbers. The hours are kept in Pro's own wear store.
 
-Import that is on purpose is NOT a fault of Nul op de Meter: in a quarter with "hold" or "solar only" (the battery may not discharge), while the battery is at its lowest level, or while the car charges, the grid takes what the house needs. That time is counted apart (``sb``): it is in none of the percentages and in no peak, and is shown as its own figure.
+Import that is on purpose (``bewust``) is NOT a fault of Nul op de Meter: in a quarter with "hold" or "solar only" (the battery may not discharge), while the battery is at its lowest level, or while the car charges, the grid takes what the house needs. That time is counted apart (``sb``): it is in none of the percentages and in no peak, and is shown as its own figure.
 """
 from __future__ import annotations
 

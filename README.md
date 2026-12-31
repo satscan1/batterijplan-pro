@@ -6,7 +6,7 @@
 
 *Nederlands: [README.nl.md](README.nl.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Version 1.2.1*
+*Version 1.2.2*
 
 Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the energy prices are known, takes your house use and the solar forecast into account, and adjusts the plan per quarter of an hour when needed. Besides that it keeps learning your house use and the Zero Grid control on the P1 meter.
 
@@ -55,6 +55,36 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 
 <p align="center"><img src="docs/screenshots/en/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/en/11-opbrengst.webp" width="48%" alt="Earnings"> <img src="docs/screenshots/en/12-advies.webp" width="48%" alt="Advice"> <img src="docs/screenshots/en/03-standaard.webp" width="48%" alt="Contract and prices"> <img src="docs/screenshots/en/07-batterijprofielen.webp" width="48%" alt="Settings, model and version per battery"> <img src="docs/screenshots/en/13-capaciteit.webp" width="48%" alt="Capacity"></p>
 
+## New in 1.2.2
+
+### New
+
+- Does something else change your battery, for example a power you move by accident? Then Pro stops steering, says what happened and asks after 10 quiet minutes whether it may steer again. You answer on your phone or on the overview.
+- **Alternate batteries** can now also change per half hour. Then the fullest battery goes first when discharging and the emptiest when charging. Useful if you have many small batteries.
+- Did you add a battery yourself that Pro recognises too? Then it has the button **Let Pro recognise it**. Your lowest and highest charge stay, and Pro asks first whether it may steer.
+- EcoFlow STREAM has a profile of its own, next to PowerOcean.
+
+### Changed
+
+- With two batteries, the window Batteries shows them next to each other when there is room. On your phone the times at the strip are now easy to read.
+- The maintenance charge is a full round: first empty to the lowest level, then full to 100 %, at the moment that costs you the least. With more batteries they take turns, and the others keep working as usual.
+- When Pro does not steer for a while, the overview shows why. For example: "Battery 1 is still set to forced charging." It also says what you can do or when Pro starts again.
+- Fewer messages, and the ones you get are right: after a restart Pro stays quiet for a quarter of an hour, and when a command does not work, Pro first tries three times. If it really does not work, Pro tells you why.
+- On your phone the buttons at the top of the overview now stand next to each other.
+- In a power cut Pro says that the batteries run on emergency power, if your battery passes that on.
+- Victron: Pro repeats its command every 5 seconds, so the battery keeps following it.
+- Pro now uses every battery down to the lowest charge you set. The extra 1 % is gone.
+- Is your Marstek connected through the Marstek API? Then Pro advises against steering it this way, because a charging command can drop. Steering stays possible.
+
+### Fixed
+
+- You sometimes got the message **Battery does not follow Pro** while everything was fine.
+- If you have solar panels and a fixed contract, the maintenance charge was sometimes put off by a day again and again. Now it goes ahead.
+- When you set a power yourself, the battery could stay that way and Pro never started again. That is solved.
+- The loss in your inverter counted as use of your house. Pro now leaves it out when it knows that loss.
+- With Zonneplan, Pro now reads the quarter-hourly prices when the integration offers them.
+- A Marstek whose name does not say the model: you can now choose the model and version.
+
 ## New in 1.2.1
 
 ### Changed
@@ -89,7 +119,7 @@ Each screen is explained in [02 · The screen](docs/02-screen.md).
 - **Back to standard** at the taxes follows the table of your country again. Before, the energy tax became 0 and the VAT 21 %. If you used that button, use it once more.
 - An iPhone no longer zooms in when you type in a field, and Back and the cross stay in view, below the clock.
 
-All changes are in the [CHANGELOG](CHANGELOG.md) and the release notes of [1.2.1](docs/release-notes-1.2.1.md) and [1.2.0](docs/release-notes-1.2.0.md).
+All changes are in the [CHANGELOG](CHANGELOG.md) and the release notes of [1.2.2](docs/release-notes-1.2.2.md), [1.2.1](docs/release-notes-1.2.1.md) and [1.2.0](docs/release-notes-1.2.0.md).
 
 ## Installation
 

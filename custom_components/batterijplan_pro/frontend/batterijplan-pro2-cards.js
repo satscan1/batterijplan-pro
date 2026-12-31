@@ -1044,7 +1044,7 @@
       scherm.querySelector(".ui-tekst").innerHTML = this._uitlegHtml || "";
       const dicht = () => { scherm.remove(); this._uiScherm = null; this._uiDicht = null; document.removeEventListener("keydown", esc_); };
       const esc_ = (e) => { if (e.key === "Escape") dicht(); };
-      scherm.addEventListener("click", (e) => { if (e.target === scherm || e.target.classList.contains("terug")) dicht(); });
+      scherm.addEventListener("click", (e) => { if (naast(e, scherm) || e.target.classList.contains("terug")) dicht(); });
       document.addEventListener("keydown", esc_);
       this.shadowRoot.appendChild(scherm); this._uiScherm = scherm; this._uiDicht = dicht;
     }
@@ -1237,6 +1237,7 @@
   ".btn.ok{background:var(--bpp-accent,var(--primary-color));color:var(--text-primary-color,#fff);font-weight:600}.tg.rood.on{background:#ef5350}";
   // info text: blank line = new paragraph, "- " lines = list, **bold**
   // (1.2.0) shared explanations and the parts that only hold for some users: the main card has them (one source)
+  const naast = (e, laag) => (window.BatterijplanProNaast ? window.BatterijplanProNaast(e, laag) : e.target === laag);  // press and let go next to the window, see batterijplanpro-card.js
   const uitlegVan = (text, hass) => (window.BatterijplanProUitleg ? window.BatterijplanProUitleg(text, LANG, hass) : String(text));
   const infoHtml = (text, hass) => uitlegVan(t(text), hass).split(/\n\s*\n/).map((blk) => {
     const e = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"), lines = blk.split("\n");
@@ -1249,7 +1250,7 @@
       const scherm = document.createElement("div"); scherm.className = "ui-scherm";
       scherm.innerHTML = "<div class='ui-paneel'><div class='ui-kop bpp-kop' style='--bt:14px;--bp:14px;--bz:16px'><span class='terug bpp-tik'>‹ " + esc(t("Terug")) + "</span><b>" + esc(t("Hoe lees je dit?")) + "</b></div>" + infoHtml(text, this._hass) + "</div>";
       const dicht = (e) => { if (e && e.type === "keydown") { if (e.key !== "Escape") return; e.stopPropagation(); } scherm.remove(); this._uiDicht = null; document.removeEventListener("keydown", dicht, true); };
-      scherm.addEventListener("click", (e) => { if (e.target === scherm || e.target.classList.contains("terug")) dicht(); });
+      scherm.addEventListener("click", (e) => { if (naast(e, scherm) || e.target.classList.contains("terug")) dicht(); });
       document.addEventListener("keydown", dicht, true);
       this.shadowRoot.appendChild(scherm); this._uiDicht = dicht;
     }
@@ -1264,7 +1265,7 @@
     kwartier: "Wat Pro het komende kwartier gaat doen:\n- **Laden**: de batterij laadt met stroom van het net.\n- **Ontladen**: de batterij geeft stroom aan je huis.\n- **Vasthouden**: Pro bewaart de stroom voor een duurder moment.\n- **Terugleveren**: de batterij verkoopt stroom aan het net.\n- **Zon**: de batterij laadt alleen met zon die je over hebt.",
     auto: "Hier zie je of je auto laadt en wat je batterijen dan doen.\n\n**laadt niet**: er verandert niets aan wat Pro doet.\n\n**laadt**: je batterijen staan stil, zodat ze niet leeglopen in je auto. Zon die je over hebt, gaat wel de batterij in. Koos je Huis uit batterij, dan geven ze nog stroom aan je huis, maar niet aan de auto.[[ems:\n\nStaat er via EMS, dan beslist een andere SatScan-app wie voorgaat:\n- **voorrang thuisbatterij** of **voorrang auto en thuisbatterij**: [[hub:EMS Command Pro laat de batterijen doorgaan. ]]Pro volgt het plan, ook als de auto laadt.\n- **voorrang auto**: zoals hierboven.\n- **voorrang geen**: Pro volgt het plan, maar laadt de batterijen niet van het net.]]\n\nStaat Pro op Schaduw, dan zie je alleen wat Pro zou doen.",
   };
-  // PRO: the row Auto : shows whether the car charges and what Pro does with the batteries then; only reads sensor.batterijplan_pro_uitvoering (auto, voorrang)
+  // PRO: the row Auto: shows whether the car charges and what Pro does with the batteries then; only reads sensor.batterijplan_pro_uitvoering (auto, voorrang)
   Object.assign(I18N.en, {"Auto": "Car", "laadt": "charging", "laadt niet": "not charging", "onbekend": "unknown", "voorrang": "priority", "auto": "car", "thuisbatterij": "home battery", "auto en thuisbatterij": "car and home battery", "geen": "none", "via EMS": "via EMS", "eigen regel": "own rule", "batterijen staan stil": "batteries stand still", [ST_INFO.auto]: "Here you see whether your car is charging and what your batteries do then.\n\n**not charging**: nothing changes in what Pro does.\n\n**charging**: your batteries stand still, so they do not run empty into your car. Solar power you have left over does go into the battery. If you chose House from battery, they still give power to your house, but not to the car.[[ems:\n\nIf it says via EMS, another SatScan app decides who goes first:\n- **priority home battery** or **priority car and home battery**: [[hub:EMS Command Pro lets the batteries carry on. ]]Pro follows the plan, also when the car is charging.\n- **priority car**: as above.\n- **priority none**: Pro follows the plan, but does not charge the batteries from the grid.]]\n\nWhen Pro is on Shadow, you only see what Pro would do."});
   Object.assign(I18N.de, {"Auto": "Auto", "laadt": "lädt", "laadt niet": "lädt nicht", "onbekend": "unbekannt", "voorrang": "Vorrang", "auto": "Auto", "thuisbatterij": "Heimbatterie", "auto en thuisbatterij": "Auto und Heimbatterie", "geen": "keiner", "via EMS": "über EMS", "eigen regel": "eigene Regel", "batterijen staan stil": "Batterien stehen still", [ST_INFO.auto]: "Hier siehst du, ob dein Auto lädt und was deine Batterien dann tun.\n\n**lädt nicht**: es ändert sich nichts an dem, was Pro tut.\n\n**lädt**: deine Batterien stehen still, damit sie nicht in dein Auto leerlaufen. Übriger Solarstrom geht trotzdem in die Batterie. Hast du Haus aus Batterie gewählt, geben sie deinem Haus noch Strom, aber nicht dem Auto.[[ems:\n\nSteht dort über EMS, entscheidet eine andere SatScan-App, wer vorgeht:\n- **Vorrang Heimbatterie** oder **Vorrang Auto und Heimbatterie**: [[hub:EMS Command Pro lässt die Batterien weitermachen. ]]Pro folgt dem Plan, auch wenn das Auto lädt.\n- **Vorrang Auto**: wie oben.\n- **Vorrang keiner**: Pro folgt dem Plan, lädt die Batterien aber nicht aus dem Netz.]]\n\nSteht Pro auf Schatten, siehst du nur, was Pro tun würde."});
   // PRO: texts of the Earnings window
@@ -1283,11 +1284,11 @@
       const ids = ["switch.batterijplan_live", "sensor.batterijplan_verbruiksprofiel", "sensor.batterijplan_voorspelling", "sensor.batterijplan_advies_zon_na_goedkoop_laden", this._pid]
         .concat(REGELS.map((r) => "switch.batterijplan_regel_" + r[0]), ["text.batterijplan_pro_afwezig_van", "text.batterijplan_pro_afwezig_tot", "sensor.batterijplan_pro_fasebewaking"]);
       const pa = (h.states[this._pid] || {}).attributes || {};
-      const sig = ids.map((id) => (h.states[id] || {}).state).join("|") + pa.actie + pa.nom_actie + pa.komend_kwartier + "|" + pa.versie + LANG + "|" + pa.contract + (pa.vast ? pa.vast.prijs_nu + "|" + pa.vast.dal_nu + "|" + pa.vast.strategie : "") + "|" + JSON.stringify([((h.states["sensor.batterijplan_pro_uitvoering"] || {}).attributes || {}).auto, ((h.states["sensor.batterijplan_pro_uitvoering"] || {}).attributes || {}).voorrang]) + "|" + JSON.stringify(((h.states["sensor.batterijplan_pro_bronnen"] || {}).attributes || {}).ems) + "|" + (h.states["sensor.batterijplan_pro_nom_leren"] || {}).state;
+      const sig = ids.map((id) => (h.states[id] || {}).state).join("|") + pa.actie + pa.nom_actie + pa.komend_kwartier + "|" + pa.versie + LANG + "|" + pa.contract + (pa.vast ? pa.vast.prijs_nu + "|" + pa.vast.dal_nu + "|" + pa.vast.strategie : "") + "|" + JSON.stringify([((h.states["sensor.batterijplan_pro_uitvoering"] || {}).attributes || {}).auto, ((h.states["sensor.batterijplan_pro_uitvoering"] || {}).attributes || {}).voorrang]) + "|" + JSON.stringify(((h.states["sensor.batterijplan_pro_bronnen"] || {}).attributes || {}).ems) + "|" + (h.states["sensor.batterijplan_pro_nom_leren"] || {}).state + "|" + (h.themes && h.themes.darkMode);
       if (sig !== this._sig) { this._sig = sig; this._render(); }
     }
     getCardSize() { return 5; }
-    // PRO (punt 17): a row while away (or when it is planned), from the two dates of Pro
+    // PRO: a row while away (or when it is planned), from the two dates of Pro
     _afwRij(S, ic) {
       const iso = /^\d{4}-\d{2}-\d{2}$/, v = (k) => String((S["text.batterijplan_pro_" + k] || {}).state || ""), van = v("afwezig_van"), tot = v("afwezig_tot"), n = new Date();
       const nu = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
@@ -1329,7 +1330,7 @@
       const nomToestand = nomA.toestand || "lerend";
       const nomLabel = NOM_TEKST[nomToestand] || nomToestand;
       const nomIc = nomToestand === "afgesteld" ? "vinkje-cirkel" : "zandloper";
-      // PRO : the line comes from Pro ("Lerend · goed", "Afgesteld · uitstekend"), no percentages; only Afgesteld is green
+      // PRO: the line comes from Pro ("Lerend · goed", "Afgesteld · uitstekend"), no percentages; only Afgesteld is green
       const nomRegel = String((nomA.nom_regel || {})[LANG] || (nomA.nom_regel || {}).nl || "");
       const nomDelen = nomRegel.split(" · ");
       const nomW = !nomRegel ? "<b>" + esc(t(nomLabel)) + "</b>"
@@ -1352,12 +1353,12 @@
       // dynamic (i): EMS detail comes from the backend, not from ST_INFO
       this._emsDetail = emsDetail;
       this.shadowRoot.innerHTML = "<style>" + VCSS +
-        /* PRO : the card is as wide as its longest line (the row on top, batterijplan-pro2-boven); the names and values share their columns */
-        "ha-card{padding:16px 18px 10px;container-type:normal}.kop{display:flex;align-items:center;gap:12px}.kop img{height:64px;border-radius:12px}.kop .tt{font-size:20px;font-weight:700}.kop small{font-size:14px;font-weight:600;color:var(--bpp-gedempt,var(--secondary-text-color));margin-left:6px}" +
+        /* PRO: the card is as wide as its longest line (the row on top, batterijplan-pro2-boven); the names and values share their columns */
+        "ha-card{padding:16px 18px 10px;container-type:normal;flex:1 1 auto}.kop{display:flex;align-items:center;gap:12px}.kop img{height:64px;border-radius:12px}.kop .tt{font-size:20px;font-weight:700}.kop small{font-size:14px;font-weight:600;color:var(--bpp-gedempt,var(--secondary-text-color));margin-left:6px}" +
         ".vraag{font-weight:600;margin:10px 0 6px;font-size:14px}" +
         ".rijen{display:grid;grid-template-columns:24px max-content minmax(0,1fr) 20px;column-gap:10px}" +
         ".r{display:grid;grid-column:1/-1;grid-template-columns:24px minmax(90px,.8fr) minmax(0,1.6fr) 20px;grid-template-columns:subgrid;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}" +
-        ".r img{height:22px}.r .n{color:var(--bpp-gedempt,var(--secondary-text-color))}.r .i{flex:none}" +
+        ".r img{height:22px" + (this._hass.themes && this._hass.themes.darkMode === false ? ";filter:brightness(0) opacity(.8)" : "") + "}.r .n{color:var(--bpp-gedempt,var(--secondary-text-color))}.r .i{flex:none}" +
         "@media (max-width:600px){ha-card{padding:14px 12px 8px;container-type:normal}.rijen{column-gap:6px}.r{gap:6px}}</style>" +  /* a phone: less space around, so the value keeps more room */
         "<style>ha-card{background:var(--bpp-kaart,var(--ha-card-background,var(--card-background-color,#fff)));color:var(--bpp-tekst,var(--primary-text-color,#e1e1e1));border-color:var(--bpp-lijn,var(--ha-card-border-color,var(--divider-color,#e0e0e0)))}</style><ha-card><div class='kop'><img class='logo' src='" + esc(this._config.logo) + "' alt='' title='" + esc(t("Seizoen")) + "'><span class='tt'>Batterijplan Pro" + (versie ? "<small>v" + esc(versie) + "</small>" : "") + "</span></div>" +
         "<div class='vraag'>" + esc(t("Haalt Pro meer uit de batterij dan Nul op de Meter?")) + "</div>" +
@@ -1390,9 +1391,9 @@
     }
   }
 
-  // ---------- custom:batterijplan-pro2-boven — PRO : status card | briefing and plan on one row ----------
+  // ---------- custom:batterijplan-pro2-boven — PRO: status card | briefing and plan on one row ----------
   // The status card is as wide as its longest line, so no line runs over; the briefing takes the rest and gets narrower. When it no longer fits next to it (under 460 px), they come
-  // under each other, each over the full width. Only a screen narrower than a line itself (a phone) still breaks that line. No containment or transform here: the windows of both
+  // under each other, each over the full width and as high as itself. Next to each other they are equally high, by layout alone (nothing is measured): the contents stay at the top, the extra room is at the bottom. Only a screen narrower than a line itself (a phone) still breaks that line. No containment or transform here: the windows of both
   // cards are fixed over the whole screen.
   class BpBoven extends HTMLElement {
     setConfig(c) { this._config = c || {}; this._bouw(); }
@@ -1402,8 +1403,9 @@
     _bouw() {
       if (this.shadowRoot) return;
       const R = this.attachShadow({ mode: "open" }), taal = this._config.taal;
-      R.innerHTML = "<style>:host{display:block}.boven{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ha-view-sections-row-gap,8px) var(--ha-view-sections-column-gap,32px)}" +
-        ".links{flex:1 1 auto;width:max-content;max-width:100%}.rechts{flex:999 1 460px;min-width:0;max-width:100%}</style><div class='boven'><div class='links'></div><div class='rechts'></div></div>";
+      R.innerHTML = "<style>:host{display:block}.boven{display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--ha-view-sections-row-gap,8px) var(--ha-view-sections-column-gap,32px)}" +
+        ".links{flex:1 1 auto;width:max-content;max-width:100%}.rechts{flex:999 1 460px;min-width:0;max-width:100%}" +
+        ".links,.rechts,.links>*,.rechts>*{display:flex!important;flex-direction:column}.links>*,.rechts>*{flex:1 1 auto;min-width:0}</style><div class='boven'><div class='links'></div><div class='rechts'></div></div>";
       this._kaarten = [];
       for (const [vak, tag, cfg] of [["links", "batterijplan-pro2-status", { taal }], ["rechts", "batterijplan-pro2-plan-card", { taal, weergave: "briefing" }]]) {
         customElements.whenDefined(tag).then(() => {  // the plan card comes from its own file, maybe a moment later

@@ -1,4 +1,4 @@
-"""Pro learns and adjusts its own Nul-op-de-Meter regulation .
+"""Pro learns and adjusts its own Nul-op-de-Meter regulation (own design, no Home Assistant imports).
 
 Nobody has to set anything. Pro measures how tight the grid is held per hour (nomstat.py) and, in small safe steps, adjusts four regulation values:
 

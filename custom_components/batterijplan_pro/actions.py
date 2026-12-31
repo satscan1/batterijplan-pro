@@ -7,16 +7,16 @@ from __future__ import annotations
 
 from typing import Any
 
-KEEP_S = 24 * 3600  # a whole day is kept 
+KEEP_S = 24 * 3600  # a whole day is kept (before: the last 200 lines, in practice about 17 hours)
 MAX_ROWS = 3000  # safety only: a set-point that flaps all day must not make the file grow without end (a normal day is a few hundred lines)
-KINDS = ("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf")  # instelling: a change of the contract or a rule, with who did it 
+KINDS = ("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf")  # instelling: a change of the contract or a rule, with who did it
 
 
 class ActionLog:
     def __init__(self) -> None:
         self.rows: list[dict[str, Any]] = []  # newest last
         self._last: dict[str, Any] = {}  # entity -> last value written to the log
-        self.stand: dict[str, Any] = {}  # (besluit G) the last known value of every logged setting: a difference at the start was made outside Pro
+        self.stand: dict[str, Any] = {}  # the last known value of every logged setting: a difference at the start was made outside Pro
         self.teller: dict[str, Any] = {}  # (1.1.0) the counter of the car from the home battery per night window (engine.auto_nacht); kept here so it survives a restart
 
     def add(self, now: float, kind: str, text: str, entity: str = "", value: Any = None, why: str = "", unit: str = "") -> None:
@@ -50,7 +50,7 @@ class ActionLog:
         return [[r["t"], r["soort"], r["tekst"], r["entiteit"], r["waarde"], r["waarom"], r["eenheid"]] for r in reversed(self.rows)]
 
     def setting_changes(self, now: float, old: dict[str, Any], new: dict[str, Any], keys: Any, writers: list[dict[str, Any]], fallback: str, entity_of: Any = None) -> list[str]:
-        """(besluit G) One row per logged setting that changed between ``old`` and ``new``: what, old and new, and who (the noted writer of that key, else ``fallback``).
+        """One row per logged setting that changed between ``old`` and ``new``: what, old and new, and who (the noted writer of that key, else ``fallback``).
         The rows of a contract switch come first, the rules it switched along right under it. Updates the known values; returns the keys that were written."""
         changed = [k for k in keys if k in new and old.get(k) != new.get(k)]
         changed.sort(key=lambda k: 0 if k == "contract_soort" else 1)

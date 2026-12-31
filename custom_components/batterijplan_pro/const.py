@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -21,20 +21,20 @@ BACKUP_BUTTONS = ("backup_maken", "backup_terugzetten", "afstelling_standaard", 
 # ---- Pro settings (config entry options). Key names equal those of the previous version where the meaning is the same.
 CONF_SENSOR_NET = "sensor_net"
 CONF_SENSOR_SOLAR = "sensor_zon"
-CONF_SENSOR_HP = "sensor_warmtepomp"  # (punt 24) the power of the heat pump, optional: it is part of the house use (the batteries cover it), only shown apart
+CONF_SENSOR_HP = "sensor_warmtepomp"  # the power of the heat pump, optional: it is part of the house use (the batteries cover it), only shown apart
 CONF_SENSOR_EV = "sensor_ev"
 CONF_SENSOR_NET_OWN = "sensor_net_eigen"  # own measurement to fall back on when the grid source is an EMS unit that fails
 CONF_SENSOR_SOLAR_OWN = "sensor_zon_eigen"
 CONF_SENSOR_EV_OWN = "sensor_ev_eigen"
 EV_ON_DOMAINS = ("binary_sensor", "input_boolean", "switch")  # what may be chosen as the on/off sensor of the car; Pro only READS it, a switch is never operated
-CONF_SENSOR_EV_ON = "sensor_ev_aan"  # optional on/off sensor (one of EV_ON_DOMAINS): on = the car really charges; the main source of "the car charges", without delay ; empty = EV-Control Pro session, then the power of the charger
+CONF_SENSOR_EV_ON = "sensor_ev_aan"  # optional on/off sensor (one of EV_ON_DOMAINS): on = the car really charges; the main source of "the car charges", without delay; empty = EV-Control Pro session, then the power of the charger
 CONF_PHASES = "aansluiting_fasen"  # weet_niet (Pro looks at the meter) | 1 | 3
 CONF_FUSE = "hoofdzekering"  # niet_gekozen | a value from the list | eigen
 CONF_FUSE_OWN = "hoofdzekering_eigen"  # A, 6-250
 CONF_FUSE_OK = "zekering_bevestigd"  # the user is responsible for a safe installation
 CONF_SENSOR_PEAK = "sensor_maandpiek"  # Flanders, optional: a sensor with the monthly peak (of the meter or the grid operator, e.g. sensor.maximum_month_demand); empty = Pro keeps the peak itself
 EMS_PREFIX = "sensor.ems_"  # a shared EMS Compute Unit: shown as "via EMS"
-# The central price source : despite the prefix it may be chosen as price sensor. Pro reads its raw_today / raw_tomorrow (market price incl. VAT).
+# The central price source: despite the prefix it may be chosen as price sensor. Pro reads its raw_today / raw_tomorrow (market price incl. VAT).
 CENTRAL_PRICE_SENSOR = "sensor.ems_stroomprijs"
 # The fixed names of the shared streams (rule 3 of the suite architecture; ; the table with units, signs and cadence is in
 # ARCHITECTUUR.md). Pro reads a unit with such a name as soon as it exists, follows the contract and is fresh and fast enough, and falls back on its own
@@ -52,7 +52,7 @@ SUITE_UNIT_MAP: dict[str, str] = {  # per battery unit ({unit} = the unit key in
     "soc": "sensor.ems_batterij_{unit}_soc_pct", "vermogen": "sensor.ems_batterij_{unit}_vermogen_w",  # + charging
     "capaciteit_gemeten": "sensor.ems_batterij_{unit}_capaciteit_gemeten_kwh",  # real capacity from Battery Capacity Pro (shown only)
 }
-# step B : when a unit with an ``ems_naam`` exists for a stream, Pro reads that one (found by ``ems_naam`` only); else the fixed name above, else its own measurement.
+# when a unit with an ``ems_naam`` exists for a stream, Pro reads that one (found by ``ems_naam`` only); else the fixed name above, else its own measurement.
 # The names below are the ones Pro looks for; nothing changes until a unit publishes one.
 SUITE_EMS_NAMEN: dict[str, str] = {"net": "ems.net.vermogen", "zon": "ems.zon.vermogen", "huis": "ems.huis.vermogen", "laadpaal": "ems.ev.vermogen", "prijs": "ems.prijs.nordpool", "zonvoorspelling": "ems.zon.voorspelling"}
 SUITE_EMS_NAMEN_EENHEID: dict[str, str] = {"soc": "ems.batterij.soc_{unit}", "vermogen": "ems.batterij.vermogen_{unit}"}
@@ -63,7 +63,7 @@ CONF_SOLAR_TOMORROW = "sensor_zon_morgen"
 CONF_PRICE_SENSOR = "prijs_sensor"  # Nord Pool sensor with raw_today / raw_tomorrow (empty = first Nord Pool sensor found)
 CONF_PRICE_BASIS = "prijs_basis"  # what the Nord Pool price contains: excl. VAT, incl. VAT, all-in
 # battery
-# Per battery unit its OWN line (decision 17-11-2026): capacity, charge power, discharge power, lowest and highest charge level. 0 = from the
+# Per battery unit its OWN line: capacity, charge power, discharge power, lowest and highest charge level. 0 = from the
 # unit's own entities (the default). The total is calculated and only shown; the planner uses that total.
 STANDBY_W_MARSTEK = 25  # default standby use (W) per battery unit (Marstek)
 MAX_BATTERIES = 9  # up to nine batteries (was two: the two units set up by hand, 17-11-2026)
@@ -72,7 +72,7 @@ BASE_UNIT_KEYS = UNIT_KEYS[:2]  # these two always have their settings and senso
 
 
 def units_present(keys: Iterable[str], as_needed: bool = False) -> tuple[str, ...]:
-    """The unit keys that get settings, sensors and screen lines: only the batteries that are there (13-12-2026, issue 12: no empty second battery, whenever Pro was installed). When none is known
+    """The unit keys that get settings, sensors and screen lines: only the batteries that are there (13-12-2026, GH-12: no empty second battery, whenever Pro was installed). When none is known
     (nothing found yet): ``as_needed`` (a new installation) the first one, else the two base units as before."""
     keys = set(keys)
     there = tuple(u for u in UNIT_KEYS if u in keys)
@@ -93,8 +93,8 @@ def unit_opt(unit: str, what: str) -> str:
 
 CONF_DEFAULT_POWER = "standaard_vermogen_w"  # per unit without a power-limit entity
 CONF_ROUND_TRIP = "rendement"  # % round trip
-CONF_MIN_SPREAD = "prijsverschil"  # ct per kWh: Pro only discharges or feeds in when that earns at least this much after the losses of the battery 
-CONF_SPREAD_AUTO = "prijsverschil_auto"  # on (default): Pro itself sets the learned advice as the price difference (only with enough days; before that the value of the user stays); off: the value of the user counts and the advice is only shown 
+CONF_MIN_SPREAD = "prijsverschil"  # ct per kWh: Pro only discharges or feeds in when that earns at least this much after the losses of the battery (it replaced the old threshold of 3 ct)
+CONF_SPREAD_AUTO = "prijsverschil_auto"  # on (default): Pro itself sets the learned advice as the price difference (only with enough days; before that the value of the user stays); off: the value of the user counts and the advice is only shown
 # the learned price difference is put aside: the plan counts with a fixed floor after the efficiency loss; the setting, the switch and the stored records stay
 SPREAD_FLOOR_CT = 2.0  # ct per delivered kWh that must be left after the loss of charging and discharging
 SPREAD_LEARNING = False  # the nightly replay that learned the price difference does not run
@@ -111,7 +111,7 @@ CONF_PRICE_NIGHT = "prijs_nacht"
 CONF_FEED_IN_PRICE = "terugleverprijs_vast"  # EUR/kWh paid for feed-in under a fixed contract
 # dynamic
 CONF_VAT = "btw"  # %
-CONF_PRICE_FACTOR, CONF_PRICE_FACTOR_FEED = "marktprijs_factor", "marktprijs_factor_terug"  # (punt 21) dynamic contract: factor on the market price, 1 = none
+CONF_PRICE_FACTOR, CONF_PRICE_FACTOR_FEED = "marktprijs_factor", "marktprijs_factor_terug"  # dynamic contract: factor on the market price, 1 = none
 CONF_STORAGE_FEE = "opslag"  # EUR/kWh excl. VAT supplier mark-up
 CONF_FEED_IN_FEE = "teruglever_toeslag"  # EUR/kWh added to the exchange price when feeding in
 CONF_FEED_IN_BONUS = "teruglever_bonus"  # % extra on a positive feed-in price in daytime
@@ -129,7 +129,7 @@ CONF_FEED_IN_FIXED = "teruglever_vast"  # EUR/kWh fixed feed-in tariff, only use
 CONF_DAL_FROM, CONF_DAL_TO = "daluren_van", "daluren_tot"
 DAL_AUTO = "auto"
 DAL_OPTIONS = [DAL_AUTO, *(f"{h:02d}" for h in range(24))]
-# the night window of the car from the home battery: a setting of its own (from, to; standard 23:00 to 07:00), apart from the off-peak hours of the contract
+# (afspraak gedeelde waarden 1.2) the night window of the car from the home battery: a setting of its own (from, to; standard 23:00 to 07:00), apart from the off-peak hours of the contract
 CONF_AUTO_VAN, CONF_AUTO_TOT = "auto_nacht_van", "auto_nacht_tot"
 AUTO_NACHT_OPTIONS = [f"{h:02d}" for h in range(24)]
 CONF_WEAR_V = "wissel_experiment_v"  # mark: the one-time step of 1.1.2 (Batterijen afwisselen is an experiment: both switches off) is done
@@ -145,7 +145,7 @@ CONF_PROFILE_TOLD = "profiel_gemeld"  # hidden: the date of the supplier profile
 CONF_SUPPLIER = "leverancier"  # the name of the energy supplier, free text, Pro calculates with the amounts, not with the name; one exception: "Zonneplan" (the profile) puts the purchase fee on feed-in under the sun bonus from 2027
 COUNTRY_AUTO = "auto"
 COUNTRIES = ("nl", "be", "de", "at", "fr", "es", "fi")  # the countries with the euro, the only currency Pro prices in
-# The VAT (%) of electricity for a household per country: the ONE place this comes from . The start value of a NEW installation, and the VAT in the table TAXES below, are both read
+# The VAT (%) of electricity for a household per country: the ONE place this comes from. The start value of a NEW installation, and the VAT in the table TAXES below, are both read
 # from here, so they cannot differ any more. Belgium: 6 % for a household (it was the general rate of 21 % here, and 6 % in TAXES).
 VAT_BY_COUNTRY: dict[str, float] = {"nl": 21.0, "be": 6.0, "de": 19.0, "at": 20.0, "fr": 20.0, "es": 21.0, "fi": 25.5}
 # The energy tax of a new installation is empty (None): it follows the table TAXES per year. The old start value below is turned into empty once (migrate.energy_tax_follow).
@@ -158,7 +158,7 @@ def effective_country(settings: "dict[str, object]", ha_country: "str | None") -
     return c if c in COUNTRIES else str(ha_country or "nl").lower()
 
 
-# Contract model : every block is a switch or a value that is neutral at 0; the demo board shows a block only when it is relevant for the country and the contract
+# Contract model: every block is a switch or a value that is neutral at 0; the demo board shows a block only when it is relevant for the country and the contract
 CONF_FIXED_KIND = "vast_soort"  # fixed contract: "vast" (one price for the term) or "variabel" (the supplier changes the price per period; Pro prices both the same, the user keeps the price up to date)
 CONF_FEED_BASIS = "teruglever_basis"  # automatisch (Germany: fixed, else market + add-on), markt, markt_opslag, vast, maandindex, afname_zonder_eb (purchase price without energy tax: market incl. VAT + add-on; Zonneplan, from 1-1-2027 the bare market price: prices.zonder_btw)
 CONF_FEED_MONTHLY = "teruglever_maandindex"  # EUR/kWh the monthly index pays (Belgium: injection on the monthly index; Pro has no source for the index, the user fills it in)
@@ -189,7 +189,7 @@ CONF_NET_TO = "nettarief_tot"
 CONF_FIXED_FEE = "vaste_kosten_maand"  # EUR per month, shown only (it changes no choice of the plan)
 CONF_FEED_LIMIT_PCT = "invoedgrens_pct"  # Germany: the feed-in limit as a percentage of the peak power of the panels (60 for new installations)
 CONF_SOLAR_KWP = "zon_kwp"  # kWp of the panels, for the feed-in limit above
-CONF_EMS_AANSLUITEN = "ems_aansluiten"  # koppeling v1.1 stap A : connect to the EMS (publish the shared data, read capacity and cycles of other apps); off by default
+CONF_EMS_AANSLUITEN = "ems_aansluiten"  # shared data between SatScan apps: connect to the EMS (publish the shared data, read capacity and cycles of other apps); off by default
 CONF_EMS_GEVRAAGD = "ems_gevraagd"  # the question "Zal ik aansluiten op het EMS?" was answered (yes or no): it is not asked again
 CONF_VOLG_HA = "volg_ha_kleuren"  # follow the colours of Home Assistant in a dark theme; off = Pro has its own dark blue (only the cards read it)
 CONF_SHOW_ALL = "alles_tonen"  # show every block of the contract model, also those for another country
@@ -212,12 +212,12 @@ CONF_RULE_FEED_IN = "regel_terugleveren"
 CONF_RULE_PEAK = "regel_piekafvlakking"  # Flanders: keep the quarter average import under the target limit
 CONF_RULE_EV = "regel_auto"  # while the car charges the battery does not discharge (it may charge with solar surplus)
 CONF_EV_ON_W, CONF_EV_ON_S, CONF_EV_OFF_W, CONF_EV_OFF_MIN = "auto_aan_w", "auto_aan_s", "auto_uit_w", "auto_uit_min"  # when "the car charges" starts and stops
-CONF_EV_HOUSE = "bij_auto_laden"  # (punt 16) while the car charges: the batteries do not discharge (standard), or they still feed the house, never the car
+CONF_EV_HOUSE = "bij_auto_laden"  # while the car charges: the batteries do not discharge (standard), or they still feed the house, never the car
 EV_HOUSE_OPTIONS = ["niet_ontladen", "huis"]
 EV_HOUSE_MARGE_W = 50.0  # the discharge stays this much under the house use without the car
 EV_HOUSE_START_S = 60.0  # nothing is discharged in the first minute of a charge: the charger meter runs behind while the car ramps up
 EV_HOUSE_VAST_S = 10.0  # the lowest house use of the last seconds counts: the meters are not read at the same moment
-CONF_AWAY_FROM, CONF_AWAY_TO = "afwezig_van", "afwezig_tot"  # (punt 17) away from home, both days included (YYYY-MM-DD, empty = not away)
+CONF_AWAY_FROM, CONF_AWAY_TO = "afwezig_van", "afwezig_tot"  # away from home, both days included (YYYY-MM-DD, empty = not away)
 RULE_KEYS = (CONF_RULE_CHARGE, CONF_RULE_DISCHARGE, CONF_RULE_HOLD, CONF_RULE_FEED_IN, CONF_RULE_PEAK, CONF_RULE_EV)
 
 # ---- control settings (the settings tab "Regelinstellingen"): targets, zero-on-the-meter regulation
@@ -233,14 +233,14 @@ CONF_NOM_KI = "nom_ki"
 CONF_NOM_KD = "nom_kd"
 CONF_NOM_ERR_DAMP = "nom_demping_fout"  # % damping of the error signal
 CONF_NOM_OUT_DAMP = "nom_demping_uit"  # % damping of the output
-CONF_FIRST_DONE = "eerste_klaar"  # (12-12-2026, punt 15) False = a new installation whose first start was never finished: only the entities of the first start exist. Set once, never back. Missing = an installation from before: everything
-CONF_LAYOUT = "opzet_naar_behoefte"  # (12-12-2026, punt 15) True = a new installation: settings and sensors only for the batteries that are there (no empty second battery). Missing = as before
+CONF_FIRST_DONE = "eerste_klaar"  # False = a new installation whose first start was never finished: only the entities of the first start exist. Set once, never back. Missing = an installation from before: everything
+CONF_LAYOUT = "opzet_naar_behoefte"  # True = a new installation: settings and sensors only for the batteries that are there (no empty second battery). Missing = as before
 CONF_SETUP_DONE = "setup_done"  # the first start in the panel is finished (a missing value counts as finished: entries made before the first start existed)
-CONF_WEAR_ROTATION = "slijtage_wissel"  # how often the unit that leads changes: "dag" (default) or "week" 
+CONF_WEAR_ROTATION = "slijtage_wissel"  # how often the unit that leads changes: "dag" (default), "week" or "halfuur" (v1.2.2: by charge level; replaces the month list of the half-hour rotation)
 CONF_WARM_GRENS = "te_warm_vanaf"  # degrees C from which a battery with a temperature sensor is relieved (30 to 45, default 35); the return limit is 5 degrees lower
-CONF_EXP_AUTO = "experiment_auto_thuisbatterij"  # the experiment Auto uit thuisbatterij: the button in the menu, and on + Pro on Steer = the home battery really discharges for the car 
+CONF_EXP_AUTO = "experiment_auto_thuisbatterij"  # the experiment Auto uit thuisbatterij: the button in the menu, and on + Pro on Steer = the home battery really discharges for the car (it replaces the experiment Capaciteit, which is a plain button now)
 CONF_EXP_WEAR = "experiment_slijtage"  # show the experiment Slijtage verdelen (tile in Instellingen)
-CONF_NOM_HIST = "nom_uurgeschiedenis"  # hour history of Nul op de Meter quality 
+CONF_NOM_HIST = "nom_uurgeschiedenis"  # hour history of Nul op de Meter quality (Expert toggle, default on)
 CONF_WEAR_CT = "slijtage_ct"  # wear in ct per kWh as the user fills it in (0 = none): added to the floor with "Slijtage meerekenen" on and no measured values of Battery Capacity Pro
 CONF_EV_ON_USE = "ev_aan_gebruiken"  # use the chosen on/off sensor of the car (default); off = Pro looks at the power and the chosen sensor stays as it is
 CONF_WEAR_COUNT = "slijtage_meerekenen"  # (29-11-2026) off (default): only the efficiency and the floor count; on: the plan stays within the cycle budget of the warranty
@@ -250,7 +250,7 @@ CONF_STEER_MT1 = "stuur_mt1"  # steer unit MT1 when Pro steers
 CONF_STEER_MT2 = "stuur_mt2"  # steer unit MT2: on by default like MT1
 PHASE_UNIT_KEYS = {u: f"fase_{u.lower()}" for u in UNIT_KEYS}  # per battery the phase it is on: weet_niet (Pro finds out with a test) | 1 | 2 | 3
 STEER_UNIT_KEYS = {u: f"stuur_{u.lower()}" for u in UNIT_KEYS}  # one switch per battery, on by default (a battery Pro found itself also needs its confirmation)
-# A battery Pro found by itself is only steered after the user confirmed it : the setting holds the device id of the battery that was confirmed for this unit
+# A battery Pro found by itself is only steered after the user confirmed it: the setting holds the device id of the battery that was confirmed for this unit
 # (empty = not confirmed = the battery stays in Shadow). A different battery behind the unit (another device) is not confirmed. The two units set up by hand are already confirmed.
 CONF_CONFIRMED_MT1 = "bevestigd_mt1"
 CONF_CONFIRMED_MT2 = "bevestigd_mt2"
@@ -282,8 +282,8 @@ RULES_PER_CONTRACT: dict[str, dict[str, bool]] = {
 # VAT (%) and energy tax (EUR/kWh excl. VAT) per country and year: what Pro fills in itself. Only values that are known; a missing year or amount is
 # never invented (then the user's value or the profile counts). Add the energy tax of a new year here once it is published (one number).
 _ENERGY_TAX: dict[str, dict[int, float]] = {
-    "nl": {2026: 0.09161,  # 0.11085 incl. VAT (docs 11, hoofdstuk 11)
-           2027: 0.08802},  # 0.1065 incl. VAT (government amounts, mail Zonneplan 10-12-2026)
+    "nl": {2026: 0.09161,  # 0.11085 incl. VAT (hoofdstuk 11)
+           2027: 0.08802},  # 0.1065 incl. VAT (government amounts)
     # new in the table. An installation from before 1.2.0 keeps the amount it calculated with (CONF_ENERGY_TAX_FIXED, migrate.energy_tax_freeze).
     "be": {2026: 0.0422, 2027: 0.0392},
     "de": {2026: 0.04996, 2027: 0.03721},  # the electricity tax plus the three levies
@@ -359,9 +359,10 @@ STEP_FIELDS: dict[str, list[str]] = {
                   CONF_BONUS_TO, CONF_FEED_IN_FIXED],
     "vlaanderen": [CONF_CAP_TARIFF, CONF_OWN_LIMIT, CONF_SENSOR_PEAK],
 }
-SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_RESERVE_MODE: RESERVE_MODES, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_DAL_FROM: DAL_OPTIONS, CONF_DAL_TO: DAL_OPTIONS, CONF_AUTO_VAN: AUTO_NACHT_OPTIONS, CONF_AUTO_TOT: AUTO_NACHT_OPTIONS, CONF_WEAR_ROTATION: ["dag", "week"]}
+SELECT_OPTIONS: dict[str, list[str]] = {**{k: fasegrens.UNIT_FASE for k in PHASE_UNIT_KEYS.values()}, CONF_EV_HOUSE: EV_HOUSE_OPTIONS, CONF_PHASES: fasegrens.FASEN, CONF_FUSE: fasegrens.KEUZES, CONF_MAINT: MAINT_OPTIONS, CONF_RESERVE_MODE: RESERVE_MODES, CONF_FIXED_KIND: FIXED_KINDS, CONF_FEED_BASIS: FEED_BASES, CONF_BONUS_YEAR: BONUS_YEARS, CONF_STEER_MODE: [STEER_SHADOW, STEER_ACTIVE], CONF_CONTRACT: CONTRACTS, CONF_TARIFF: TARIFFS, CONF_PRICE_BASIS: BASES, CONF_COUNTRY: [COUNTRY_AUTO, *COUNTRIES], CONF_DAL_FROM: DAL_OPTIONS, CONF_DAL_TO: DAL_OPTIONS, CONF_AUTO_VAN: AUTO_NACHT_OPTIONS, CONF_AUTO_TOT: AUTO_NACHT_OPTIONS, CONF_WEAR_ROTATION: ["halfuur", "dag", "week"]}
 
-# the cautious start of a NEW installation: this power per battery until the user raises it, and no feeding in until the user switches it on
+# the start of a NEW installation: no feeding in until the user switches it on. The power of a battery is what the user set with the software of
+# its maker, Pro adds no limit of its own: until then a new installation got this power for all nine places, and who has it keeps it (see ``coordinator._lege_plaatsen`` for the places without a battery)
 VOORZICHTIG_W = 800
 CONF_VOORZICHTIG = "voorzichtig_begin"  # set only at a new installation: a change of the kind of contract does not switch feeding in on by itself
 

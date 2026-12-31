@@ -2,14 +2,14 @@
 solar forecast) is read through this layer, and every source says where it comes from.
 
 Origin of a source:
-* ``eigen``    : Pro reads the sensor you chose itself ("own measurement");
-* ``ems``      : the chosen sensor is a shared EMS Compute Unit (``sensor.ems_*``); it is "via EMS";
-* ``berekend`` : not measured but calculated by Pro (the house: grid + solar - battery - EV charger).
+* ``eigen``: Pro reads the sensor you chose itself ("own measurement");
+* ``ems``: the chosen sensor is a shared EMS Compute Unit (``sensor.ems_*``); it is "via EMS";
+* ``berekend``: not measured but calculated by Pro (the house: grid + solar - battery - EV charger).
 
 An EMS source that fails (unavailable, unknown or quality "niet-actueel") falls back on the own measurement you gave for it, and then says so
 (``terugval``). Without such a measurement the source is missing: Pro never acts on a stale value. The price comes from the price source (Nord Pool first, see pricesrc.py); a sensor chosen as price source that is an EMS unit is not used for it.
 
-Not connected to the EMS (the switch "Aansluiten op EMS" is off, 30-11-2026, ): Pro reads nothing of another app. No shared unit counts, the fixed
+Not connected to the EMS (the switch "Aansluiten op EMS" is off): Pro reads nothing of another app. No shared unit counts, the fixed
 names are not subscribed, and only the sensors you chose and your own measurements are read.
 
 Read only: nothing here writes or controls anything.
@@ -53,7 +53,7 @@ class Reading:
     leeftijd_s: float | None = None  # seconds since the sensor was last updated (only known for what is judged on its age)
 
 
-EMS_IDS: set[str] = set()  # units found by their ``ems_naam`` (step B): they count as "via EMS" like a ``sensor.ems_*`` unit
+EMS_IDS: set[str] = set()  # units found by their ``ems_naam`` (with the priority of the coordination): they count as "via EMS" like a ``sensor.ems_*`` unit
 
 
 def is_ems(entity_id: str) -> bool:
@@ -64,7 +64,8 @@ class SourceLayer:
     def __init__(self, state: Callable[[str], "str | None"], attrs: Callable[[str], dict[str, Any]], pro: Callable[[], dict[str, Any]],
                  suite_map: dict[str, str] | None = None, unit_map: dict[str, str] | None = None, max_cadans: dict[str, int] | None = None,
                  age: "Callable[[str], float | None] | None" = None) -> None:
-        self._state, self._attrs, self._pro = state, attrs, pro
+        self.eigen: frozenset[str] = frozenset()  # the entity ids of what Pro shares itself, also under another name (looked at once a minute by the coordinator); see ``is_eigen``
+        self._state, self._attrs, self._pro = (lambda e: None if self.is_eigen(e) else state(e)), attrs, pro
         self._age = age or (lambda _e: None)  # entity id -> seconds since its last update (None = not known)
         self.suite_map = dict(SUITE_MAP if suite_map is None else suite_map)  # kind -> the fixed name of the shared unit (ARCHITECTUUR.md, "vaste namen")
         self.unit_map = dict(SUITE_UNIT_MAP if unit_map is None else unit_map)  # per battery unit: the fixed names with {unit}
@@ -80,7 +81,7 @@ class SourceLayer:
         self.ems_laadplan: "Callable[[float], dict[str, Any]] | None" = None  # (1.1.0) the charge plan of EV-Control Pro (``ems_koppeling.lees_laadplan``); None = not connected: nothing is read
         self.ems_eigen_gezond: "Callable[[], bool] | None" = None  # (1.1.0) does Pro's own shared value car-from-home-battery say "gezond"
         self._unit_found: dict[str, dict[str, str]] = {}
-        self.zon = zonwacht.ZonWacht()  # the solar measurement when it drops out or misses a source (stepped by the engine, punt 19)
+        self.zon = zonwacht.ZonWacht()  # the solar measurement when it drops out or misses a source (stepped by the engine)
         self.ems_gebruikt: dict[str, str] = {}  # ems_naam -> the entity id that served it just now (for ``bronnen`` of the shared units)
         self.ems_batterij: dict[str, str] = {}  # unit key -> the battery id Battery Capacity Pro uses for the same battery (``ems_koppeling.battery_ids``; only while connected)
 
@@ -88,6 +89,10 @@ class SourceLayer:
     def verbonden(self) -> bool:
         """Connected to the EMS (the switch "Aansluiten op EMS"). False = nothing of another app is read."""
         return bool(self._pro().get(CONF_EMS_AANSLUITEN))
+
+    def is_eigen(self, entity_id: Any) -> bool:
+        """A value Pro shares itself is never a source of Pro: it counts as a sensor that is not there, whoever chose it."""
+        return str(entity_id or "").startswith(ems_koppeling.EIGEN_START) or entity_id in self.eigen
 
     def suite_id(self, kind: str) -> str:
         """The shared unit named for ``kind`` ("" = none, or not connected to the EMS)."""
@@ -98,9 +103,11 @@ class SourceLayer:
         """The shared unit ``entity_id`` as a source for ``kind``: None when it does not exist or does not follow the contract (then it is not a unit of the
         suite). Otherwise its cadence, quality, value and ``reden``: "" = usable, "traag" = calculated too slowly for Pro (the own measurement stays in use,
         nothing failed), "uitval" = no usable value now (the own measurement takes over and says so). ``need``: "number" (state), "text" (state), "attr:<name>"."""
-        if not self.verbonden or not entity_id or not suite.is_contract_unit(self._attrs(entity_id)):
+        if not self.verbonden or not entity_id or self.is_eigen(entity_id) or not suite.is_contract_unit(self._attrs(entity_id)):
             return None
         a = self._attrs(entity_id)
+        if ems_koppeling.eigen_waarde(entity_id, a):
+            return None
         cad = a.get("cadans_seconden")
         out: dict[str, Any] = {"id": entity_id, "cadans_seconden": cad, "kwaliteit": a.get("kwaliteit"), "waarde": None, "reden": ""}
         lim = self.max_cadans.get(kind)
@@ -223,7 +230,7 @@ class SourceLayer:
         return v
 
     def refresh_names(self, ems_map: dict[str, str]) -> None:
-        """Step B: where a unit with the ``ems_naam`` of a stream exists, that unit is the shared source of the stream (found by ``ems_naam`` only); where none exists the fixed name stays
+        """Where a unit with the ``ems_naam`` of a stream exists, that unit is the shared source of the stream (found by ``ems_naam`` only); where none exists the fixed name stays
         (and then the own measurement). Called once a minute; an empty map puts everything back."""
         for kind, naam in SUITE_EMS_NAMEN.items():
             self.suite_map[kind] = ems_map.get(naam) or _SM0.get(kind, "")
@@ -252,7 +259,7 @@ class SourceLayer:
         if any(str(getattr(u, "key", "")) == str(key) and getattr(u, "monitor", None) for u in self.units):
             return str(key).lower()
         spec = next((u for u in self.units if str(getattr(u, "key", "")) == str(key)), None)
-        if spec is not None and getattr(spec, "gevonden", False):  # (v1.2, Koppelstandaard 2a) a battery Pro found: only the monitor battery with the same device (``apparaat_id``) or sensors; never the name
+        if spec is not None and getattr(spec, "gevonden", False):  # a battery Pro found: only the monitor battery with the same device (``apparaat_id``) or sensors; never the name
             return self.ems_batterij.get(key, "")
         return self.ems_batterij.get(key, str(key).lower())  # a unit set up by hand has its own name and keeps it as the last choice
 
@@ -267,14 +274,14 @@ class SourceLayer:
         return f"sensor.marstek_{b}_" if b else None
 
     def ems_capacity_factor(self, key: str) -> dict[str, Any] | None:
-        """The measured capacity of a unit via the EMS, as the figures the battery reading needs (decision C of the Koppelstandaard, 22-11-2026): only when connected, the shared unit is current
+        """The measured capacity of a unit via the EMS, as the figures the battery reading needs: only when connected, the shared unit is current
         (contract 1.1, ``kwaliteit`` actueel) AND says ``capaciteit_soort`` = ``gemeten`` (the monitor's own setting is not a measurement: then the own value of Pro counts).
         ``factor`` = measured / the usable capacity the monitor itself counts with (``bruikbare_capaciteit``), limited to 0.5 .. 1.15: Pro multiplies its nominal capacity by it, so a battery that holds
         3 % less than the monitor's setting holds 3 % less in the plan, whatever band Pro uses. None = use the own value."""
         if self.ems_tekst is None:
             return None
         v, eid, a = self.ems_tekst(ems_koppeling.capacity_name(self.monitor_battery(key)))
-        # (opdracht C-10 coordinator, 23-11-2026) the monitor OWNS the usable capacity: Pro uses its ``bruikbare_capaciteit`` per battery (also when its own state is the setting, not a
+        # the monitor OWNS the usable capacity: Pro uses its ``bruikbare_capaciteit`` per battery (also when its own state is the setting, not a
         # measurement); ``gemeten`` is only passed on to show (None when the monitor says it is not measured). None = no current monitor: Pro calculates its own usable capacity.
         if v is None:
             return None
@@ -297,7 +304,7 @@ class SourceLayer:
 
     def cycles_total(self, key: str) -> tuple[float | None, str | None]:
         """The total cycles of a unit since purchase and where they come from: ``ems`` (the shared unit of Battery Capacity Pro, connected and current), else ``eigen`` (the own sensor ``cycles`` of the
-        monitor), else (None, None). Used for the wear and the warranty ; with neither of them Pro counts with its own wear book."""
+        monitor), else (None, None). Used for the wear and the warranty; with neither of them Pro counts with its own wear book."""
         v = self.ems_cycles(key)
         if v is not None:
             return v, "ems"
@@ -403,7 +410,7 @@ class SourceLayer:
             if not self.has(k):
                 continue
             r = self.read(k)
-            if k == "zon" and self.zon.stand is not None:  # punt 19: the solar is only told when it stayed away for hours while the forecast expects production
+            if k == "zon" and self.zon.stand is not None:  # The solar is only told when it stayed away for hours while the forecast expects production
                 if not self.zon.lang_weg:
                     continue
             elif r.waarde is not None and not r.terugval:
@@ -443,7 +450,7 @@ class SourceLayer:
         if he is not None:
             hrow["ems_beschikbaar"] = self._note(he)
         rows.append(hrow)
-        # the charging session of EV-Control Pro (audit decision 22-11-2026): only when EV-Control Pro is there. The row names the unit that is really used (``ems.ev.laadt`` by its ems_naam, else the fixed name when that
+        # the charging session of EV-Control Pro: only when EV-Control Pro is there. The row names the unit that is really used (``ems.ev.laadt`` by its ems_naam, else the fixed name when that
         # entity exists); a fixed name that does not exist (sensor.ems_laadpaal_sessie) is never shown as a source; without EV-Control Pro the row is not there at all (neutral)
         se = self.shared(self.suite_map["laadsessie"], "laadsessie", "text") if self.suite_map.get("laadsessie") else None
         if se is not None or ev_session is not None:
@@ -480,7 +487,7 @@ class SourceLayer:
                 row["cycli_bron"] = None if row["cycli"] is None else ("ems" if cy is not None else "eigen")
             rows.append(row)
         vr = self.voorrang_info()
-        if ems_koppeling.is_coordinatie(vr):  # only with a coordination (step B, punt 26): where the priority for the car and the home battery comes from
+        if ems_koppeling.is_coordinatie(vr):  # only with a coordination (with the priority of the coordination): where the priority for the car and the home battery comes from
             rows.append({"soort": "voorrang", "entiteit": vr.get("entiteit") or "", "herkomst": EMS if vr.get("waarde") else EIGEN, "kwaliteit": ACTUEEL if vr.get("waarde") else ONTBREEKT,
                          "terugval": False, "waarde": None, "voorrang_bron": "ems" if vr.get("waarde") else "eigen"})
         p = self.price_id
@@ -511,13 +518,19 @@ _NAMES = {"nl": {"net": "netmeter", "zon": "zonsensor", "laadpaal": "laadpaalsen
           "de": {"net": "Netzzähler", "zon": "Solarsensor", "laadpaal": "Ladestationssensor"}}
 
 
-# (v1.2.0, J) the tile of Instellingen where the sensor is chosen: the charger has its own tile
+# the tile of Instellingen where the sensor is chosen: the charger has its own tile
 _TEGEL = {"nl": ("Meter en zon", "EV en grootverbruikers"), "en": ("Meter and solar", "EV and large consumers"), "de": ("Zähler und Solar", "E-Auto und Großverbraucher")}
 
+_UITVAL = {
+    "nl": {"titel": "Batterijplan Pro: stroomuitval, de batterijen draaien op noodstroom", "tekst": "De netmeter is weg en een batterij meldt dat hij los van het net draait. Pro stuurt nu niets en gaat vanzelf verder als de stroom terug is. Deze melding verdwijnt dan vanzelf."},
+    "en": {"titel": "Batterijplan Pro: power cut, the batteries run on emergency power", "tekst": "The grid meter is gone and a battery says it runs separately from the grid. Pro sends nothing now and carries on by itself when the power is back. This message then goes away by itself."},
+    "de": {"titel": "Batterijplan Pro: Stromausfall, die Batterien laufen mit Notstrom", "tekst": "Der Netzzähler ist weg und eine Batterie meldet, dass sie getrennt vom Netz läuft. Pro sendet jetzt nichts und macht von selbst weiter, wenn der Strom zurück ist. Diese Meldung verschwindet dann von selbst."},
+}
+
 _ZON_MIST = {
-    "nl": {"titel": "Batterijplan Pro: je zonnemeting mist waarschijnlijk een omvormer of bron", "tekst": "Je levert meer terug dan je zonnesensor en de ontladende batterijen samen kunnen geven. Waarschijnlijk mist je zonnemeting een omvormer of bron. Pro leert je huisverbruik op die momenten niet. Kies in Instellingen, tegel Meter en zon, een sensor die alle omvormers samen meet."},
-    "en": {"titel": "Batterijplan Pro: your solar measurement probably misses an inverter or source", "tekst": "You feed in more than your solar sensor and the discharging batteries together can give. Your solar measurement probably misses an inverter or source. At those moments Pro does not learn your house use. In Settings, tile Meter and solar, choose a sensor that measures all inverters together."},
-    "de": {"titel": "Batterijplan Pro: deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle", "tekst": "Du speist mehr ein, als dein Solarsensor und die entladenden Batterien zusammen liefern können. Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle. In diesen Momenten lernt Pro deinen Hausverbrauch nicht. Wähle unter Einstellungen, Kachel Zähler und Solar, einen Sensor, der alle Wechselrichter zusammen misst."},
+    "nl": {"titel": "Batterijplan Pro: je zonnemeting mist waarschijnlijk een omvormer of bron", "tekst": "Je levert meer terug dan je zonnesensor en de ontladende batterijen samen kunnen geven. Waarschijnlijk mist je zonnemeting een omvormer of bron. Pro leert je huisverbruik op die momenten niet. Kies in Instellingen, bij de tegel Meter en zon, een sensor die alle omvormers samen meet."},
+    "en": {"titel": "Batterijplan Pro: your solar measurement probably misses an inverter or source", "tekst": "You feed in more than your solar sensor and the discharging batteries together can give. Your solar measurement probably misses an inverter or source. At those moments Pro does not learn your house use. In Settings, under the Meter and solar tile, choose a sensor that measures all inverters together."},
+    "de": {"titel": "Batterijplan Pro: deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle", "tekst": "Du speist mehr ein, als dein Solarsensor und die entladenden Batterien zusammen liefern können. Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle. In diesen Momenten lernt Pro deinen Hausverbrauch nicht. Wähle in den Einstellungen unter der Kachel Zähler und Solar einen Sensor, der alle Wechselrichter zusammen misst."},
 }
 
 
@@ -526,6 +539,8 @@ def melding_tekst(a: dict[str, Any], lang: str = "nl") -> dict[str, str]:
     lg = lang if lang in _NAMES else "en"
     if a["soort"] == "zon_mist":
         return dict(_ZON_MIST[lg])
+    if a.get("uitval"):  # the grid meter is gone because the power is gone
+        return dict(_UITVAL[lg])
     naam = _NAMES[lg].get(a["soort"], a["soort"])
     ent, minuten = a.get("entiteit") or "", a.get("minuten")
     tegel = _TEGEL[lg][a["soort"] == "laadpaal"]
@@ -533,16 +548,16 @@ def melding_tekst(a: dict[str, Any], lang: str = "nl") -> dict[str, str]:
         wat = f"is al {minuten} minuten niet bijgewerkt" if a["probleem"] == "verouderd" and minuten is not None else "is te oud" if a["probleem"] == "verouderd" else "geeft geen waarde meer"
         gevolg = ("Pro gebruikt nu je eigen meting als vervanging." if a.get("terugval") else "Pro laat de batterijen veilig in stand-by tot de meting terug is." if a.get("veilig_standby")
                   else "Pro rekent verder zonder deze meting.")
-        return {"titel": f"Batterijplan Pro: de {naam} valt weg", "tekst": f"De {naam} ({ent}) {wat}. {gevolg} Kies zo nodig een andere sensor in Instellingen, tegel {tegel}. Deze melding verdwijnt vanzelf als de meting terug is."}
+        return {"titel": f"Batterijplan Pro: de {naam} valt weg", "tekst": f"De {naam} ({ent}) {wat}. {gevolg} Kies zo nodig een andere sensor in Instellingen, bij de tegel {tegel}. Deze melding verdwijnt vanzelf als de meting terug is."}
     if lg == "de":
         wat = f"wurde seit {minuten} Minuten nicht aktualisiert" if a["probleem"] == "verouderd" and minuten is not None else "ist veraltet" if a["probleem"] == "verouderd" else "liefert keinen Wert mehr"
         gevolg = ("Pro nutzt jetzt deine eigene Messung als Ersatz." if a.get("terugval") else "Pro lässt die Batterien sicher im Standby, bis die Messung zurück ist." if a.get("veilig_standby")
                   else "Pro rechnet ohne diese Messung weiter.")
-        return {"titel": f"Batterijplan Pro: {naam} fällt aus", "tekst": f"Der {naam} ({ent}) {wat}. {gevolg} Wähle bei Bedarf einen anderen Sensor unter Einstellungen, Kachel {tegel}. Diese Meldung verschwindet von selbst, wenn die Messung zurück ist."}
+        return {"titel": f"Batterijplan Pro: {naam} fällt aus", "tekst": f"Der {naam} ({ent}) {wat}. {gevolg} Wähle bei Bedarf einen anderen Sensor in den Einstellungen unter der Kachel {tegel}. Diese Meldung verschwindet von selbst, wenn die Messung zurück ist."}
     wat = f"has not been updated for {minuten} minutes" if a["probleem"] == "verouderd" and minuten is not None else "is outdated" if a["probleem"] == "verouderd" else "no longer gives a value"
     gevolg = ("Pro now uses your own measurement instead." if a.get("terugval") else "Pro keeps the batteries safely on standby until the measurement is back." if a.get("veilig_standby")
               else "Pro carries on without this measurement.")
-    return {"titel": f"Batterijplan Pro: the {naam} dropped out", "tekst": f"The {naam} ({ent}) {wat}. {gevolg} Choose another sensor in Settings, tile {tegel}, if needed. This message goes away by itself when the measurement is back."}
+    return {"titel": f"Batterijplan Pro: the {naam} dropped out", "tekst": f"The {naam} ({ent}) {wat}. {gevolg} Choose another sensor in Settings, under the {tegel} tile, if needed. This message goes away by itself when the measurement is back."}
 
 
 class SourceWatch:
@@ -550,6 +565,7 @@ class SourceWatch:
     goes away when the source is back. ``step(now, alerts)`` returns the actions: ("maak", notification id, alert) and ("weg", notification id, None)."""
 
     AFTER_S = 120.0
+    AFTER = {"net": 300.0, "laadpaal": 600.0}  # longer than an ESPHome update of the meter, and than a charger that sleeps for a moment; a power cut (``uitval``) is told after AFTER_S
 
     def __init__(self) -> None:
         self.first: dict[str, float] = {}
@@ -560,7 +576,7 @@ class SourceWatch:
         present = {a["soort"]: a for a in alerts}
         for soort, a in present.items():
             t0 = self.first.setdefault(soort, now)
-            if soort not in self.told and now - t0 >= self.AFTER_S:
+            if soort not in self.told and now - t0 >= (self.AFTER_S if a.get("uitval") else self.AFTER.get(soort, self.AFTER_S)):
                 self.told.add(soort)
                 out.append(("maak", f"batterijplan_pro_bron_{soort}", a))
         for soort in [k for k in self.first if k not in present]:

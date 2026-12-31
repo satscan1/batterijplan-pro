@@ -46,12 +46,12 @@ class ProSettingEntity(ProEntity):
         from .settings import async_set_setting
 
         if self._def.runtime:  # the main switch: runtime state, never an option
-            await self.coordinator.async_set_runtime(self._def.opt, value)
+            await self.coordinator.async_set_runtime(self._def.opt, value, gebruiker=(await self._door()).startswith("gebruiker"))
             return
         await async_set_setting(self.hass, self.coordinator.config_entry, self._def, value, await self._door())
 
     async def _door(self) -> str:
-        """Who changes this setting, from the context of the call (besluit G, 26-11-2026); see ``settings.door_from_context``."""
+        """Who changes this setting, from the context of the call (26-11-2026); see ``settings.door_from_context``."""
         from .settings import door_from_context
 
         ctx = getattr(self, "_context", None)

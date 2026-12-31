@@ -1,14 +1,14 @@
-"""Fill the gap after a restart or an update from the history of Home Assistant .
+"""Fill the gap after a restart or an update from the history of Home Assistant (no Home Assistant imports).
 
 Only what the recorder has: a value that cannot be found stays empty. Nothing here is settled or valued: the money comparison (the shadow book) is not touched. The result is only used to draw the lines
 of the charts: the points of the last 30 minutes (Meters, Batteries) and the stored energy and solar power per quarter of the last 24 hours (the big chart).
 A series is a list of ``(timestamp, value)`` sorted by time, the value held from its moment until the next one. In the series of a state of charge a value can be None: from that moment on the
-history itself said it was not known .
+history itself said it was not known.
 """
 from __future__ import annotations
 
 from bisect import bisect_right
-from typing import Any
+from typing import Any, Callable
 
 QUARTER = 900
 BUCKET_S = 10
@@ -87,9 +87,10 @@ def _stand(p: float | None) -> str | None:
     return "laden" if p >= IDLE_W else "ontladen" if p <= -IDLE_W else "rust"
 
 
-def live_punten(net: list, zon: list | None, eenheden: list[list], van: float, tot: float) -> list[list[Any]]:
-    """Points like those of ``live.History`` between ``van`` and ``tot``, one per 10 seconds: ``[ts, net, sol, use, bat, doel, [unit power], geen_doel, regel, [stand], bato, [asked], modus]``.
-    ``eenheden``: the power series per unit (+ charging). A point without a grid value is left out. The house use is grid + solar - battery (the car is part of it: not known here)."""
+def live_punten(net: list, zon: list | None, eenheden: list[list], van: float, tot: float, netkant: "Callable[[int, float, float, float], float] | None" = None) -> list[list[Any]]:
+    """Points like those of ``live.History`` between ``van`` and ``tot``, one per 10 seconds: ``[ts, net, sol, use, bat, doel, [unit power], geen_doel, regel, [stand], bato, [asked], modus, bat_grid]``.
+    ``eenheden``: the power series per unit (+ charging). A point without a grid value is left out. The house use is grid + solar - battery (the car is part of it: not known here).
+    ``netkant(unit, power, t0, t1)``: the power of a unit at the grid side of its inverter, for the house use and the extra value [13]; the battery power in the point stays the measured one."""
     out: list[list[Any]] = []
     t = int(van // BUCKET_S + 1) * BUCKET_S
     while t <= tot:
@@ -98,9 +99,10 @@ def live_punten(net: list, zon: list | None, eenheden: list[list], van: float, t
             z = gemiddeld(zon, t - BUCKET_S, t) if zon is not None else None
             ps = [gemiddeld(s, t - BUCKET_S, t) for s in eenheden]
             bat = sum(ps) if ps and all(p is not None for p in ps) else (0.0 if not ps else None)
-            use = None if bat is None or (zon is not None and z is None) else max(n + max(z or 0.0, 0.0) - bat, 0.0)
+            bat_net = bat if bat is None or netkant is None or not ps else sum(netkant(i, p, t - BUCKET_S, t) for i, p in enumerate(ps))
+            use = None if bat is None or (zon is not None and z is None) else max(n + max(z or 0.0, 0.0) - bat_net, 0.0)
             r = lambda v: None if v is None else round(v)  # noqa: E731
-            out.append([float(t), r(n), r(z), r(use), r(bat), None, [r(p) for p in ps], 0, None, [_stand(p) for p in ps], None, [], None])
+            out.append([float(t), r(n), r(z), r(use), r(bat), None, [r(p) for p in ps], 0, None, [_stand(p) for p in ps], None, [], None, r(bat_net)])
         t += BUCKET_S
     return out
 

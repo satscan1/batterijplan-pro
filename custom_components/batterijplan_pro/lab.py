@@ -1,4 +1,4 @@
-"""Hidden options of Batterijplan Pro .
+"""Hidden options of Batterijplan Pro (no Home Assistant imports).
 
 A hidden option is switched on only by a file in the Home Assistant folder, ``batterijplan_pro_lab.json``, for example ``{"zon_terug_ochtend": true}``. There are no entities and no screen
 for it, and it is not in the manual. Without the file (or with a file that cannot be read) Pro behaves as it does without any hidden option. The report only says which options are on.

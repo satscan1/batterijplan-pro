@@ -1,4 +1,3 @@
-# Versie: 01--12--2026 14:10 | Map: /config/custom_components/batterijplan_pro/ems_status.py | Tag: [BATTERIJPLAN PRO]
 """Reusable EMS connection status for the status card (no Home Assistant imports).
 
 Four states: GROEN (all fine), ORANJE (connected but something wrong), ROOD (connected but nothing works), GRIJS (off).
@@ -32,7 +31,7 @@ _STATUS_LABEL = {
 
 
 def ems_status(*, aan: bool, eenheden: list[dict[str, Any]], apps: list[str], gelezen: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Determine the EMS connection status .
+    """Determine the EMS connection status (the same rule as Battery Capacity Pro and EV-Control Pro; a coordination app is never a condition).
 
     GREEN: connected, every shared value of Pro is fine and at least one other SatScan app is found. ORANGE: connected but a shared value is blocked, missing or gives an error, or no other SatScan app
     is found. RED: connected but nothing is shared because of errors. GREY: off.

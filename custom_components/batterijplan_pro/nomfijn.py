@@ -1,4 +1,4 @@
-"""Fine tuning of the Nul-op-de-Meter regulation per situation, learning all the time (25-11-2026 voorstel 23 deel 4.6; learning without seasons, 
+"""Fine tuning of the Nul-op-de-Meter regulation per situation, learning all the time (learning without seasons, 
 29-11-2026; own design, no Home Assistant imports).
 
 The regulation starts from the values of its profile (``nomprofiel``). This module refines them slowly, inside safe limits, with its OWN set of values per
@@ -392,7 +392,7 @@ class Fijnafstelling:
         return uit
 
     def _zonder_seizoen(self, ruw: dict[str, Any]) -> None:
-        """Once : the sets per season become one set per situation and profile. Per situation the latest set with learned values goes on (its values
+        """Once: the sets per season become one set per situation and profile. Per situation the latest set with learned values goes on (its values
         and hours); a trial that ran under the old rules stops (the old value is back) and the count of trials starts again. All sets of before stay in ``oud``."""
         groepen: dict[str, list[tuple[str, dict[str, Any]]]] = {}
         for k, st in ruw.items():

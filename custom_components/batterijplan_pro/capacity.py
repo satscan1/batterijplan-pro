@@ -13,9 +13,9 @@ battery earn from feeding in, and that value is part of the figures here.
 * neutral: no verdict and nothing here controls anything.
 
 Days measured by an earlier version (the previous version) are taken over once into their own list (``imported_records``), apart from the records above. Since 19-11-2026
-they count along in ``advise``: the ideal capacity, one kWh extra / less, five kWh extra, the over- and under-capacity, the status, the chart and the
+ they count along in ``advise``: the ideal capacity, one kWh extra / less, five kWh extra, the over- and under-capacity, the status, the chart and the
 ideal capacity and the battery of every period all use the taken-over days together with Pro's own days (an own day wins when both have the same date). They were calculated
-the old way (other prices): good enough to read, not exact. Since 25-11-2026 (doc 24 besluit B) Pro's own days have the same need as the taken-over days (``need_kwh``: house use minus solar in the expensive quarters), so the line of the card is one measure. Only what needs the cost without battery stays on Pro's own days, because that
+the old way (other prices): good enough to read, not exact. Since 25-11-2026 Pro's own days have the same need as the taken-over days (``need_kwh``: house use minus solar in the expensive quarters), so the line of the card is one measure. Only what needs the cost without battery stays on Pro's own days, because that
 cost is not known for a taken-over day and is never estimated: the saving now (``waarde_nu_jaar``, with the days it is about) and the euros of the periods (opgebracht,
 mogelijk, gemist). The self-sufficiency per period (``self_sufficiency``) is kept as a calculation; no screen shows it (2.x has no such block).
 """
@@ -41,19 +41,19 @@ CAPS = tuple(range(3, 21))  # kWh usable: the points of the curve
 MIN_DAYS = 7  # below this there is no advice
 GOOD_DAYS = 28  # from here the advice is called solid
 KEEP_DAYS = 5 * 366  # records older than about 5 years are dropped
-MIN_QUARTERS = 86  # was: a day with at least this many of its 96 quarters is "compleet"; now MIN_SHARE of the real length of the day
+MIN_QUARTERS = 86  # (stilgezet 25-11-2026) was: a day with at least this many of its 96 quarters is "compleet"; now MIN_SHARE of the real length of the day
 MIN_SHARE = 0.8  # a day counts when at least 80 % of the quarters of that local day is there (77 of 96, 74 of 92, 80 of 100); below it the day is "onvolledig" (shown grey/dashed, not counted in the advice)
 MIN_QUARTERS_SHOW = 48  # below this a day is not shown at all (less than half the day)
 OVER_SHARE = 0.15  # unused share of the usable capacity that counts as over-capacity
 STEP = 0.25  # kWh grid step of the planner during the replay (the live plan uses 0.05)
 PER_PASS = 3  # days calculated per pass (a pass runs in the background thread)
-REC_VERSION = 4  # 4: "nodig" = house use minus solar in the expensive quarters (the measure of 2.x, doc 24 besluit B), quarters of the day ("qd") and fixed-contract quarters ("vast"); the old measure is kept as "geleverd"; 3: quarter count stored ("q"), incomplete days shown/excluded; 2: grid use per capacity; records of version 1 and 2 are recalculated
+REC_VERSION = 4  # 4: "nodig" = house use minus solar in the expensive quarters (the measure of 2.x), quarters of the day ("qd") and fixed-contract quarters ("vast"); the old measure is kept as "geleverd"; 3: quarter count stored ("q"), incomplete days shown/excluded; 2: grid use per capacity; records of version 1 and 2 are recalculated
 TREND_PP = 1.0  # self-sufficiency: a period that differs less than this many percentage points from the period before counts as equal
 ZELF_ROWS = {"7d": 8, "maand": 12, "kwartaal": 8, "jaar": 5}  # periods per kind of the self-sufficiency, newest first
-PERIOD_ROWS = {"dag": 35, "week": 12, "maand": 12, "kwartaal": 12, "jaar": 3}  # newest first, how many periods per kind 
+PERIOD_ROWS = {"dag": 35, "week": 12, "maand": 12, "kwartaal": 12, "jaar": 3}  # newest first, how many periods per kind (the same choice as the window Opbrengst, days included; the last 12 months, not only the running calendar year)
 
 
-# The measure of the line "what the expensive quarters needed" : the same measure as the days taken over from 2.x, so every day
+# The measure of the line "what the expensive quarters needed": the same measure as the days taken over from 2.x, so every day
 # of the tile is measured alike. These are the rules of the previous version: with them the taken-over days keep their stored need. The prices are
 # Pro's own purchase prices of the quarter (the 2.x prices plus a fixed amount per kWh on the same days, so the differences are the same). Nothing of 2.x is needed to run.
 NEED_DELTA_CT = 6  # whole cents: a pair of a cheap and an expensive quarter is marked while the expensive one costs at least this much more
@@ -183,7 +183,7 @@ def _period_days(d: date, kind: str) -> int:
     return sum(calendar.monthrange(d.year, m)[1] for m in range(q0, q0 + 3))
 
 
-def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
+def periods(alle: dict[str, dict[str, Any]], geteld: dict[str, list[int]] | None = None) -> dict[str, list[list[Any]]]:
     """Per week, month, quarter and year (newest first), over all days (Pro's own and the taken-over days of 2.x, see ``merged``). A row:
     [period, own days counted in the euros, days in the period, ideal kWh, opgebracht EUR, mogelijk EUR, gemist EUR, [lowest, highest usable kWh in the period, in whole kWh as the card shows them], mean need kWh per day, mean usable kWh per day].
     The ideal capacity and the battery come from every day of the period. The euros are added up over Pro's own days only: the cost without battery is not known for a
@@ -201,6 +201,7 @@ def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
             first.setdefault(pk, d)
         keep = sorted(groups)
         res: list[list[Any]] = []
+        aantal: list[int] = []  # per row: the days that count
         for pk in keep[-rows:][::-1]:
             recs = [r for r in groups[pk] if not r.get("onvolledig")]
             if not recs:
@@ -213,15 +214,31 @@ def periods(alle: dict[str, dict[str, Any]]) -> dict[str, list[list[Any]]]:
             res.append([pk, len(own), _period_days(first[pk], kind), opt, None if now is None else round(now, 2), None if best is None else round(best, 2),
                         None if now is None else round(best - now, 2) + 0.0, [float(round(min(av))), float(round(max(av)))],
                         round(sum(r["need"] for r in recs) / len(recs), 2), round(sum(av) / len(av), 2)])  # 1.0.8: the mean need and the mean usable kWh per day of the period (the chart of the window follows the period)
+            aantal.append(len(recs))
         out[kind] = res
+        if geteld is not None:
+            geteld[kind] = aantal
     return out
+
+
+def totalen(rows: list[list[Any]]) -> dict[str, Any]:
+    """The totals of the periods shown (the block under the chart of the window Capaciteit; worked out here, so the window and the shared values
+    read the same figures): the mean need per day over the rows, what the battery earned and could have earned (rows with both only), and the used share in whole %."""
+    if not rows:
+        return {}
+    met = [r for r in rows if r[4] is not None and r[5] is not None]
+    op = sum(r[4] for r in met) if met else None
+    mog = sum(max(r[5], r[4]) for r in met) if met else None
+    return {"aantal": len(rows), "nodig_gem": round(sum(r[3] if r[8] is None else r[8] for r in rows) / len(rows), 4),
+            "opgebracht": None if op is None else round(op, 4), "mogelijk": None if mog is None else round(mog, 4),
+            "benut_pct": min(100, _jsround(op / mog * 100)) if met and mog > 0 else None}
 
 
 FULL_DAY = 96  # a day has 96 quarters; fewer means quarters are missing
 
 def _is_incomplete(r: dict[str, Any]) -> bool:
-    """Does the day not count (shown grey/dashed with the same mark): fewer than 80 % of the quarters of that day (besluit A), a quarter priced on a fixed contract (besluit C: a
-    test on a fixed contract must not colour the advice), or a record of an older version (its need was the other measure; besluit B)."""
+    """Does the day not count (shown grey/dashed with the same mark): fewer than 80 % of the quarters of that day, a quarter priced on a fixed contract (a
+    test on a fixed contract must not colour the advice), or a record of an older version (its need was the other measure)."""
     if int(r.get("v", REC_VERSION)) < REC_VERSION:
         return True
     if int(r.get("vast") or 0) > 0:
@@ -259,8 +276,10 @@ def advise(days: dict[str, dict[str, Any]], markup_pct: float = 0.0, imp: dict[s
     opt = _opt([r["need"] for r in recs]) if recs else None
     n_onvolledig = sum(1 for r in recs_all if r.get("onvolledig"))
     res: dict[str, Any] = {"status": "te_weinig_dagen", "dagen": n, "min_dagen": MIN_DAYS, "goed_dagen": GOOD_DAYS, "opslag_pct": round(markup_pct, 1),
-                           "totaal_dagen": len(days), "dagen_eigen": len(own_recs), "dagen_overgenomen": n - len(own_recs), "dagen_onvolledig": n_onvolledig, "perioden": periods(alle) if alle else {},
+                           "totaal_dagen": len(days), "dagen_eigen": len(own_recs), "dagen_overgenomen": n - len(own_recs), "dagen_onvolledig": n_onvolledig, "perioden": periods(alle, geteld := {}) if alle else {},
                            "eigen_vanaf": min(days) if days else None, "overgenomen_op": (imp or {}).get("op") if (imp or {}).get("dagen") else None}
+    res["totalen"] = {k: totalen(v) for k, v in res["perioden"].items()}  # see ``totalen``
+    res["geteld"] = geteld if alle else {}
     res["dagboek"] = dagboek(alle)
     if not recs_all:
         res["reeks"] = []

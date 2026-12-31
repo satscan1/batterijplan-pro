@@ -1,4 +1,4 @@
-"""(12-12-2026, punt 18) What the content of each battery cost: per unit the charged kWh with their price, from the grid and from the sun (no Home Assistant imports).
+"""What the content of each battery cost: per unit the charged kWh with their price, from the grid and from the sun (no Home Assistant imports).
 
 Solar counts at the feed-in price that is missed; a negative feed-in price counts with its minus, so the average then goes down. The average is per CHARGED kWh (no losses of converting). A discharge
 takes from all of it alike: the average stays. What was already in the battery before Pro kept count, or was charged while no price was known, has no price: it is never invented.

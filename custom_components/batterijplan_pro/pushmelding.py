@@ -1,4 +1,4 @@
-"""Sending a message to the mobile app: the ONE place in Pro where a message leaves .
+"""Sending a message to the mobile app: the ONE place in Pro where a message leaves.
 
 * the action is always in the domain ``notify`` and must be ``mobile_app_<phone>``: the Companion app of a phone, nothing else (checked before the call, against the actions Home Assistant really has);
 * a message goes only to a phone the user chose; a phone that is not found now gets nothing;

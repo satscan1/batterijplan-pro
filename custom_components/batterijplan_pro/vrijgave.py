@@ -1,4 +1,4 @@
-"""How much of the home battery the car may take at night (no Home Assistant imports; v1.1.0, experiment "Auto uit thuisbatterij", ).
+"""How much of the home battery the car may take at night (no Home Assistant imports, experiment "Auto uit thuisbatterij").
 
 Pro only calculates and shares (``stand`` = ``kijken``): nothing is delivered to the car and the steering of the batteries is not touched. The rules are the decisions of the user of 16-12-2026:
 

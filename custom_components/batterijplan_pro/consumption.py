@@ -126,7 +126,7 @@ class StepAverage:
         self._s: list[tuple[float, float | None]] = []  # (time, value) from which the value holds
 
     def add(self, t: float, value: float | None) -> None:
-        """``None`` = from here the time does not count (punt 19: the house use is not known right)."""
+        """``None`` = from here the time does not count (the house use is not known right)."""
         self._s.append((t, value))
         cutoff = t - 2 * self.window
         while len(self._s) > 2 and self._s[1][0] < cutoff:

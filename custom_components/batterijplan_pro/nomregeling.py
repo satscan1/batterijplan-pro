@@ -1,4 +1,4 @@
-"""The new Nul-op-de-Meter regulation as a whole .
+"""The new Nul-op-de-Meter regulation as a whole (no Home Assistant imports).
 
 Everything automatic: Pro measures the pace of the grid meter passively (``nomprofiel.TempoMeter``) and the reaction time of each battery from ordinary jumps
 (``reactietijd.ReactieMeter``), with the test step only when there were too few usable jumps (``reactietijd.Proefstap``, only while Pro really steers). From that
@@ -211,7 +211,7 @@ class NomRegeling:
     def instellingen(self, now: float, keys: list[str], eigen: dict[str, float] | None = None) -> dict[str, Any]:
         """What goes over the settings for the regulator: the start values of the profile, the learned values of the set of this situation,
         the round and the threshold (``nomprofiel``), and for the view the profile and the situation. ``eigen``: the values the user chose himself on the tile
-        Nul op de Meter (different from the standard): they win over the profile and the learning, and the learning leaves those knobs alone (voorstel 23, 2.1)."""
+        Nul op de Meter (different from the standard): they win over the profile and the learning, and the learning leaves those knobs alone (2.1)."""
         eigen = dict(eigen or {})
         st = self.staat(now, keys, eigen.get("nom_idle_s"))
         sit = self.situatie.label

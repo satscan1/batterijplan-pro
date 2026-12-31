@@ -5,7 +5,7 @@ entity. A device that has the state of charge and the power of a brand is a batt
 name says about the capacity) gives the capacity and the warranty beforehand (the table in ``warranty.py``); every other value comes from the battery's own entities, so
 nothing is invented: what Pro cannot find stays "automatic" (0) in the settings.
 
-A found battery is read and calculated along in Shadow. It is steered only after the user confirmed it : its four control
+A found battery is read and calculated along in Shadow. It is steered only after the user confirmed it (``const.CONFIRM_UNIT_KEYS``): its four control
 entities (the roles ``ctl_*``) are found here by name and used by the executor only then. A new brand is one more ``Brand`` in ``BRANDS``: its roles and the words of its types.
 
 An entity is given as ``{"entity_id", "device_id", "platform", "unit", "device_class"}``; ``device`` as ``{"id", "name", "model"}``.
@@ -62,7 +62,7 @@ MARSTEK_ALT: dict[str, tuple[str, tuple[re.Pattern[str], ...]]] = {
     "energy_in": _alt("sensor", r"(^|_)total_charging_energy$"),
     "energy_out": _alt("sensor", r"(^|_)total_discharging_energy$"),
 }
-MARSTEK = Brand(  # built from the Marstek profiles (profielen.py, klus G): the same roles and the same words of the types, letter for letter (test_marstek_ongewijzigd.py)
+MARSTEK = Brand(  # built from the Marstek profiles (profielen.py): the same roles and the same words of the types, letter for letter
     "marstek", "Marstek Venus",
     {role: _r(domain, tail) for role, (domain, tail) in profielen.marstek_roles().items()},
     tuple((re.compile(pat), name, kwh) for pat, name, kwh in profielen.marstek_types()),  # the order of the words of the types and the capacities: the table of warranty.py
@@ -76,6 +76,9 @@ MARSTEK_REGISTER = profielen.Reg(("marstek_modbus", "marstek", "marstek_local_ap
     "energy_in": ("sensor", ("total_charging_energy",)), "energy_out": ("sensor", ("total_discharging_energy",))})
 # the control entities of the Marstek integrations that steer over Modbus TCP, by the keys of the entity registry (never by name): platform -> role -> (domain, key)
 _TCP_POWER = {"ctl_action": ("select", "force_mode"), "ctl_charge_w": ("number", "set_charge_power"), "ctl_discharge_w": ("number", "set_discharge_power")}
+API_PLATFORMS = ("marstek_local_api", "hacs_marstek_api_connect")  # a Marstek that is connected through the API of Marstek
+
+
 TCP_CONTROL: dict[str, dict[str, tuple[str, str]]] = {
     "marstek_modbus": {"ctl_work_mode": ("switch", "rs485_control_mode"), **_TCP_POWER},
     "omnibattery": {"ctl_work_mode": ("switch", "battery_manual_mode"), **_TCP_POWER},  # it has its own control loop: the manual switch of this one battery first
@@ -111,11 +114,19 @@ class Found:
     entities: dict[str, str | None] = field(default_factory=dict)
     profiel: str | None = None  # key of the profile (profielen.py) of a battery found in the entity registry; None for Marstek (found by the end of the entity id)
     profiel_obj: Any = field(default=None, repr=False, compare=False)  # the profile itself, for a device the user described (it has no key in profielen.PROFILES); never shown
-    nieuw: bool = False  # found only by a way that is newer than the others: it takes its unit key after the batteries that were found before, so no key moves to another battery
+    nieuw: int = False  # found only by a way that is newer than the others (2 = newer still): it takes its unit key after the batteries that were found before, so no key moves to another battery
     sturing: str | None = None  # key of the profile that steers this battery when the way it was found has no control of its own (Marstek over Modbus TCP)
     passief: "str | None" = None  # the operating-mode select of a Marstek that can be steered with the action of its integration
     vermogen_bron: str | None = None  # "alt": the power entity was found by the registry words (for example ``combined_power``): its sign is then not certain and the user can turn it round
+    overname_vlag: str = field(default="", repr=False)  # the binary sensor that says another party steers the battery now (overgenomen.koppel)
+    noodstroom: tuple[tuple[str, tuple[str, ...]], ...] = field(default=(), repr=False)  # the entities that say the battery is off the grid, with the values that mean it (offgrid.koppel)
+    platform: str = ""  # the integration of the control of this battery, and why Pro does not steer it although everything is there (``keur``)
+    blok: str = ""
+    richting_goed: dict[str, str] = field(default_factory=dict)  # with a direction that is surely wrong: every one that has to change, with what it has to be (the button that puts it right)
+    alleen_lezen: bool = False  # a battery Pro only reads and never writes to, also when the user added it with its controls (``profielen.NOOIT_STUREN``)
     via: str | None = None  # the device this one hangs under (a child device in a stack of batteries): only the master of a stack has the control entities
+    code: str = ""  # a Marstek whose name says no model: what its model code says ("VNSE3", "VNSD", "VNSA"; "" = nothing), see ``marstek_gegevens``
+    gemeld_kwh: float | None = None  # and the capacity the battery reports itself (never the own or the measured one)
 
     @property
     def type_w(self) -> float | None:
@@ -243,6 +254,25 @@ def _find_alt(b: Brand, ents: list[dict[str, Any]], dev: dict[str, Any], usable:
     return got, ("alt" if which.get("power", 0) > 0 else None)  # the first power pattern (``battery_power``) has the Marstek sign; a ``combined_power`` is not sure
 
 
+AC_PLATFORMS = ("marstek_modbus", "omnibattery", "esphome")
+
+
+def ac_sensoren(entities: list[dict[str, Any]]) -> dict[str, str]:
+    """The sensor with the power at the grid side of a Marstek (``ac_power``), for every other sensor of the same device: power entity of a battery -> ac entity.
+    Only a device with exactly one such sensor (else it is not sure which battery it is of)."""
+    per: dict[str, list[dict[str, Any]]] = {}
+    for e in entities:
+        if e.get("platform") in AC_PLATFORMS and e.get("device_id") and str(e.get("entity_id", "")).startswith("sensor."):
+            per.setdefault(str(e["device_id"]), []).append(e)
+    uit: dict[str, str] = {}
+    for ents in per.values():
+        ac = [str(e["entity_id"]) for e in ents if e.get("translation_key") == "ac_power" or str(e["entity_id"]).split(".", 1)[1] == "ac_power"
+              or str(e["entity_id"]).endswith("_ac_power") and not str(e["entity_id"]).endswith(("max_ac_power", "min_ac_power"))]
+        if len(ac) == 1:
+            uit.update({str(e["entity_id"]): ac[0] for e in ents if e["entity_id"] != ac[0]})
+    return uit
+
+
 def unit_for(f: Found, all_units: Any, by_device: dict[str, Any]) -> Any:
     """The unit of Pro that is this found battery, or None: by device id; else by an entity they share (a battery set up by hand has no device id); else by the place in the name of the unit
     (``MT1 <place>``): the entities of a unit set up by hand are not always the ones found, but the place is in the name of both (21-11-2026). Display only."""
@@ -260,11 +290,64 @@ def unit_for(f: Found, all_units: Any, by_device: dict[str, Any]) -> Any:
 VERSIES = ("v1", "v2", "v3")  # the versions a user can name for a Venus E of 5.12 kWh: its registers do not tell them apart
 
 
+MODELCODES = {"VNSE3": 5.12, "VNSD": 2.56, "VNSA": None}  # the model codes that say something, with the capacity that belongs to it (None = Pro does not know it); every other code (AC01, HMG) is ignored
+_CODE_SENSOR = re.compile(r"(^|_)device_(name|model)$")  # the sensor that holds the model code, by what the entity registry says of it (ESPHome: original name "Device Name")
+VENUS_E_GEMELD = (4.9, 5.4)  # kWh: a Marstek Venus of an unknown model that reports this much is a Venus E
+
+
+def marstek_gegevens(found: list[Found], entities: list[dict[str, Any]], state: Callable[[str], Any], attrs: Callable[[str], dict], bewaard: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """For every Marstek whose name says no model: its model code and the capacity it reports, put on the battery found (``code``, ``gemeld_kwh``). What cannot be read
+    now (right after a restart) stays what it was (``bewaard``, per device id). Returns what has to be kept."""
+    uit = {k: dict(v) for k, v in bewaard.items()}
+    for f in found:
+        if f.merk != "marstek" or f.type or f.profiel or f.profiel_obj is not None:
+            continue
+        g = dict(uit.get(f.device_id) or {})
+        for e in sorted(entities, key=lambda x: str(x.get("entity_id") or "")):
+            eid = str(e.get("entity_id") or "")
+            if e.get("device_id") != f.device_id or not eid.startswith("sensor.") or not any(_CODE_SENSOR.search(w) for w in _words(e)):
+                continue
+            waarde = str(state(eid) or "").strip().upper()
+            code = next((c for c in MODELCODES if waarde.startswith(c)), "")
+            if code:
+                g["code"] = code
+                break
+        total = f.entities.get("total")
+        if total:
+            try:
+                kwh = float(state(total))
+                if str((attrs(total) or {}).get("unit_of_measurement") or "").strip().lower() == "wh":
+                    kwh /= 1000.0
+                if 0.0 < kwh < 1000.0:
+                    g["kwh"] = round(kwh, 2)
+            except (TypeError, ValueError):
+                pass
+        f.code, f.gemeld_kwh = str(g.get("code") or ""), g.get("kwh")
+        if g:
+            uit[f.device_id] = g
+    return uit
+
+
+def _code_geldt(f: Found) -> str:
+    """The model code that decides: a capacity the name states for another model wins (the order: the user's choice, the name, the model code, the reported capacity)."""
+    if f.code not in MODELCODES or f.type:
+        return ""
+    kwh = MODELCODES[f.code]
+    return "" if f.type_kwh and kwh and abs(float(f.type_kwh) - kwh) >= 0.02 else f.code
+
+
+def _naam_kwh(f: Found) -> float | None:
+    """The capacity to tell the model by: that of the name, else 5.12 for a Venus that reports about that much itself."""
+    if f.type_kwh:
+        return f.type_kwh
+    return 5.12 if f.gemeld_kwh and VENUS_E_GEMELD[0] <= f.gemeld_kwh <= VENUS_E_GEMELD[1] else None
+
+
 def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
     """(profile, how it was found) for the screens, nothing else: "automatisch" (recognised by itself), "eigen" (described by the user), "onbekend" (the version cannot be told) or ("", None).
     A Marstek battery is recognised by its entities whatever the device is called; its model comes from the type words of the name, else from the capacity the name states (``<model>_5_12kwh_<place>`` =
     5.12 kWh), but only when ONE Marstek profile has that capacity: else the version is unknown until the user names it (``versie``, only used then), else it stays a Marstek of unknown model. Upper or lower case and extra words in the name do not matter (``_text``). This never changes
-    how a battery is steered (``spec_from_found`` has its own rules, checked by test_marstek_ongewijzigd.py)."""
+    how a battery is steered (``spec_from_found`` has its own rules)."""
     if getattr(f, "profiel_obj", None) is not None:
         return f.profiel_obj, "eigen"
     if f.profiel:
@@ -277,14 +360,20 @@ def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
         inv = {v: k for k, v in profielen.MARSTEK_TYPE_NAMES.items()}
         p = profielen.by_key(inv.get(f.type or "", ""))
         from dataclasses import replace
-        if p is None and f.type_kwh:
-            fit = [m for m in profielen.MARSTEK_MODELS if m.capacity_kwh and abs(m.capacity_kwh - float(f.type_kwh)) < 0.02]
+        if p is None and versie in VERSIES and versie_kiesbaar(f):  # the user's own choice goes before everything else
+            base = profielen.by_key("marstek_venus_e_v3" if versie == "v3" else "marstek_venus_e")
+            return replace(base, variant=versie), "eigen"
+        code = _code_geldt(f) if p is None else ""
+        if code == "VNSA":  # Pro does not know this model yet: its name, no capacity or power made up, no rule of the Venus E
+            return replace(profielen.MARSTEK_MODELS[-1], key="marstek_venus_a", model="Venus A", variant="", capacity_kwh=None, match=""), "automatisch"
+        if code:
+            p = profielen.by_key("marstek_venus_e_v3" if code == "VNSE3" else "marstek_venus_d")
+        kwh = _naam_kwh(f)
+        if p is None and kwh:
+            fit = [m for m in profielen.MARSTEK_MODELS if m.capacity_kwh and abs(m.capacity_kwh - float(kwh)) < 0.02]
             if len(fit) == 1:
                 p = fit[0]
             elif fit:
-                if versie in VERSIES and versie_kiesbaar(f):
-                    base = profielen.by_key("marstek_venus_e_v3" if versie == "v3" else "marstek_venus_e")
-                    return replace(base, variant=versie), "eigen"
                 models = list(dict.fromkeys(m.model for m in fit))
                 return replace(fit[-1], key="marstek_versie_onbekend", model=" / ".join(models), variant="(versie onbekend)", max_charge_w=None, max_discharge_w=None, match=""), "onbekend"
         if p is None:
@@ -303,7 +392,7 @@ def alle_profielen() -> list[Any]:
 
 
 def is_venus_e(prof: Any) -> bool:
-    """(v1.2.0, K) Is this profile (``display_profile``) a Marstek Venus E, of any version? A Marstek of which the model is not known, a Venus C or D and a B2500 are not."""
+    """Is this profile (``display_profile``) a Marstek Venus E, of any version? A Marstek of which the model is not known, a Venus C or D and a B2500 are not."""
     return prof is not None and getattr(prof, "merk", "") == "marstek" and getattr(prof, "model", "") == "Venus E"
 
 
@@ -313,8 +402,18 @@ def is_marstek_onbekend(prof: Any) -> bool:
 
 
 def versie_kiesbaar(f: Found) -> bool:
-    """A Marstek Venus E of 5.12 kWh whose name says no version: the user may name it."""
-    return f.merk == "marstek" and not f.type and not f.profiel and getattr(f, "profiel_obj", None) is None and bool(f.type_kwh) and abs(float(f.type_kwh) - 5.12) < 0.02
+    """A Marstek whose name says no model and that may be a Venus E: the user may name the version. Not with a capacity that is no 5.12 kWh battery (in the name, else reported), nor with the model
+    code of a Venus D or A."""
+    if f.merk != "marstek" or f.type or f.profiel or getattr(f, "profiel_obj", None) is not None or _code_geldt(f) in ("VNSD", "VNSA"):
+        return False
+    if f.type_kwh:
+        return abs(float(f.type_kwh) - 5.12) < 0.02
+    return not f.gemeld_kwh or VENUS_E_GEMELD[0] <= f.gemeld_kwh <= VENUS_E_GEMELD[1]
+
+
+def versie_vragen(f: Found, versie: str = "") -> bool:
+    """Show the choice of the version: it may be named, and the model code does not tell it already (a choice made before stays visible)."""
+    return versie_kiesbaar(f) and (versie in VERSIES or _code_geldt(f) != "VNSE3")
 
 
 def nominal_of(found: Found, nominal_entity_kwh: float | None) -> float | None:
@@ -348,9 +447,16 @@ def role_of(reg: "profielen.Reg", ent: dict[str, Any]) -> str | None:
         for k in keys:
             if len(k) > best and any(c == k or c.endswith("_" + k) for c in cands):
                 best, found = len(k), (role, doms)
+    if any(len(k) > best and any(c == k or c.endswith("_" + k) for c in cands) for k in reg.nooit):
+        return None  # it only looks like this role
     if found is None or domain not in found[1].split("|"):
         return None  # the longest key decides, whatever the domain: "minimum_state_of_charge" of a sensor is not the "state_of_charge" of the battery
     return found[0]
+
+
+def _heeft(ent: dict[str, Any], keys: tuple[str, ...]) -> bool:
+    """Has this entity one of these keys?"""
+    return bool(keys) and _key_rank(keys, ent) < len(keys)
 
 
 def _registry_groups() -> list[tuple["profielen.Reg", list["profielen.Profile"]]]:
@@ -385,7 +491,10 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
                     continue
                 dev = "_zonder_apparaat_"
             per_dev.setdefault(str(dev), []).append((role, e))
+        ander = {str(e.get("device_id")) for e in entities if e.get("platform") in reg.platforms and _heeft(e, reg.niet)} if reg.niet else set()
         for dev_id, items in per_dev.items():
+            if dev_id in ander:
+                continue
             d = devices.get(dev_id) or {}
             if reg.device_model and not re.search(reg.device_model, str(d.get("model") or ""), re.I):
                 continue
@@ -400,11 +509,12 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
                     got["ctl_direction"] = None
                 elif not got.get("ctl_direction"):
                     got["ctl_setpoint_w"] = None
-            if not all(got.get(r) for r in reg.require):
+            weg, blok = _goodwe_weg(got, items) if reg is profielen.GOODWE_REG else ("", "")
+            if not all(got.get(r) for r in reg.require) or (reg.een_van and not any(got.get(r) for r in reg.een_van)):
                 continue
             text = " ".join(str(d.get(k) or "") for k in ("model", "name_by_user", "name")) + " " + str(got.get("soc") or "")
             hit = next((p for p in plist if p.match and re.search(p.match, norm(text))), None) or next((p for p in profielen.guess_in(plist, text)), None)
-            prof = hit or plist[0]
+            prof = (profielen.by_key(weg) if weg else None) or hit or plist[0]
             name = str(d.get("name_by_user") or d.get("name") or got.get("soc") or prof.label())
             label = prof.merk_label
             if prof.key == profielen.HUB_KEY:  # one integration for many brands: the brand is what the device itself says (never a name of the integration)
@@ -416,8 +526,76 @@ def find_registry(entities: list[dict[str, Any]], devices: dict[str, dict[str, A
             else:
                 typ = prof.model if hit is None else " ".join(x for x in (prof.model, prof.variant) if x)
             out.append(Found(dev_id if dev_id != "_zonder_apparaat_" else f"{prof.merk}:{got.get('soc')}", name, prof.merk, label, typ,
-                             prof.capacity_kwh, got, prof.key, via=str(d.get("via") or "") or None))
+                             prof.capacity_kwh, got, prof.key, via=str(d.get("via") or "") or None, nieuw=reg.nieuw, blok=blok))
     return sorted(out, key=lambda f: f.entities.get("soc") or "")
+
+
+def _goodwe_weg(got: dict[str, str | None], items: list[tuple[str, dict[str, Any]]]) -> tuple[str, str]:
+    """Two integrations share the name goodwe: which way Pro steers follows from what is there. The EMS mode with its power in W, else the work mode that offers eco_charge and
+    eco_discharge; a work mode without them (the official integration) cannot charge or discharge: read only, with the reason. (key of the profile, why it is held back). Takes the controls that are not used out of ``got``."""
+    def keuzes(role: str) -> list[str] | None:
+        return next((list(e["options"]) for _r, e in items if e["entity_id"] == got.get(role) and e.get("options")), None)
+
+    ems = keuzes("ctl_action")
+    if got.get("ctl_action") and got.get("ctl_power_w") and (ems is None or {"charge_battery", "discharge_battery", "battery_standby"} <= set(ems)):
+        got["ctl_work_mode"] = None
+        return profielen.GOODWE_EMS, ""
+    got["ctl_action"] = got["ctl_power_w"] = None
+    werk = keuzes("ctl_work_mode")
+    return profielen.GOODWE_ECO, "" if werk is None or {"eco_charge", "eco_discharge"} <= set(werk) else "stand_ontbreekt"
+
+
+def nooit_sturen(e: dict[str, Any]) -> bool:
+    """Is this an entity of a battery Pro only reads (``profielen.NOOIT_STUREN``)?"""
+    return any(e.get("platform") == p and _heeft(e, k) for p, k in profielen.NOOIT_STUREN)
+
+
+def bekend_teken(e: dict[str, Any]) -> str | None:
+    """The sign of this set point, when it is certain (``profielen.BEKEND_TEKEN``)."""
+    return next((s for p, k, s in profielen.BEKEND_TEKEN if e.get("platform") == p and _heeft(e, k)), None)
+
+
+def bekend_vermogen(e: dict[str, Any]) -> str | None:
+    """The sign of the battery power this entity shows, when it is certain (``profielen.BEKEND_VERMOGEN``): the longest key that fits decides."""
+    past = [(len(k), s) for p, k, s in profielen.BEKEND_VERMOGEN if e.get("platform") == p and _heeft(e, (k,))]
+    return max(past, key=lambda x: x[0])[1] if past else None
+
+
+def verkeerd(instelpunt: "tuple[dict[str, Any], str | None] | None", vermogen: "tuple[dict[str, Any], str | None] | None") -> tuple[str, dict[str, str]]:
+    """Is a chosen direction surely wrong? Each time (the entity, the sign that is set). (code, per field what it has to be); ("", {}) when nothing is surely wrong. The set point comes first:
+    with that one wrong the battery goes the wrong way. ``_plus``: plus is charging here, and minus was chosen."""
+    code, goed = "", {}
+    for wat, veld, soort, ken in ((instelpunt, "teken_instelpunt", "teken_verkeerd", bekend_teken), (vermogen, "teken_batterijvermogen", "vermogen_verkeerd", bekend_vermogen)):
+        if wat is None or wat[1] not in (profielen.SIGN_CHARGE_PLUS, profielen.SIGN_CHARGE_MINUS):
+            continue  # nothing chosen: that is ``teken_onbekend``
+        echt = ken(wat[0])
+        if echt is not None and echt != wat[1]:
+            goed[veld] = echt
+            code = code or soort + ("_plus" if echt == profielen.SIGN_CHARGE_PLUS else "")
+    return code, goed
+
+
+def keur(found: list[Found], per_entiteit: dict[str, dict[str, Any]], teken_van: Callable[[Found], str | None], goedgekeurd: Callable[[Found], bool], info: dict[str, Any],
+         vermogen_van: "Callable[[Found], str | None] | None" = None, stuurt: "Callable[[Found], bool] | None" = None) -> None:
+    """Whatever way a battery got here: the integration of its set point, and whether the direction the user chose for it can be right. Plus = charging on a battery that surely counts minus as
+    charging would send it the wrong way: ``teken_verkeerd``. Only words that point that way: ``teken_twijfel``, until the user says it is right (``goedgekeurd``). The same for the power that is read (``vermogen_van``):
+    Pro would see charging as discharging; and a battery Pro would steer (``stuurt``) without any power to read stands still for ever: ``vermogen_ontbreekt``. Changes only ``platform``, ``blok`` and ``richting_goed``."""
+    for f in found:
+        punt = f.entities.get("ctl_setpoint_w") or f.entities.get("ctl_action") or f.entities.get("ctl_work_mode")
+        e = per_entiteit.get(str(punt)) or {}
+        f.platform = str(e.get("platform") or "")
+        met_teken = bool(f.entities.get("ctl_setpoint_w")) and not f.entities.get("ctl_direction") and not f.alleen_lezen  # nothing is written to it: only the power that is read counts
+        twee = bool(f.entities.get("power_charge") and f.entities.get("power_discharge"))
+        verm = per_entiteit.get(str(f.entities.get("power"))) if f.entities.get("power") and not (f.entities.get("power_charge") or f.entities.get("power_discharge")) else None
+        code, f.richting_goed = verkeerd((e, teken_van(f)) if met_teken else None, (verm, vermogen_van(f)) if verm and vermogen_van is not None else None)
+        if code:
+            f.blok = code
+        elif not f.blok and not twee and not f.entities.get("power") and stuurt is not None and stuurt(f):
+            f.blok = "vermogen_ontbreekt"
+        elif met_teken and teken_van(f) == profielen.SIGN_CHARGE_PLUS and bekend_teken(e) is None and not goedgekeurd(f):
+            d = info.get(str(e.get("device_id"))) or {}
+            if profielen.lijkt_minus(" ".join(str(x or "") for x in (f.merk_label, f.type, e.get("platform"), e.get("translation_key"), e.get("unique_id"), d.get("manufacturer"), d.get("model")))):
+                f.blok = "teken_twijfel"
 
 
 def _clean(text: Any) -> str:
@@ -432,25 +610,32 @@ def _brand_of(dev: dict[str, Any]) -> str:
     return "" if not m or re.search(r"(?i)" + re.escape(own) + r"|integration|battery$", m) else m
 
 
-def disabled_controls(ents: list[dict[str, Any]]) -> list[str]:
-    """Of entities that are switched off: the keys of those that would steer."""
+def disabled_controls(ents: list[dict[str, Any]], apparaat: "list[dict[str, Any]] | None" = None) -> list[str]:
+    """Of entities that are switched off: the keys of those that would steer. ``apparaat``: every entity of the device, when ``ents`` is only a part of it (what kind it is)."""
     out: set[str] = set()
     for e in ents:
         for role, (_domain, key) in TCP_CONTROL.get(str(e.get("platform")), {}).items():
             if tcp_control([e]).get(role):
                 out.add(key)
-        for reg, _plist in _registry_groups():
-            if e.get("platform") in reg.platforms and str(role_of(reg, e) or "").startswith("ctl_"):
+        for reg, plist in _registry_groups():
+            if any(p.can_write for p in plist) and e.get("platform") in reg.platforms and str(role_of(reg, e) or "").startswith("ctl_") and not any(_heeft(x, reg.niet) for x in (ents if apparaat is None else apparaat)):
                 out.add(norm(e.get("translation_key")) or norm(e.get("original_name")) or str(e.get("entity_id")))
     return sorted(out)
 
 
-def aan_te_zetten(ents: list[dict[str, Any]], besturing: bool, temp_sleutels: "Iterable[tuple[str, ...]]" = ()) -> tuple[list[str], bool]:
+def _vermogen_uit(e: dict[str, Any], ents: list[dict[str, Any]]) -> bool:
+    """Is this the battery power of a brand Pro knows?"""
+    return any(e.get("platform") in reg.platforms and role_of(reg, e) in ("power", "power_charge", "power_discharge") and not any(_heeft(x, reg.niet) for x in ents) for reg, _plist in _registry_groups())
+
+
+def aan_te_zetten(ents: list[dict[str, Any]], besturing: bool, temp_sleutels: "Iterable[tuple[str, ...]]" = (), vermogen: bool = False) -> tuple[list[str], bool]:
     """(1.1.2) Of the switched-off entities of one battery: those Pro needs and the INTEGRATION keeps off (their entity ids), and whether one Pro needs was switched off by the user.
-    ``besturing``: also the control entities (only when Pro cannot steer the battery now). ``temp_sleutels``: per missing cell temperature the keys its sensor ends with."""
+    ``besturing``: also the control entities (only when Pro cannot steer the battery now). ``vermogen``: also its power (only when Pro has none to read). ``temp_sleutels``: per missing cell temperature the keys its sensor ends with."""
     nodig: dict[str, dict[str, Any]] = {}
     if besturing:
-        nodig.update({str(e.get("entity_id")): e for e in ents if disabled_controls([e])})
+        nodig.update({str(e.get("entity_id")): e for e in ents if disabled_controls([e], ents)})
+    if vermogen:
+        nodig.update({str(e.get("entity_id")): e for e in ents if e.get("disabled_by") and _vermogen_uit(e, ents)})
     for keys in temp_sleutels:
         hit = celtemp.zoek([(str(e.get("entity_id") or ""), str(e.get("unique_id") or "")) for e in ents], keys)
         if hit:
@@ -495,7 +680,7 @@ def _identity(dev: dict[str, Any]) -> set[str]:
 
 
 def one_per_battery(found: list[Found], devices: dict[str, dict[str, Any]]) -> list[Found]:
-    """(13-12-2026, issue 12) The same battery through two integrations is one battery: the same hardware address or serial number. The route with control entities stays."""
+    """(13-12-2026, GH-12) The same battery through two integrations is one battery: the same hardware address or serial number. The route with control entities stays."""
     def controls(f: Found) -> int:
         return sum(1 for r, v in f.entities.items() if r.startswith("ctl_") and v)
 

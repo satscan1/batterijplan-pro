@@ -1,11 +1,11 @@
 """The EMS Compute Unit Contract for what Batterijplan Pro publishes (no Home Assistant imports).
 
 Pro is an app of the suite: it publishes its own results (the plan, the shadow comparison per day and in total) as Compute Units with the contract
-attributes, so every other app and the Service Center read them the same way. Normative text: "EMS Compute Unit Contract v1.1" (``contract_versie`` is the text "1.1", ).
+attributes, so every other app and the Service Center read them the same way. Normative text: "EMS Compute Unit Contract v1.1" (``contract_versie`` is the text "1.1").
 
-* ``canon``  : the attributes of a canonical output (contract A, section 4.1) plus ``uitbreidingen`` (section 9: the own extra attributes, by name);
-* ``health`` : the health record (contract B, section 10);
-* ``audit``  : the runtime check of the contract (section 15.2), used by the tests: every required field, the value domains, the ``bronnen`` schema,
+* ``canon``: the attributes of a canonical output (contract A, section 4.1) plus ``uitbreidingen`` (section 9: the own extra attributes, by name);
+* ``health``: the health record (contract B, section 10);
+* ``audit``: the runtime check of the contract (section 15.2), used by the tests: every required field, the value domains, the ``bronnen`` schema,
   ``cadans_seconden`` as a number, and ``uitbreidingen`` equal to the really published extra attributes.
 
 Entity ids stay ``sensor.batterijplan_pro_*`` (the ``ems_`` prefix is the marker of the shared EMS-service units, sections 3 and 19).
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-CONTRACT_VERSIE = "1.1"  # the version of the CONTRACT as text (: "1.1" everywhere); the version of the implementation is ``berekening_versie``
+CONTRACT_VERSIE = "1.1"  # the version of the CONTRACT as text ("1.1" everywhere); the version of the implementation is ``berekening_versie``
 KWALITEIT = ("actueel", "niet-actueel")
 GEBEURTENIS = ("regulier", "dagelijkse_update", "herstel", "bootstrap", "bootstrap_mislukt", "versie_geforceerd", "versie_geforceerd_mislukt")
 STATUS = ("gezond", "overgeslagen", "geblokkeerd", "gefaald")

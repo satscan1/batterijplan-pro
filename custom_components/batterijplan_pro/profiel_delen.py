@@ -1,4 +1,4 @@
-"""The shared datum ``ems.batterij.profiel_<b>`` of Batterijplan Pro : per battery its profile and what other apps need to take the battery
+"""The shared datum ``ems.batterij.profiel_<b>`` of Batterijplan Pro: per battery its profile and what other apps need to take the battery
 over (Battery Capacity Pro adds it to its own list). No Home Assistant imports; the table of profiles is ``profiel_tabel.py``.
 
 The state is the profile id of the shared database (``marstek.venus_e``), ``onbekend`` without a profile. Extra attributes: ``apparaat_id`` (device id in Home Assistant or ``geen``), ``profiel``,
@@ -15,7 +15,6 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import profiel_tabel  # type: ignore[no-redef]
 
-CADANS = (3600, "elk uur, en direct na een wijziging")  # a profile hardly ever changes
 ONBEKEND = "onbekend"
 GEEN = "geen"
 LOKAAL = "marstek_local_api"  # a Marstek read over its local API: the database does not say whether that is the DC side (``onbekend``)

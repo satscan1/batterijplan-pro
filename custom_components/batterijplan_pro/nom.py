@@ -9,7 +9,7 @@ step  = kp x (e - e1) + ki x e x (dt / idle) + kd x (e - 2 e1 + e2)        (e = 
 A damped error and a damped output soften the reaction. Inside the hysteresis band nothing changes; between two changes at least
 ``idle_s`` seconds pass. The set-point is always held inside the power limits.
 
-Tight regulation : a LARGE error (more than ``ff_w``, about 150 W) is not walked away in small PI steps but taken in one jump (feed-forward):
+Tight regulation (own design): a LARGE error (more than ``ff_w``, about 150 W) is not walked away in small PI steps but taken in one jump (feed-forward):
 the grid is the battery's own power plus the error, so the new set-point is ``measured battery power + error`` (error = target - grid; + charging), held inside the limits. After a jump the
 battery needs a moment to follow, so the next jump waits ``settle_s`` (no hunting). A dip of the sun does not drop a charging battery to rest at once: the power that was there is held for
 ``dip_hold_s`` seconds, and only when the dip lasts the set-point follows (a battery that falls to zero and has to build up again costs minutes of feed-in). A SMALL error (inside ``ff_w``) is still
@@ -19,7 +19,7 @@ Fast reaction plus damper : UP is fast, DOWN is damped. The jump above takes (al
 (1) when the grid swings to the OTHER side shortly after a jump (``reversal_s``), only the fraction ``reversal_frac`` of that correction is taken; (2) the dead zone ``hysteresis_w`` around 0 W
 (nothing changes inside it); (3) the set-point may fall back toward rest by at most ``rate_w_s`` watts per second (a load that stops does not drop the battery in one step), while it may rise at once.
 
-Integrating part : the fine trimming also keeps a running sum of the error (``bias``, W). The asked power is ``needed real power / eta + bias``; while the error stays
+Integrating part (own design, principles only): the fine trimming also keeps a running sum of the error (``bias``, W). The asked power is ``needed real power / eta + bias``; while the error stays
 (a battery that gives less than the learned ratio, for example 93 % where 97 % is expected) the bias grows by ``ki_fine`` x error per second until the error is gone, so a lasting gap closes within ~10 s. The bias is limited
 (``bias_max_w``), frozen inside the dead zone, during settle / dip hold and at the power limits (anti-windup), starts at zero after a reset and when the unit rests or changes direction, and is carried over when the learned ratio changes.
 After a jump > ``settle_min_w`` the battery waits ``settle_s``; after a fine trimming step nothing waits.
@@ -52,7 +52,7 @@ class NomParams:
     ki_fine: float = 0.25  # fine trimming, integrating part: per second the running sum of the error (the bias, W) grows by this part of the error (23-11-2026)
     bias_max_w: float = 400.0  # the bias (the running sum) never exceeds this (nor 15 % of the real power: windup limit)
     settle_min_w: float = 50.0  # only a move bigger than this makes the battery wait (settle) and arms the overshoot damper; a fine trimming step does not
-    # (25-11-2026, voorstel 23) the regulation on the meter only (``step_meter``): a fixed round and a threshold for sending
+    # the regulation on the meter only (``step_meter``): a fixed round and a threshold for sending
     ronde_s: float = 5.0  # one step per round on the clock
     niet_voor: float = 0.0  # (1.2.1) the time from which every battery that works may be written again (0 = always: Marstek over RS485 or MQTT); never holds the regulator longer than one round extra
     drempel_w: float = 0.0  # a new set-point is only given out when it differs from the last one given out by more than this ...
@@ -300,6 +300,11 @@ class NomRegulator:
             self.last_change = now
         self.u = new
         return NomResult(round(self.u, 1), e, changed)
+
+    def begin(self, now: float, setpoint_w: float, ronde_s: float) -> None:
+        """The regulation on the meter takes over from an order of the plan: it starts at this set-point and takes its first own step a round later."""
+        self.reset(setpoint_w)
+        self.meter, self.sent, self.last_t, self.next_round = True, self.u, now, now + max(float(ronde_s), 0.5)
 
     def step_meter(self, now: float, grid_w: float, p: NomParams, max_charge_w: float, max_discharge_w: float) -> NomResult:
         """The regulation on the METER ONLY, one step per round on the clock (``p.ronde_s``), whatever the age of the
