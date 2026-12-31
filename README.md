@@ -12,6 +12,8 @@ Batterijplan Pro steers your home battery. Pro makes a plan as far ahead as the 
 
 ✨ **[What makes Pro so special?](docs/why-pro.md)** Read the six features →
 
+<p align="center"><img src="docs/infographic-en.webp" width="100%" alt="Batterijplan Pro in ten points"></p>
+
 <p align="center"><img src="docs/screenshots/en/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: the main screen with numbers"></p>
 
 The amounts in the picture are sample figures.
@@ -30,8 +32,6 @@ The amounts in the picture are sample figures.
 12. **Bar per quarter**: what Pro does.
 
 Each screen is explained in [02 · The screen](docs/02-screen.md).
-
-<p align="center"><img src="docs/infographic-en.webp" width="100%" alt="Batterijplan Pro in ten points"></p>
 
 ## What it does
 

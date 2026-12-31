@@ -12,6 +12,8 @@ Batterijplan Pro steuert deinen Heimspeicher. Pro macht einen Plan so weit im Vo
 
 ✨ **[Was macht Pro so besonders?](docs/why-pro.de.md)** Lies die sechs Merkmale →
 
+<p align="center"><img src="docs/infographic-de.webp" width="100%" alt="Batterijplan Pro in zehn Punkten"></p>
+
 <p align="center"><img src="docs/screenshots/de/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: die Hauptansicht mit Nummern"></p>
 
 Die Beträge im Bild sind Beispielwerte.
@@ -30,8 +32,6 @@ Die Beträge im Bild sind Beispielwerte.
 12. **Balken je Viertelstunde**: was Pro tut.
 
 Jede Ansicht wird in [02 · Die Ansichten](docs/02-screen.de.md) erklärt.
-
-<p align="center"><img src="docs/infographic-de.webp" width="100%" alt="Batterijplan Pro in zehn Punkten"></p>
 
 ## Was Batterijplan Pro tut
 

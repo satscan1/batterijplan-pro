@@ -12,6 +12,8 @@ Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als 
 
 ✨ **[Wat maakt Pro zo bijzonder?](docs/why-pro.nl.md)** Lees de zes kenmerken →
 
+<p align="center"><img src="docs/infographic-nl.webp" width="100%" alt="Batterijplan Pro in tien punten"></p>
+
 <p align="center"><img src="docs/screenshots/nl/01-overzicht-uitleg.webp" width="95%" alt="Batterijplan Pro: het hoofdscherm met nummers"></p>
 
 De bedragen in het plaatje zijn voorbeeldcijfers.
@@ -30,8 +32,6 @@ De bedragen in het plaatje zijn voorbeeldcijfers.
 12. **Balk per kwartier**: wat Pro doet.
 
 De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
-
-<p align="center"><img src="docs/infographic-nl.webp" width="100%" alt="Batterijplan Pro in tien punten"></p>
 
 ## Wat Batterijplan Pro doet
 
