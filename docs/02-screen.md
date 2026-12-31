@@ -10,7 +10,7 @@ The amounts and values in the pictures are sample figures.
 
 1. **Steer**: the switch between Shadow and Steer. In Shadow Pro calculates along and controls nothing. Orange with "waiting for batteries" means Steer is on but a battery gives no values for a moment. Pro waits for that battery and keeps steering any others.
 2. **Connect to EMS**: the coupling with other SatScan apps, on or off. The dot shows its state; tap it for an explanation.
-3. **Buttons**: Meters, Batteries, Earnings, Report, Advice, Settings and Capacity. Each opens a window. When you switch on the experiment Car from home battery, its button is added on the right, with a blue edge.
+3. **Buttons**: Meters, Batteries, Earnings, Report, Advice, Settings and Capacity. Each opens a window. Next to them are **Report something** (administrators only) and **Discord**. Discord opens the SatScan Discord in a new tab. When you switch on the experiment Car from home battery, its button is added on the right, with a blue edge.
 4. **Status card**: does Pro get more out of the battery than Zero Grid? With what it is learning, what it does the next quarter, whether the car is charging and whether you are away. The (i) behind a line explains it.
 5. **Briefing and plan**: what is in the battery, what Pro does this quarter, what that brings compared with Zero Grid and why.
 6. **Rules**: charge from the grid, hold, discharge, feed in, the car and Away.
@@ -19,9 +19,9 @@ The amounts and values in the pictures are sample figures.
 9. **Still to save** compared with Zero Grid, until the end of the window.
 10. **In the battery now**: the charge, the charge level and what the plan expected for this moment.
 11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted, the measured sun in orange, the expected sun in purple), right of it the plan. Point or tap for details.
-12. **Bar per quarter**: what Pro does in that quarter.
+12. **Bar per quarter**: coloured where Pro does something other than Zero Grid in that quarter.
 
-The colours of the actions: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge.
+The colours of the actions: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge. The chart only colours the moments when Pro does something other than Zero Grid. Green then means extra discharging for your house. No colour means that Pro follows Zero Grid.
 
 ## The status card
 
@@ -33,7 +33,7 @@ The colours of the actions: blue = charge from the grid, purple = charging with 
 
 **You see:** the live power of house, car, solar and grid, how long the battery can go on, the energy flow and the last 5 or 30 minutes. In Shadow it also says what Pro would do.
 
-**You do:** check that the values match your house. If a measurement is wrong, choose the right sensor in Settings, Meter and solar (for the charger: Settings, EV and large consumers). Plus at the grid is import, minus is feed-in.
+**You do:** check that the values match your house. If a measurement is wrong, choose the right sensor in Settings, under the **Meter and solar** tile (for the charger: under the **EV and large consumers** tile). Plus at the grid is import, minus is feed-in.
 
 ## Batteries
 
@@ -86,7 +86,7 @@ There are nine tiles, one per subject. Tap a tile and change the value; Pro appl
 | [Meter and solar](#meter-and-solar) | Smart meter, solar panels, solar forecast |
 | [Control and rules](#control-and-rules) | Charging from the grid, feeding in, away, Zero Grid |
 | [EV and large consumers](#ev-and-large-consumers) | Charger, what the battery does while the car charges, heat pump |
-| [Notifications](#notifications) | Phones, kinds of notifications, daily update |
+| [Notifications](#notifications) | Phones, types of notifications, daily update |
 | [Grid connection](#grid-connection) | Phases, fuse, peak shaving in Flanders |
 | [System](#system) | EMS, back-up, first start |
 | [Experiments](#experiments) | New features to try: car from home battery, alternate batteries |
@@ -140,7 +140,7 @@ Used to the previous layout with three tabs? All your settings are still there. 
 - **Limit charge and discharge power**, per battery.
 - **Safety margin**: energy that Pro always leaves in the battery, on top of the lowest charge and the reserve. Set it to 0 if you want to use everything. The number counts for all batteries together. With the peak rule (Flanders) only peak shaving may still use it.
 - **Too warm from**, see below.
-- **Maintenance charge**: completely full now and then, see [04](04-maintenance.md#maintenance-charge).
+- **Maintenance charge**: completely empty and then completely full now and then, see [04](04-maintenance.md#maintenance-charge).
 - **Include wear**, with the amount per kWh, see [03](03-how-it-works.md#include-wear).
 - **Add or take away batteries**: also a device of a model Pro does not know.
 
@@ -208,13 +208,14 @@ Under **Heat pump**: the **heat pump sensor**. Choose the power sensor of your h
 
 <p align="center"><img src="screenshots/en/19-meldingen.webp" width="80%" alt="Settings, Notifications"></p>
 
-**Visible right away:** the phones that get a message, with a test message, and the daily update with its time. **More:** one switch per kind of notification.
+**Visible right away:** the phones that get a message, with a test message, and the daily update with its time. **More:** a switch per type of notification.
 
-Pro tells a problem once, after a waiting time, and tells you again when it is over. Three kinds you may want to know:
+Pro tells a problem once, after a waiting time, and tells you again when it is over. After a restart of Home Assistant Pro stays quiet for a quarter of an hour, because everything is still starting up. If something else starts to steer your battery, you do hear that at once. Four types you may want to know:
 
-- **Pro steers no battery**: Steer is on but for 10 minutes no battery is steered. The message names the reason per battery, see [Troubleshooting](05-troubleshooting.md#pro-does-not-steer-any-battery).
-- **Battery does not follow Pro**: a steered battery charges or discharges more than 150 W differently from what Pro asks, also at rest, for 5 minutes. A battery that delivers less than asked in the right direction does not count. Check whether a CT, the app of the maker or another regulation is switched on.
-- **Saving under Zero Grid**: the past two days together were more than 0.10 euro dearer than Zero Grid. The value of the charge you stored is counted, so a day on which Pro kept charge in the battery does not look dearer.
+- **Steering stopped**: something else changed a battery, and Pro stops steering, so that two controllers do not steer at the same time. The message says what changed. When it then stays quiet for 10 minutes, Pro asks whether it may steer again, with the buttons **Yes, take over** and **No, leave it**. The overview shows the same question.
+- **Pro steers no battery**: Steer is on but for 10 minutes no battery is steered. The message names the reason per battery, see [Troubleshooting](05-troubleshooting.md#pro-does-not-steer-any-battery). If the control of one of your batteries drops out, Pro tells you that too. Not if you switched off that battery yourself.
+- **Battery does not follow Pro**: for 5 minutes a steered battery does something other than Pro asks, or stands still while it can work. Pro first tries three times. If a battery is full, empty or too cold, you do not get this message. Check whether a CT, the app of the maker or another controller is switched on.
+- **Saving under Zero Grid**: the past two days together were more than 0.10 euro dearer than Zero Grid. The value of the charge you stored is counted, so a day on which Pro kept charge in the battery does not look dearer. A day with a maintenance charge does not count, because that costs a little extra on purpose.
 
 ### Grid connection
 
@@ -227,7 +228,7 @@ Pro tells a problem once, after a waiting time, and tells you again when it is o
 
 ### System
 
-**Visible right away:** Connect to the EMS (also in the button bar, see [07](07-ems.md)) and making or restoring a back-up (see [04](04-maintenance.md#back-up)).
+**Visible right away:** Connect to EMS (also in the button bar, see [07](07-ems.md)) and making or restoring a back-up (see [04](04-maintenance.md#back-up)).
 
 **More:** run the first start again, and tuning back to standard. When you run the first start again, Pro searches for what it can find itself and only asks the rest; what you set stays until you change it yourself.
 
@@ -243,7 +244,7 @@ New features to try. They work, but can still change. If you do not like one, ju
 
 <p align="center"><img src="screenshots/en/21-auto-uit-thuisbatterij.webp" width="95%" alt="Car from home battery (experiment)"></p>
 
-**Alternate batteries.** This is an experiment, so it is off by default. As few batteries as possible work at the same time; this switch only decides which battery goes first: per day or per week. When discharging, the turns go only between batteries of the same power; the lowest power goes first.
+**Alternate batteries.** This is an experiment, so it is off by default. As few batteries as possible work at the same time; this switch only decides which battery goes first. With **Per half hour** Pro looks at the charge every half hour: when discharging, the fullest goes first; when charging, the emptiest. Choose this if you have many small batteries that do not run empty equally fast. With **Per day** and **Per week** they take turns. When discharging, the turns go only between batteries of the same power; the lowest power goes first.
 
 Something cannot work in your home yet? Then one line says what it needs: Car from home battery works when Pro knows when the car charges (with a charger sensor or with EV-Control Pro), Alternate batteries with two or more batteries.
 
@@ -255,7 +256,7 @@ This line is above the tiles. Tap it and you see per part green, orange or red w
 
 **You see:** the quarter-hour power, the monthly peak and the limit Pro tries to stay under. The button is only there when Flanders is on.
 
-**You do:** switch the capacity tariff on in Settings, Grid connection. Your own limit and the tariff per kW are there under More.
+**You do:** open Settings, choose the **Grid connection** tile and switch the capacity tariff on. Open **More** there for your own limit and the tariff per kW.
 
 ## Capacity
 

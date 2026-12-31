@@ -6,7 +6,7 @@
 
 *English: [README.md](README.md) · Deutsch: [README.de.md](README.de.md)*
 
-*Versie 1.2.1*
+*Versie 1.2.2*
 
 Batterijplan Pro stuurt je thuisbatterij. Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt rekening met je huisverbruik en de zonverwachting, en stuurt het plan zo nodig per kwartier bij. Daarnaast leert hij voortdurend je huisverbruik en de Nul-op-de-Meter-regeling op de P1-meter.
 
@@ -55,6 +55,36 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 
 <p align="center"><img src="docs/screenshots/nl/14-meters.webp" width="48%" alt="Meters"> <img src="docs/screenshots/nl/11-opbrengst.webp" width="48%" alt="Opbrengst"> <img src="docs/screenshots/nl/12-advies.webp" width="48%" alt="Advies"> <img src="docs/screenshots/nl/03-standaard.webp" width="48%" alt="Contract en prijzen"> <img src="docs/screenshots/nl/07-batterijprofielen.webp" width="48%" alt="Instellingen, model en versie per batterij"> <img src="docs/screenshots/nl/13-capaciteit.webp" width="48%" alt="Capaciteit"></p>
 
+## Nieuw in 1.2.2
+
+### Nieuw
+
+- Verandert iets anders je batterij, bijvoorbeeld een vermogen dat je per ongeluk verschuift? Dan stopt Pro met sturen, zegt wat er gebeurde en vraagt na 10 rustige minuten of hij weer mag. Je antwoordt op je telefoon of op het overzicht.
+- **Batterijen afwisselen** kan nu ook per half uur. Dan gaat bij ontladen de volste batterij voor en bij laden de leegste. Handig als je veel kleine batterijen hebt.
+- Heb je zelf een batterij toegevoegd die Pro ook zelf herkent? Dan staat daar de knop **Laat Pro hem herkennen**. Je laagste en hoogste lading blijven staan, en Pro vraagt eerst of hij mag sturen.
+- EcoFlow STREAM heeft een eigen profiel, naast PowerOcean.
+
+### Veranderd
+
+- Heb je twee batterijen, dan staan ze in het venster Batterijen naast elkaar als er plaats is. Op je telefoon zijn de tijden bij de strook nu goed leesbaar.
+- De onderhoudslading is een volledige ronde: eerst leeg tot het laagste niveau, dan vol tot 100 %, op het moment dat je het minst kost. Heb je meer batterijen, dan gaan ze om de beurt en werken de andere gewoon door.
+- Stuurt Pro even niet, dan zie je op het overzicht waarom. Bijvoorbeeld: "Batterij 1 staat nog op gedwongen laden." Je leest er ook wat je kunt doen of wanneer Pro weer begint.
+- Minder meldingen, en wat je krijgt klopt: na een herstart is Pro een kwartier stil, en lukt een opdracht niet, dan probeert Pro het eerst drie keer. Lukt het echt niet, dan lees je waarom.
+- Op je telefoon staan de knoppen bovenaan het overzicht nu naast elkaar.
+- Bij een stroomuitval zegt Pro dat de batterijen op noodstroom draaien, als je batterij dat doorgeeft.
+- Victron: Pro herhaalt zijn opdracht elke 5 seconden, zodat de batterij hem blijft volgen.
+- Pro gebruikt elke batterij nu tot de laagste lading die je instelt. De extra 1 % is weg.
+- Is je Marstek gekoppeld via de API van Marstek? Dan raadt Pro sturen op die manier af, omdat een laadopdracht kan wegvallen. Sturen blijft mogelijk.
+
+### Opgelost
+
+- Je kreeg soms de melding **Batterij volgt Pro niet** terwijl alles goed ging.
+- Heb je zonnepanelen en een vast contract, dan werd de onderhoudslading soms steeds een dag uitgesteld. Nu gaat hij wel door.
+- Stelde je zelf een vermogen in, dan kon de batterij zo blijven staan en begon Pro nooit meer. Dat is opgelost.
+- Het verlies in je omvormer telde mee als verbruik van je huis. Pro laat het nu weg als het dat verlies kent.
+- Bij Zonneplan leest Pro nu de kwartierprijzen als de integratie die aanbiedt.
+- Noemt de naam van je Marstek het model niet? Dan kun je nu zelf model en versie kiezen.
+
 ## Nieuw in 1.2.1
 
 ### Veranderd
@@ -89,7 +119,7 @@ De uitleg per scherm staat in [02 · Het scherm](docs/02-screen.nl.md).
 - **Terug naar standaard** bij de belastingen volgt weer de tabel van jouw land. Eerder werd de energiebelasting 0 en de btw 21 %. Gebruikte je die knop, tik er dan nog een keer op.
 - Een iPhone zoomt niet meer in als je in een veld typt, en Terug en het kruisje blijven in beeld, onder de klok.
 
-Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de release notes van [1.2.1](docs/release-notes-1.2.1.md) en [1.2.0](docs/release-notes-1.2.0.md) (Engels).
+Alle wijzigingen staan in de [CHANGELOG](CHANGELOG.md) en de release notes van [1.2.2](docs/release-notes-1.2.2.md), [1.2.1](docs/release-notes-1.2.1.md) en [1.2.0](docs/release-notes-1.2.0.md) (Engels).
 
 ## Installatie
 

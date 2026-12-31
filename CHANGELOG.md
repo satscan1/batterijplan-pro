@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.2.2 — 01-01-2027
+
+### New
+
+- A battery you added yourself, while Pro recognises it and can steer it, shows the button "Let Pro recognise it" in Settings, under the Batteries tile, and in "Check my installation" (administrators only). The lowest and highest charge, your own maximums and what Pro learned stay; Pro asks again whether it may steer.
+- EcoFlow STREAM has a profile of its own, next to PowerOcean.
+- When something else changes a battery, Pro stops steering and says what changed: on the overview and on your phone. After 10 quiet minutes it asks whether it may steer again, with Yes and No. New type of notification "Steering stopped", on by default.
+- "Alternate batteries", which you find in Settings under the Experiments tile, has a third choice, "Per half hour", first in the list: every half hour the fullest battery goes first when discharging and the emptiest when charging, so they stay about equally full. "Per day" stays the default.
+- Pro shares more with your other SatScan apps, for example what the batteries did in the last 24 hours and how full they are now. This only happens when "Connect to EMS" is on, and the other apps can only read it.
+- Also shared then: the outcome of "Check my installation", the figures of the report, and what the windows Capacity and Advice show.
+- The shared plan also says in which quarters Pro steers differently from Zero Grid. With an open notification Pro also shares the cause, if Pro is certain of it.
+- With Connect to EMS on, Pro now also shares who feeds whom at this moment and how long the battery still lasts or takes to fill.
+- When you add a battery yourself, you can choose one number for the charging power and another for the discharging power. If your battery has one number for both, choose the same one twice.
+- The button row now also has "Report something" (administrators only) and "Discord". Both are still in the window Report too.
+
+### Changed
+
+- The maintenance charge is a full round: first empty to the lowest level, then to 100 %, at the lowest cost for both together. Emptying goes to the house first and the rest to the grid, normally within 12 hours; without feed-in only to the house, for 24 hours at most. The minimum reserve and the highest level do not apply during the round.
+- Two or more batteries do the round one at a time; the others keep working as usual.
+- With peak shaving the reserve for peaks stays available; if other batteries cannot hold it, the battery is only charged full.
+- Victron: while Pro steers, it repeats the last command every 5 seconds.
+- Notifications: "kinds of notifications" is now "types of notifications".
+- The window Batteries shows two batteries next to each other when there is room. The strip with the last 5 or 30 minutes has the same height and letters everywhere, also on a phone.
+- When Pro does not steer for a while, the overview and the report show why. For example: "Battery 1 is still set to forced charging." They also say what you can do or when Pro starts again.
+- After a restart Pro sends no messages about problems for 15 minutes, except when something else starts to steer.
+- When a command does not work, Pro first tries three times in 5 minutes. Only then you get a message, with the reason. If Steer is on and no battery is steered, you always hear why. You also hear it when the control of one of several batteries drops out, but not when you switched that battery off yourself.
+- A message comes only when a problem lasts: the grid meter 5 minutes, the charger 10 minutes, no prices for today 45 minutes. The batteries still go to standby at once without a grid meter.
+- A power cut has its own message, when the battery tells Pro that it runs on emergency power.
+- A day with a maintenance charge does not count for the message "dearer than Zero Grid".
+- On a phone the buttons at the top of the overview stand next to each other.
+- A new installation no longer starts at 800 W per battery. Pro uses the power that the current setting of your battery allows. If you already have 800 W, it stays that way.
+- GoodWe: if your integration can set the power of the battery, Pro now steers in watts. If it can only charge and discharge at a fixed speed, Pro does that. If it can do neither, Pro says so and only reads the battery.
+- Sessy: when Pro takes over it sets "Power Strategy" to "api", and afterwards it puts your own strategy back. You no longer have to choose whether plus is charging or discharging.
+- Two batteries that use the same control no longer get two different commands. Pro steers one of them and says which one. You cannot add a second battery with the same control.
+- If plus and minus are swapped on a battery of which Pro knows the direction, for example Zendure, Sessy or Sungrow, Pro does not steer it. One tap on "Correct the direction" solves it.
+- Sungrow: Pro now knows whether plus is charging or discharging. You no longer have to choose it.
+- EcoFlow PowerOcean: Pro reads this battery and calculates with it, but does not steer it.
+- If Pro cannot see the power of a battery, it does not steer that battery and says why. If the integration keeps the power sensor switched off, you switch it on with one tap.
+- The window Capacity now says over how many days the ideal capacity is calculated.
+- Pro now advises against steering a Marstek through the Marstek API, because a charging command can drop. Steering stays possible. If Pro also finds a Marstek through Modbus TCP, it asks whether it is the same battery.
+- Sharing with the other SatScan apps is quieter: a change is shared at once, and when nothing changes Pro repeats its values every five minutes.
+- The shared benefit is now the same amount as in the window Earnings, also when it is below zero.
+- Pro now discharges every battery down to its set lowest charge, plus your reserve and safety margin. The extra 1 % is gone. A battery that delivers nothing just above that level counts as empty until it has been charged again.
+- Sessy: when your energy supplier takes over the battery for a while, Pro waits and goes on by itself afterwards. Your other batteries keep working.
+
+### Fixed
+
+- If you have solar panels and a fixed contract, the maintenance charge was sometimes put off by a day again and again. Now it goes ahead.
+- The briefing shows the maintenance charge and the lines about your own price sensors.
+- You sometimes got the message "Battery does not follow Pro" while everything was fine. A full, empty or cold battery no longer gives this message either.
+- After you set a power yourself, a battery could stay on forced charging or discharging and Pro never started again. Answer Yes to Pro's question, or switch Steer off and on again, and Pro takes the battery over. When Pro lets go later, the old command does not come back.
+- On an iPhone, a tap next to a window of the Settings tiles closes it again.
+- "Open on GitHub" in Report something did nothing when an emoji was exactly at the cut-off of the title.
+- When feeding in or charging from the grid ended, another battery could start charging or discharging for a moment. Pro now takes into account what the stopping battery is still doing.
+- "Latest message" showed the problem even when the message said it was solved. Now it says, for example, "battery follows Pro again".
+- Anker: after discharging stopped, Pro could show "steering blocked" while nothing else was steering. Pro now keeps steering. Were you blocked by this? After the update Pro goes on by itself.
+- Fox ESS: Pro now reads the power of the battery and can charge, discharge and hold it. When Pro stops steering, the inverter regulates itself again.
+- Sungrow: Pro said it was steering, but without a choice for the direction it never charged or discharged the battery. Now it does.
+- Homevolt: Pro can now charge, discharge and hold the battery. When Pro stops, it no longer clears your own power limit.
+- When you or another app changes a control of the battery, Pro responds right away. Before, this could take up to 10 seconds.
+- Pro charges each battery to its own highest level. Before, charging stopped for all batteries as soon as they were almost full together.
+- With Zonneplan, Pro now reads the quarter-hourly prices when the integration offers them, instead of the hourly prices.
+- After a restart the report shows the measured hours right away, not only once Pro has started to steer.
+- In the chart the yellow line of Zero Grid started at the wrong charge at Now, so it dropped straight down. The amounts were right.
+- The home battery line in the Zero Grid chart now shows the power at the grid side of the inverter, the same as the power flow above it.
+- With Connect to EMS on, the shared benefit of today no longer counts as a fault just after midnight.
+- A Marstek whose name does not say the model now also offers "Model and version". Pro recognises a Venus E by the capacity the battery reports or by its model code.
+- Inverter losses no longer count as house use when Pro knows them: from a sensor of the battery, or because Pro learned them. The use Pro already stored is corrected once.
+- While charging, the "Battery remaining" tile now shows how much still fits. Before, it showed what was already stored, next to "full in".
+- The window Today now follows your language. Before, it was always in Dutch when no language was set for the card.
+
 ## 1.2.1 — 23-12-2026
 
 ### Changed

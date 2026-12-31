@@ -17,7 +17,7 @@ Pro looks as far ahead as the prices are known, with your expected house use and
 3. **Does feeding in pay?** Your house comes first. Pro only sells the kWh that bring more than keeping them, after the loss, the 2 cents and the wear if you let that count.
 4. **Does the plan bring more than Zero Grid alone?** If not, Pro does Zero Grid. The difference in euros is in the briefing.
 
-In the chart every action has a colour: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge. If you do not want something, switch it off under Settings, Control and rules.
+In the chart every action has a colour: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge. The chart only colours the moments when Pro does something other than Zero Grid. Green then means extra discharging for your house. No colour means that Pro follows Zero Grid. If you do not want something, switch it off in Settings, under the **Control and rules** tile.
 
 ## Why does Pro sometimes sell almost the whole battery?
 
@@ -42,15 +42,15 @@ Charging or discharging on price only pays when something is left. Pro works out
 - a fixed 2 cents per kWh;
 - the amount for wear that you fill in yourself, if you let wear count. When Pro uses the measured values of Battery Capacity Pro, the wear counts in another way (see [below](#include-wear)).
 
-You see the values of now under Settings, Control and rules, Pro does this itself, **Price difference to discharge**. That line is only for reading.
+Do you want to see the values of now? Open Settings, choose the **Control and rules** tile and open **Pro does this itself** there. They are at **Price difference to discharge**. That line is only for reading.
 
 In older versions you could fill in a price difference yourself, or let Pro learn it. It no longer takes part in the calculation, so it is no longer on the screen. The two entities `number.batterijplan_pro_prijsverschil` and `switch.batterijplan_pro_prijsverschil_auto` stay in Home Assistant, so that your own automations give no error. They have no effect.
 
 ## Include wear
 
-Off by default: only the efficiency and the 2 cents count. With the switch on (Settings, Batteries, More, **Include wear**) there are two ways:
+Off by default: only the efficiency and the 2 cents count. With **Include wear** on (open Settings, choose the **Batteries** tile and open **More** there) there are two ways:
 
-- **With Battery Capacity Pro and Connect to the EMS on**, Pro uses the measured values of that app: the cycles and the age of every battery. Pro then keeps the plan within the cycle budget of the warranty. The smallest gains drop first; power for your house is never limited. Fill in the purchase date of every battery in that app.
+- **With Battery Capacity Pro and Connect to EMS on**, Pro uses the measured values of that app: the cycles and the age of every battery. Pro then keeps the plan within the cycle budget of the warranty. The smallest gains drop first; power for your house is never limited. Fill in the purchase date of every battery in that app.
 - **Without those values** you fill in the **amount per kWh** yourself, in cents. Default 0. Pro adds that amount to the 2 cents.
 
 The sum for that amount: purchase price / warranty cycles / capacity in kWh. Example: € 1500 / 6000 / 5.12 kWh = about 5 cents. Pro does not calculate this itself.
@@ -59,19 +59,19 @@ The sum for that amount: purchase price / warranty cycles / capacity in kWh. Exa
 
 - You can use batteries of different brands side by side. Pro knows the power and limits of each battery.
 - At low demand one battery works. As the demand grows, more batteries join.
-- When discharging, the battery with the lowest maximum power goes first and a bigger one joins when the demand is higher. The turns per day or per week go only between batteries of the same power. When charging, the turns stay as they are.
+- When discharging, the battery with the lowest maximum power goes first and a bigger one joins when the demand is higher. The turns go only between batteries of the same power. When charging, the turns stay as they are.
 - If a battery gives less than Pro asks (cold, nearly empty or nearly full), the next one joins. Pro counts with that lower power for a few minutes only and then tries again, one battery at a time. For a slow battery Pro first waits its learned reaction time.
-- Which battery goes first changes per day or per week if you switch that on (Settings, Experiments, **Alternate batteries**).
-- A battery with a temperature sensor that gets warmer than **Too warm from** (Settings, Batteries, More; standard 35 °C) is relieved: the others take over its work, until it is below that limit minus 5 degrees. At least 30 minutes between two changes. Pro never delivers less because of this.
+- Which battery goes first changes per half hour, per day or per week if you switch on **Alternate batteries** (in Settings, under the **Experiments** tile). Per half hour goes by the charge: when discharging, the fullest first; when charging, the emptiest. That keeps them about equally full and you keep enough power for longer. A battery that is already working is only relieved at a difference of at least 5 percentage points, with at least 10 minutes between two changes.
+- A battery with a temperature sensor that gets warmer than **Too warm from** (standard 35 °C; open Settings, choose the **Batteries** tile and open **More** there) is relieved: the others take over its work, until it is below that limit minus 5 degrees. At least 30 minutes between two changes. Pro never delivers less because of this.
 - While Pro steers a battery, Pro keeps its control mode on, also when the battery rests or holds. Otherwise the battery would follow its own mode or a CT instead of Pro.
 - If Pro knows the cycles of all batteries and they can deliver the same power, the battery with the fewest cycles goes first more often.
 - Every battery stops at its own lowest and highest charge level; the others go on.
-- Per battery you choose whether Pro may steer it (Settings, Batteries).
+- Per battery you choose whether Pro may steer it (in Settings, under the **Batteries** tile).
 - On the screen Meters the drawing lists four batteries and counts the rest.
 
 ## Which batteries
 
-Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS (also the brands that sell the same inverter under their own name), Solis, Sigenergy SigenStor and Victron GX. GoodWe is steered in a limited way, by its operation mode only: charging and discharging at a fixed speed, the power cannot be set. Batteries of the integration that serves many brands (for example Voltdeer, Sunpura, Lunergy, AEG Solarcube and TSUN) are recognised too, each device as its own battery. Pro steers each battery only after your confirmation.
+Pro steers every battery whose integration has control entities: Marstek, Zendure SolarFlow, Anker SOLIX (official integration), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS if your integration has the choice “Force Charge Mode” (also for the brands that sell the same inverter under their own name), Sigenergy SigenStor and Victron GX. Pro only reads EcoFlow PowerOcean. Pro does not recognise a Solis by itself: you add it yourself, and then Pro can steer it. With Homevolt the power sensor is off at first; Pro asks you to switch it on. With GoodWe it depends on your integration. If the integration can set the power, Pro steers in watts. If it can only charge and discharge at a fixed speed, Pro steers in a limited way. If it can do neither, Pro only reads the battery. If there is a lot of sun while the battery is discharging, the inverter may limit your solar panels for a while. Batteries of the integration that serves many brands (for example Voltdeer, Sunpura, Lunergy, AEG Solarcube and TSUN) are recognised too, each device as its own battery. Pro steers each battery only after your confirmation.
 
 **Pro steers a Marstek along three routes:**
 
@@ -79,13 +79,15 @@ Pro steers every battery whose integration has control entities: Marstek, Zendur
 - through an **ESP32 board** (RS485);
 - through **MQTT**.
 
-**Read only:** a battery your supplier steers and a battery whose integration cannot set a power. The window Batteries and Settings, Batteries then say that steering is not possible yet and why; you cannot switch steering on there. In a stack of batteries only the master can be steered.
+We advise against steering through the **Marstek API**: it is not stable and the battery can drop a charging command after a short time. It is still possible, after your confirmation. Better move to Modbus TCP; the steps are in chapter 05, under **My Marstek is connected through the Marstek API**.
+
+**Read only:** a battery your supplier steers and a battery whose integration cannot set a power. The window Batteries and the **Batteries** tile in Settings then say that steering is not possible yet and why; you cannot switch steering on there. In a stack of batteries only the master can be steered.
 
 **Pro steers the batteries of that many-brands integration** with a power set point (plus is charging, minus is discharging, 0 is rest). Pro keeps your work mode (for example the AI mode or Manual) before its first command and puts back exactly that one when it hands the battery back. Pro never keeps a mode it caused itself: with nothing kept it chooses none.
 
 **A battery Pro does not know:** Pro reads all entities of the same device, anonymously (no names, no ids), and proposes the set point and the work mode. You only confirm; Pro never steers without your confirmation. The list also goes into "Report new device" and into the report.
 
-When control entities are switched off in the integration, Pro names the ones to switch on, with the button **Switch on** under Settings, Batteries. With Sigenergy the integration must not be set to read only.
+When control entities are switched off in the integration, Pro names the ones to switch on, with the button **Switch on** in Settings, under the **Batteries** tile. With Sigenergy the integration must not be set to read only.
 
 ## Why is Pro in Shadow?
 
@@ -97,7 +99,7 @@ Pro can also be in Shadow after something else took over: set the switch to Stee
 
 Pro adjusts at the pace of the slowest of three: your meter, the measured reaction time of your battery, and the fastest pace that is known to be safe for your make. So Pro never writes to a battery more often than is good for it. Several batteries of different makes work together at the pace of the slowest one. Until the reaction time is measured, Pro starts at a calm pace, and with some makes it stays at every 30 seconds or every minute. A battery that only accepts a work mode is adjusted once per quarter of an hour.
 
-If the regulation swings, or if the connection keeps falling away, Pro chooses a calmer pace by itself until it has a good measurement again. A stop always goes at once. When you go over your limit for import, feed-in or a phase, Pro adjusts some brands faster than at the normal pace. Settings, Batteries, **How Pro steers it** shows the pace of your own battery, and whether its reaction time is measured or estimated.
+If the regulation swings, or if the connection keeps falling away, Pro chooses a calmer pace by itself until it has a good measurement again. A stop always goes at once. When you go over your limit for import, feed-in or a phase, Pro adjusts some brands faster than at the normal pace. Open Settings and choose the **Batteries** tile. **How Pro steers it** shows the pace of your own battery, and whether its reaction time is measured or estimated.
 
 ## What does "Learning" mean?
 
@@ -116,7 +118,7 @@ Yes. Without a battery Pro counts the battery as 0 W: your house use is then the
 
 ## Safety
 
-- Pro does not steer while something else controls the battery, and steps back when something else takes over. After 30 quiet minutes it starts again by itself, at most once a day.
+- Pro does not steer while something else controls the battery, and stops steering when something else takes over. After 30 quiet minutes it starts again by itself, at most once a day.
 - A battery with a missing or impossible value is stopped after 10 seconds; the others keep regulating.
 - When Home Assistant stops, on a reload or back to Shadow, Pro hands the batteries back. The same happens when you stop Pro steering a battery. Pro then puts back the work mode and limits that applied before its first command; if it has not kept them, it only stops its own running command. A battery that Pro steers with a power command for a limited time gets back the operating mode from before the first command; if Pro has not kept it, it chooses none and the command ends by itself within 5 minutes. A battery that something else has taken over is left alone.
 - Pro is software. It does not replace the protection of your installation. You remain responsible for the right settings and a safe installation.
@@ -128,14 +130,14 @@ Pro guards your main fuse per phase, when your smart meter measures each phase (
 - Per phase the room is: main fuse × 230 V, minus what the house uses on that phase. The highest load of the last 10 seconds counts.
 - Batteries on the same phase share that room according to their power. Without a measurement Pro sets no limit.
 - A heat pump or charger counts by itself, because it is in the reading of the smart meter.
-- You set the main fuse under Settings, Grid connection. If you choose nothing, Pro counts with 25 A.
+- You set the main fuse in Settings, under the **Grid connection** tile. If you choose nothing, Pro counts with 25 A.
 
-**On which phase is your battery?** Choose 1, 2 or 3 under Settings, Grid connection, More, **Which phase each battery is on**, or leave **Don't know**. Then Pro does a short test step itself: while it steers, the house is quiet and the charge is between 20 and 80 %, that battery charges 600 W more for 30 seconds and then discharges 600 W more for 30 seconds (2 minutes together with the pauses). Pro sees which phase moves along. Without a clear result it tries again after 10 minutes, at most 6 times a day. A broken-off test step does not count. As long as the phase is unknown, Pro counts with the busiest phase and only holds back.
+**On which phase is your battery?** Open Settings, choose the **Grid connection** tile and open **More** there. At **Which phase each battery is on**, choose phase 1, 2 or 3, or leave **Don't know**. Then Pro does a short test step itself: while it steers, the house is quiet and the charge is between 20 and 80 %, that battery charges 600 W more for 30 seconds and then discharges 600 W more for 30 seconds (2 minutes together with the pauses). Pro sees which phase moves along. Without a clear result it tries again after 10 minutes, at most 6 times a day. A broken-off test step does not count. As long as the phase is unknown, Pro counts with the busiest phase and only holds back.
 
 **Active relief.** When a phase goes above 95 % of the main fuse, the batteries on that phase first stop charging and then discharge as much as needed. With too much feed-in it is the other way round. This goes before the plan and before the rule for a charging car, and only works for batteries whose phase is known.
 
 **Your installation is plan A, Pro is plan B.** Connect batteries to their own circuit, or set the allowed power on a shared circuit. You do that in the app of the manufacturer.
 
-**The solar forecast.** Pro looks for it by itself, in this order: the sensor you chose (Settings, Meter and solar), then a solar forecast Pro recognises by its sensors, then the solar forecast of the energy dashboard of Home Assistant. So Pro finds the usual solar forecasts by itself.
+**The solar forecast.** Pro looks for it by itself, in this order: the sensor you chose (in Settings, under the **Meter and solar** tile), then a solar forecast Pro recognises by its sensors, then the solar forecast of the energy dashboard of Home Assistant. So Pro finds the usual solar forecasts by itself.
 
 Next: [04 · Maintenance and updating](04-maintenance.md)

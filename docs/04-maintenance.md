@@ -9,7 +9,7 @@
 
 ## Maintenance charge
 
-A battery is best off when it now and then goes completely full. Under Settings, Batteries, More, **Maintenance charge** you choose: off (standard) or every 1, 2, 3 or 4 weeks. If the battery was not at 100 % during that time, Pro plans one full charge. Pro picks the cheapest moment for this: with the sun, from the grid, or both. It takes into account what your house needs itself. When the battery was last full comes from Pro itself, or from Battery Capacity Pro when that is there. The briefing says when the charge is planned.
+Going completely empty and then completely full now and then is good for your battery: the cells stay balanced and it knows better how full it is. Open Settings, choose the **Batteries** tile and open **More** there. At **Maintenance charge** you choose: off (standard) or every 1, 2, 3 or 4 weeks. If that did not happen by itself in that time, Pro does one round. First the battery runs down to its lowest level, usually within 12 hours. The power goes to your house first and the rest to the grid, at the moment that pays the most. If Pro may not feed in, the power only goes to your house and it takes 24 hours at most. Then Pro charges it to 100 % at the cheapest moment: with the sun, from the grid, or both. The minimum reserve and the highest level do not apply during the round. With peak shaving there is always enough reserve for your peaks. If other batteries cannot hold that reserve, Pro only charges the battery full. If completely empty does not work, for example because of a lot of sun, it goes as low as it can. If you have more batteries, they do the round one at a time; the others keep working as usual. If a lower upper limit is set in the battery itself, Pro does not change it. The briefing says when the round is planned and which step is running.
 
 ## Updating
 
@@ -25,11 +25,13 @@ After a restart Pro remembers Shadow or Steer. In Steer it waits until Home Assi
 
 ## Back-up
 
-Under Settings, System you save the settings of Pro and put them back. You also see there when the last back-up was made. Before restoring, Pro shows what changes and first stores a copy of your settings of that moment. A back-up never changes what Pro may steer.
+In Settings, under the **System** tile, you save the settings of Pro and put them back. You also see there when the last back-up was made. Before restoring, Pro shows what changes and first stores a copy of your settings of that moment. A back-up never changes what Pro may steer.
 
 ## Adding or removing a battery
 
-Restart Home Assistant. Then check the values under Settings, Batteries and confirm whether Pro may steer the battery. You take a battery away or add one yourself there under More, **Add or take away batteries**.
+Restart Home Assistant. Then open Settings, choose the **Batteries** tile, check the values and confirm whether Pro may steer the battery. You take a battery away or add one yourself there too: open **More** and choose **Add or take away batteries**.
+
+Did you add a battery yourself and does Pro recognise it too? Then that battery has the button **Let Pro recognise it**. Your lowest and highest charge stay. After that Pro asks whether it may steer the battery.
 
 ## Removing Pro
 
