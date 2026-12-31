@@ -118,6 +118,53 @@ De melding “Besparing onder Nul op de Meter” telt de waarde van de lading di
 
 In versie 1.0.0 zat ook een rekenfout: Pro begon elke dag opnieuw bij de echte lading van de batterij. Een verschil tussen het eind van de ene dag en het begin van de volgende telde daardoor nergens mee. Dit is opgelost in 1.0.1: de berekening loopt door van dag tot dag, en na de update worden alle dagen eenmalig opnieuw berekend.
 
+## Waarom reageert mijn batterij pas na 10 seconden?
+
+Staat er bij je batterij een reactietijd van ongeveer 10 seconden, dan ligt dat meestal niet aan je P1-meter. Het getal zegt hoe lang het duurt voordat Pro ziet dat de batterij een nieuwe opdracht uitvoert. Pro wacht daarop voordat het opnieuw bijstuurt, anders gaat het regelen schommelen.
+
+Vaak komt het door de integratie van je batterij: die leest het vermogen maar eens in de zoveel seconden uit. Bij Marstek Venus Modbus is dat standaard eens per 10 seconden, om je netwerk niet te zwaar te belasten. Om mee te sturen mag het sneller:
+
+1. Ga in Home Assistant naar **Instellingen > Apparaten en diensten > Marstek Venus Modbus** en kies **Configureren**.
+2. Kies **Polling-intervallen**.
+3. Zet **High-prioriteit interval** van 10 op 5 seconden.
+
+Lager dan 5 heeft weinig zin, want sneller stuurt Pro deze batterij niet bij. In Pro hoef je niets te veranderen: Pro meet de reactietijd zelf opnieuw. Het getal zakt pas na een aantal nieuwe metingen, dus niet meteen. Krijg je daarna meldingen dat de verbinding wegvalt, zet het dan terug op 10.
+
+## Salderen is gestopt. Wat krijg ik nog terug, en wat doet Pro daarmee?
+
+Tot en met 31 december 2026 kreeg je met salderen voor je teruggeleverde stroom ongeveer evenveel terug als je betaalde, tot je eigen verbruik. Vanaf 1 januari 2027 krijg je de energiebelasting niet meer terug. Zelf gebruiken levert daardoor bijna altijd meer op dan terugleveren.
+
+**Voorbeeld: Zonneplan, dynamisch contract.** Je krijgt de kale marktprijs, zonder btw en energiebelasting. Tussen zonsopkomst en zonsondergang komt daar 1,65 cent bij, en 10 procent over het totaal. Dat geldt ook als het bewolkt is.
+
+| Je betaalt per kWh | Je krijgt overdag | Je krijgt in het donker |
+|---|---|---|
+| 16,7 ct | 5,5 ct | 3,3 ct |
+| 25,0 ct | 13,0 ct | 10,2 ct |
+| 28,7 ct | 16,4 ct | 13,3 ct |
+| 57,7 ct | 42,8 ct | 37,2 ct |
+
+De extra vergoeding overdag geldt tot 7.500 kWh per jaar, en alleen als de marktprijs plus 1,65 cent boven nul ligt. Heb je een andere leverancier, dan gelden andere bedragen. Pro rekent met het contract dat je hebt ingevuld.
+
+### Wat doet Pro?
+
+In deze voorbeelden gaat bij laden en ontladen samen 20 procent verloren. Pro rekent met het rendement van je eigen batterij. Een kWh uit de batterij moet daarnaast minstens 2 cent voordeel geven.
+
+**1. De zon schijnt en je houdt stroom over: Pro bewaart die.**
+Terugleveren geeft 5,5 cent per kWh. Bewaar je die kWh, dan houd je na het verlies 0,8 kWh over voor de avond. Bij een avondprijs van 28,7 cent bespaart dat 23 cent. Pas als de batterij vol is, gaat de rest naar het net.
+
+**2. Een gewone avond: Pro gebruikt de batterij voor je huis.**
+Zelf gebruiken bespaart 28,7 cent per kWh en terugleveren geeft 13,3 cent. Pro levert dus niet terug uit de batterij en bewaart wat over is voor later. Met salderen kon verkopen op zo'n avond nog wel lonen.
+
+**3. Een nacht zonder zon in het vooruitzicht: Pro laadt goedkoop bij voor je eigen verbruik.**
+Je laadt voor 16,7 cent. Met het verlies kost een kWh uit de batterij 20,9 cent, en met de 2 cent erbij 22,9 cent. Kost stroom overdag of 's avonds 28,7 cent, dan loont het. Kost de nachtstroom 25 cent, dan kom je met het verlies al op 31,3 cent en laadt Pro niet bij.
+
+**4. Een uitzonderlijk dure avond: Pro levert soms toch terug.**
+Stroom kost 57,7 cent en terugleveren geeft in het donker 37,2 cent. Eerst krijgt je huis stroom uit de batterij. Is er meer over dan je huis in die dure uren nodig heeft, dan vergelijkt Pro: verkopen geeft 37,2 cent, bewaren voor na de piek bespaart 32,7 cent. Verkopen is dan beter.
+
+### Moet ik iets instellen?
+
+Bij Zonneplan niet: heb je Zonneplan als leverancier gekozen, dan rekent Pro vanaf 1 januari vanzelf met de nieuwe regels. Bij een andere leverancier kijk je bij **Instellingen > Contract en prijzen** of de terugleverprijs klopt met je contract. Kreeg je een melding dat je leveranciersprofiel verandert, tik dan daar onder **Klopt er iets niet?** op **Opnieuw toepassen**. Let op: dat zet ook de waarden terug die je zelf hebt aangepast.
+
 ## Melden
 
 Kom je er niet uit? Meld het vanuit Pro zelf: **Rapport**, **Iets melden**. Dan stuurt Pro de gegevens mee waarmee een probleem snel te vinden is.
