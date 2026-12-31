@@ -1,4 +1,4 @@
-"""Alleen wegschrijven wat veranderd is .
+"""Alleen wegschrijven wat veranderd is (no Home Assistant imports).
 
 Home Assistant schrijft een bestand in ``.storage`` elke keer opnieuw volledig als er een uitgestelde opslag is aangemeld, ook als de inhoud gelijk is aan wat al op schijf
 staat. ``Saver`` bewaart per bestand een vingerafdruk van de laatste inhoud die aan de Store is gegeven en meldt alleen opnieuw aan als de inhoud echt anders is. De vingerafdruk

@@ -1,8 +1,8 @@
-"""Instellingen in tegelvorm, en het venster Rapport en de knoppenrij daarbij : dezelfde opbouw voor het proefbord en het echte scherm (no Home Assistant imports).
+"""Instellingen in tegelvorm, en het venster Rapport en de knoppenrij daarbij: dezelfde opbouw voor het voorbeeldbord en het echte scherm (no Home Assistant imports).
 
-Eerst stond dit als script op het proefbord (``batterijplan_pro_docs/proefbord/maak_tegels_instellingen.py``); nu staat het hier, zodat het echte scherm (``dashboard.build``) en het proefbord
-(dat script, een dunne aanroep van dit bestand) uit een en dezelfde code komen. Sinds 21-11-2026 hebben het proefbord en het echte scherm dezelfde tegels (Contractmodel, Batterijprofielen en Meldingen ook);
-het enige verschil is de Simulatie in de tekst en de kaart van Batterijprofielen, die alleen op het proefbord staat.
+Het staat hier, zodat het echte scherm (``dashboard.build``) en het voorbeeldbord
+uit een en dezelfde code komen. Sinds 21-11-2026 hebben het voorbeeldbord en het echte scherm dezelfde tegels (Contractmodel, Batterijprofielen en Meldingen ook);
+het enige verschil is de Simulatie in de tekst en de kaart van Batterijprofielen, die alleen op het voorbeeldbord staat.
 
 De instellingen zelf komen uit ``dashboard.build('nl')`` (het echte scherm); alleen de vorm is anders:
   Basis     = kaarten met de instellingen direct erin (Contract, Vlaanderen)
@@ -34,7 +34,7 @@ except ImportError:  # pragma: no cover
 OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt1', 'name': 'Batterij 1 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt1', 'name': 'Batterij 1 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt1', 'name': 'Batterij 1 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt1', 'name': 'Batterij 1 – In gebruik'}, {'entity': 'sensor.batterijplan_pro_temperatuur_mt1', 'name': 'Batterij 1 – Celtemperatuur'}, {'type': 'section', 'name': 'Batterij 2'}, {'entity': 'sensor.batterijplan_pro_bruikbaar_mt2', 'name': 'Batterij 2 – Bruikbare capaciteit'}, {'entity': 'sensor.batterijplan_pro_eenheid_mt2', 'name': 'Batterij 2 – Pro laat hem nu doen'}, {'entity': 'sensor.batterijplan_pro_slijtage_mt2', 'name': 'Batterij 2 – Slijtage (30 dagen)'}, {'entity': 'sensor.batterijplan_pro_grenzen_mt2', 'name': 'Batterij 2 – In gebruik'}, {'entity': 'sensor.batterijplan_pro_temperatuur_mt2', 'name': 'Batterij 2 – Celtemperatuur'}]  # de rijen per batterij van het oude venster Sensoren (MT1, MT2): de tegel Batterijen
 
 
-TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het proefbord; het echte scherm gebruikt "custom:batterijplanpro-tegels" (zie ECHT_TEGELS)
+TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het voorbeeldbord; het echte scherm gebruikt "custom:batterijplanpro-tegels" (zie ECHT_TEGELS)
 ECHT_TEGELS = "custom:batterijplanpro-tegels"
 KORT = {  # korte naam voor de samenvattingsregel en de waarschuwing (alleen waar de volledige naam te lang is)
     "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor", "text.batterijplan_pro_sensor_warmtepomp": "Warmtepompsensor",
@@ -67,7 +67,7 @@ WISSEL_TEGEL = {"type": "tegel", "naam": "Batterijen afwisselen", "som": "wissel
 
 
 APPARATEN_INFO = ("Per batterij zie je welk type Pro herkent, of Pro hem bedient of alleen meekijkt, en hoe snel hij reageert. Een snelle batterij houdt je meter elke seconde bij nul, een trage alleen gemiddeld over een kwartier. Weet Pro iets niet, dan staat er onbekend. Vul het dan zelf in; Pro verzint nooit een getal. Staat je batterij er niet bij, voeg hem dan toe onder Meer, bij Batterijen toevoegen of weghalen")
-APPARATEN_EXT = ", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd. (klus G, alleen proefbord)"
+APPARATEN_EXT = ", en onder Simulatie bootst Pro batterijen na om te laten zien wat het zou schrijven. In de simulatie wordt nooit iets naar een batterij gestuurd."
 APPARATEN_INFO_PROEF = APPARATEN_INFO + APPARATEN_EXT
 APPARATEN_INFO_ECHT = APPARATEN_INFO + "."  # (21-11-2026) the simulation (imitation batteries) stays on the demo board only
 APPARATEN_TEGEL = {"type": "tegel", "naam": "Batterijprofielen", "som": "apparaten", "element": "apparaten", "info": APPARATEN_INFO_PROEF}
@@ -75,7 +75,7 @@ APPARATEN_TEGEL = {"type": "tegel", "naam": "Batterijprofielen", "som": "apparat
 MELDINGEN_TEGEL = {"type": "tegel", "naam": "Meldingen", "som": "meldingen", "element": "meldingen", "breed": 900,
                    "info": ("Pro stuurt een bericht naar je telefoon als er iets mis is, bijvoorbeeld als een batterij of je stroommeter niet meer antwoordt. Je kunt ook elke dag een korte samenvatting krijgen, op een tijd die jij kiest. Elke soort zet je apart aan of uit.\n\nBij een storing krijg je één bericht, en nog een als het weer goed is. Tik je erop, dan opent het juiste venster. Kies je geen telefoon, dan stuurt Pro niets.")}
 
-EMS_TEGEL = {"type": "tegel", "naam": "Aansluiten op EMS", "som": "ems", "element": "ems",  # koppeling v1.1 stap A : alleen op het proefbord
+EMS_TEGEL = {"type": "tegel", "naam": "Aansluiten op EMS", "som": "ems", "element": "ems",  # gedeelde gegevens tussen SatScan-apps: alleen op het voorbeeldbord
              "info": ("Gebruik je nog een SatScan-app, dan kunnen die app en Pro gegevens delen. Dat heet het EMS. Voorbeeld: Battery Capacity Pro meet hoeveel stroom er echt in je batterij past, en Pro rekent dan met dat getal.\n\nStandaard staat dit uit en werkt Pro helemaal zelfstandig. Vindt Pro zo'n app, dan vraagt Pro één keer of het mag aansluiten. Er worden alleen gegevens gedeeld: die app bedient je batterijen niet. Pro kan met die gegevens wel iets anders kiezen.")}
 
 LAADPAAL_NAAM = "Laadpaal / auto"
@@ -119,7 +119,7 @@ def standaard_teksten(naam, t, naam_nl):
 
 
 def standaard_element(naam_nl, naam, t, rows=None, meldingen_std=None):
-    """de gegevens voor de knop Terug naar standaard in de pop-up van een tegel met een element van zichzelf (Slijtage verdelen, Meldingen): de teksten en wat er teruggezet
+    """(eerst alleen op het voorbeeldbord) de gegevens voor de knop Terug naar standaard in de pop-up van een tegel met een element van zichzelf (Slijtage verdelen, Meldingen): de teksten en wat er teruggezet
     wordt, op de tegel zelf. ``rows``: de instellingen van Pro die teruggaan (met hun standaardwaarde uit const.DEFAULTS); ``meldingen_std``: de keuzes van de meldingen. Zonder deze gegevens op de tegel (het echte scherm) geen knop."""
     d = {k: v for k, v in standaard_teksten(naam, t, naam_nl).items() if k != "name"}
     if rows:
@@ -130,7 +130,7 @@ def standaard_element(naam_nl, naam, t, rows=None, meldingen_std=None):
 
 
 def standaard_knop(rows, naam=None, t=None, naam_nl=None):
-    """de knop Terug naar standaard onderaan de pop-up van een tegel: elke
+    """(voor alle tegels met instellingen sinds 21-11-2026, eerst alleen op het voorbeeldbord) de knop Terug naar standaard onderaan de pop-up van een tegel: elke
     instelling van de tegel gaat terug op zijn standaardwaarde (uit const.DEFAULTS). Vraagt eerst bevestiging. Geeft None als de tegel geen instelling met een standaardwaarde heeft."""
     naam = naam or NOM_NAAM
     t = t or (lambda s: s)
@@ -138,7 +138,7 @@ def standaard_knop(rows, naam=None, t=None, naam_nl=None):
     acties, land = [], []
     for e in standaard_ids(rows):
         dom, _, n = e.partition(".")
-        if n.removeprefix("batterijplan_pro_") in SET.LAND_KEYS:  # (22-12-2026, P) the standard depends on the country (energy tax: empty, Pro's own table): together, through Pro's own service
+        if n.removeprefix("batterijplan_pro_") in SET.LAND_KEYS:  # the standard depends on the country (energy tax: empty, Pro's own table): together, through Pro's own service
             land.append(n.removeprefix("batterijplan_pro_"))
             continue
         v = C.DEFAULTS[n.removeprefix("batterijplan_pro_")]
@@ -166,8 +166,8 @@ def met_standaard(naam, rows, t=None, naam_nl=None):
 
 
 def ui_ronde(blok, rows, t=None, naam=None):
-    """De nieuwe rijsoorten van de UI-ronde van 20-11-2026 (20-11-2026): het prijsverschil met de schakelaar erboven (punt 7), de bonus overdag met de keuze automatisch of vaste uren (punt 9);
-    de schakelaar Slijtage verdelen verdwijnt uit de lijst (die wordt een tegel, punt 8)."""
+    """De nieuwe rijsoorten voor de instellingen: het prijsverschil met de schakelaar erboven, de bonus overdag met de keuze automatisch of vaste uren;
+    de schakelaar Slijtage verdelen verdwijnt uit de lijst (die wordt een tegel)."""
     out = []
     if blok == NOM_NAAM:
         rows = [*rows, standaard_knop(rows, naam or NOM_NAAM, t, NOM_NAAM)]
@@ -211,7 +211,7 @@ def split(rows):
 
 
 def feiten(naam, lijst, tr=None):
-    """The facts a tile shows; a choice comes with the words of its options in the language of the tile (30-11-2026, : else the tile showed the stored value, "dynamisch" in English)."""
+    """The facts a tile shows; a choice comes with the words of its options in the language of the tile (else the tile showed the stored value, "dynamisch" in English)."""
     woorden = ((tr or TR_NL).get("entity") or {}).get("select") or {}
     uit = []
     for e, k in lijst or []:
@@ -221,7 +221,7 @@ def feiten(naam, lijst, tr=None):
 
 
 def rendement_rijen(d, tr):
-    """(klus C, 20-11-2026) de regel Rendement heen en terug per batterij in de details van elke batterij, voor de stuurregel."""
+    """de regel Rendement heen en terug per batterij in de details van elke batterij, voor de stuurregel."""
     namen = tr["entity"]["number"]
     for o in walk(d):
         if isinstance(o, dict) and o.get("type") == "batterijen":
@@ -288,7 +288,7 @@ def _cm_hulp(oude_rijen, tr=None, t=None):
                 "volg": [ent("leverancier"), ent("alles_tonen"), ent("contract_soort"), ent("vlaanderen"), ent("prijs_land"), ent("vast_soort")],
                 "info": t("@uLev").format(stand=leveranciers.STAND),
                 "blokken": cm_blokken(),
-                "belasting": {land: {str(j): w for j, w in jaren.items()} for land, jaren in C.TAXES.items()},  # (besluit B) wat Pro zelf invult bij Geen profiel (eigen invoer)
+                "belasting": {land: {str(j): w for j, w in jaren.items()} for land, jaren in C.TAXES.items()},  # wat Pro zelf invult bij Geen profiel (eigen invoer)
                 "profielen": [{"naam": n, **({"label": t(n)} if t(n) != n else {}), **({"soort": leveranciers.SOORT[n]} if n in leveranciers.SOORT else {}), **({"kort": t(leveranciers.KORT[n])} if n in leveranciers.KORT else {}), **({"onzeker": True} if leveranciers.onzeker(n) else {}), **({"regel": leveranciers.eigen_regel(n)} if leveranciers.eigen_regel(n) else {}), "land": p["land"], "notitie": " ".join(x for x in (t(leveranciers.NOTES.get(n, "")), leveranciers.wijziging(n, getattr(t, "taal", "nl"))) if x), "waarden": {ent(k): v for k, v in leveranciers.apply(n).items()},
                                **({"vanaf": {leveranciers.INGANG: {ent(k): v for k, v in leveranciers.VANAF_2027[n].items()}}} if n in leveranciers.VANAF_2027 else {})}  # naam = de sleutel van de keuze (die blijft in elke taal), label = de naam in de taal
                               for n, p in leveranciers.PROFIELEN.items()]}
@@ -312,7 +312,7 @@ def contract_stap1(rows0, tr=None, t=None):
     oud, tr, t, rij, als, niet, cm_rij = _cm_hulp(rows0, tr, t)
     naar_stap2 = {ent("prijs_basis"), ent("prijs_land"), ent("leverancier")}  # land en prijsbasis: Door Pro ingevuld; de leverancier: de profielkeuze hieronder
     eerst = [r for r in rows0 if r.get("entity") in (ent("contract_soort"), ent("contract_start"))]
-    vast = [{**r, "toon": {"als": VAST}} for r in rows0 if r.get("entity") and r.get("entity") not in naar_stap2 and r not in eerst]  # alleen bij vast (bij dynamisch niet zichtbaar, docs 25)
+    vast = [{**r, "toon": {"als": VAST}} for r in rows0 if r.get("entity") and r.get("entity") not in naar_stap2 and r not in eerst]  # alleen bij vast (bij dynamisch niet zichtbaar)
     namen = list(leveranciers.PROFIELEN)
     geen_profiel = [[*DYN[0], als("leverancier", "", "unknown")], [*DYN[0], niet("leverancier", *namen)]]  # Geen profiel (eigen invoer) of een eigen naam: de opslag en de teruglevering
     lev = {**cm_rij(), "toon": {"als": DYN}}
@@ -330,7 +330,7 @@ def contract_stap1(rows0, tr=None, t=None):
 
 
 def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
-    """(klus F, 20-11-2026; sinds 21-11-2026 ook op het echte scherm) de tegel Contractmodel: vervangt de tegel Dynamisch contract. Elk onderdeel (blok) is alleen zichtbaar als het relevant is (land van Home Assistant,
+    """(sinds 21-11-2026 ook op het echte scherm) de tegel Contractmodel: vervangt de tegel Dynamisch contract. Elk onderdeel (blok) is alleen zichtbaar als het relevant is (land van Home Assistant,
     regio in Belgie, contract), of bij Alles tonen, of als een instelling ervan al in gebruik is; de tabel en de leveranciersprofielen komen uit contractmodel.py en leveranciers.py
     (dezelfde gegevens als de tests). De instellingen die al in het echte scherm staan (btw, opslag, belasting, toeslag, percentage, bonus, vast tarief) houden hun uitleg.
     stap 2 van het contract: Soort contract staat in stap 1 (hier een regel Je contract), het blok Door Pro ingevuld (dicht) met land, prijsbasis, btw en energiebelasting."""
@@ -348,7 +348,7 @@ def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
     bonusvenster = {"type": "bonus", "name": "Wanneer geldt de bonus", "entity": ent("bonus_van"), "tot": ent("bonus_tot"), "auto": ent("bonus_auto"), "plan": PLAN, "toon": {"blok": "bonus", "als": bonus_aan},
                     "info": "Sommige leveranciers geven overdag een percentage extra op wat je teruglevert. Voorbeeld: bij 10 % bonus en een prijs van 8 ct krijg je 8,8 ct. De bonus geldt van zonsopkomst tot zonsondergang (die tijden weet Pro zelf) of in uren die jij kiest."}
     cm_rij = cm_rij_f()
-    cm_rij["kolom"] = "l"  # on a wide screen the tile is in two columns: left the contract and what you pay for taking from the grid and what you are paid for feeding in (Teruglevering), right the bonus, the floor, the German rules, the network tariff, the region and the fixed fee; the rows after a row with a column stay in it
+    cm_rij["kolom"] = "l"  # (columns made equally long 23-11-2026) on a wide screen the tile is in two columns: left the contract and what you pay for taking from the grid and what you are paid for feeding in (Teruglevering), right the bonus, the floor, the German rules, the network tariff, the region and the fixed fee; the rows after a row with a column stay in it
     # Soort contract staat in stap 1 (tegel Contract); hier een regel die zegt welk contract het is, en bij vast de keuze vast of variabel
     rows = [cm_rij,
             {"type": "cmkort", "name": "Je contract", "contract": ent("contract_soort"), "soort": ent("vast_soort"), "lev": ent("leverancier"), "volg": [ent("contract_soort"), ent("vast_soort"), ent("leverancier")],
@@ -410,9 +410,9 @@ def oud_mt_vertaald(rijen, t):
 
 
 def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lang="nl"):
-    """De nieuwe kaart uit de kaart Instellingen en de kaart Sensoren van het echte scherm. ``met_nieuw``: met de tegels Contractmodel, Batterijprofielen en Meldingen (alles wat het proefbord heeft).
-    ``echt``: het echte scherm, sinds 21-11-2026 met dezelfde tegels als het proefbord; het enige verschil is de tekst van Batterijprofielen zonder de Simulatie (die blijft op het proefbord).
-    ``lang``, ``tr``: de taal en de vertaalbestanden ervan . ``inst`` en ``sens`` komen dan al in die taal uit ``dashboard.build_basis``;
+    """De nieuwe kaart uit de kaart Instellingen en de kaart Sensoren van het echte scherm. ``met_nieuw``: met de tegels Contractmodel, Batterijprofielen en Meldingen (alles wat het voorbeeldbord heeft).
+    ``echt``: het echte scherm, sinds 21-11-2026 met dezelfde tegels als het voorbeeldbord; het enige verschil is de tekst van Batterijprofielen zonder de Simulatie (die blijft op het voorbeeldbord).
+    ``lang``, ``tr``: de taal en de vertaalbestanden ervan (Engels en Duits krijgen dezelfde opbouw). ``inst`` en ``sens`` komen dan al in die taal uit ``dashboard.build_basis``;
     wat alleen in dit bestand staat wordt vertaald door ``tegels_tekst``. De onderdelen worden op hun plaats herkend (``NL_SECTIES``), want hun namen verschillen per taal."""
     t = TT.vertaler(lang)
     assert len(inst["tabs"]) == len(TABS_NL), "Basis, Standaard en Expert"
@@ -424,7 +424,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
         return [(n, s, rows) for n, (s, rows) in zip(NL_SECTIES[tab], lijst)]
 
     nieuw = []
-    knop = lambda n, naam, r: met_standaard(naam, r, t, n)  # Terug naar standaard in elke tegel met instellingen
+    knop = lambda n, naam, r: met_standaard(naam, r, t, n)  # (sinds 22-11-2026 ook op het echte scherm) Terug naar standaard in elke tegel met instellingen
     # Standaard: de sensoren en bronnen, dan batterij, regels en back-up
     rows_s = sens["rows"]
     kop = [i for i, r in enumerate(rows_s) if r.get("type") == "section"][1]  # het blok Batterij in het echte scherm (het tweede onderdeel); zie hieronder voor het oude venster
@@ -493,7 +493,7 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
         knoppen = [r for r in rows if r.get("type") == "knop" and r.get("stijl") == "stippel"]
         rest = [r for r in rows if r not in knoppen]
         stip += [{"type": "knopstip", "naam": r.get("name", ""), "rows": [r]} for r in knoppen]
-        if met_nieuw and n == "Dynamisch contract":  # (klus F, 20-11-2026) the tile Dynamisch contract is replaced by the tile Contractmodel (on the real screen since 21-11-2026)
+        if met_nieuw and n == "Dynamisch contract":  # the tile Dynamisch contract is replaced by the tile Contractmodel (on the real screen since 21-11-2026)
             ct = contractmodel_tegel(rest, tr, t, rows0)
             ct["rows"] = knop("Contractmodel", t(ct["naam"]), ct["rows"])
             ct["verborgen"] = True  # niet meer in het overzicht van Expert: alleen te openen met Contract aanpassen in de tegel Contract (stap 1); geen instelling verdwijnt
@@ -505,12 +505,12 @@ def maak(inst, sens, met_nieuw=True, soort=TYPE_TEGELS, echt=False, tr=None, lan
         tegel = {"type": "tegel", "naam": s["name"], "som": "algemeen", "rows": rest, "feiten": feiten(s["name"], FEITEN.get(n), tr)}
         if n == "Vlaanderen":  # the Belgian tile: hidden elsewhere, the same rule as in Basis
             tegel.update(volgt_blokken(("regio", "capaciteit")))
-        if n == NOM_NAAM:  # (UI-ronde punt 11) the explanation: NOM is a notion and an aim, not a norm
+        if n == NOM_NAAM:  # the explanation: NOM is a notion and an aim, not a norm
             tegel["info"] = NOM_UITLEG
         exp.append(tegel)
-        if n == "Batterij en plan":  # (UI-ronde 20-11-2026, punt 8) the switch Slijtage verdelen is a tile of its own with a pop-up
+        if n == "Batterij en plan":  # the switch Slijtage verdelen is a tile of its own with a pop-up
             exp.append(wissel_tegel)
-        if n == "Vlaanderen":  # (UI-ronde punt 6) the tile Experimenten next to Vlaanderen
+        if n == "Vlaanderen":  # the tile Experimenten next to Vlaanderen
             exp.append({**EXPERIMENTEN_TEGEL, "rows": knop("Experimenten", t("Experimenten"), EXPERIMENTEN_TEGEL["rows"])})
     nieuw.append({"naam": tabs["Expert"]["naam"], "sub": tabs["Expert"].get("sub", ""), "info": tabs["Expert"].get("info", ""), "items": exp + stip})
     kaart = {"type": soort, "title": inst["title"], "icon": inst["icon"], "taal": inst["taal"], "tabs": nieuw}
@@ -556,7 +556,7 @@ def pas_toe(cfg: dict[str, Any], oud_rijen: list[dict[str, Any]], nieuw: bool, v
 def oud_rijen(units: Any) -> list[dict[str, Any]]:
     """The rows per battery of the tile Batterijen: the two of the old window and, for every further battery that is there, the same four rows."""
     uit = list(OUD_MT_RIJEN)
-    if "MT2" not in units:  # (punt 15) a new installation with one battery: no rows of a second one
+    if "MT2" not in units:  # a new installation with one battery: no rows of a second one
         uit = [r for r in uit if not (str(r.get("entity", "")).endswith("_mt2") or r.get("name") == "Batterij 2")]
     for u in units:
         if u in ("MT1", "MT2"):
@@ -569,7 +569,7 @@ def oud_rijen(units: Any) -> list[dict[str, Any]]:
 
 
 def echt(cfg: dict[str, Any], tr: dict[str, Any] | None = None, lang: str = "nl", units: Any = ("MT1", "MT2")) -> None:
-    """Het echte scherm: de nieuwe vorm met alle tegels van het proefbord , sinds 21-11-2026 ook in het Engels en het Duits."""
+    """Het echte scherm: de nieuwe vorm met alle tegels van het voorbeeldbord (Contractmodel, Batterijprofielen en Meldingen sinds 21-11-2026), sinds 21-11-2026 ook in het Engels en het Duits."""
     if tr and lang == "nl":
         TR_NL.update(tr)  # the names of the settings of the tile Contractmodel come from the Dutch translation
     pas_toe(cfg, oud_rijen(units), True, "custom:batterijplanpro-", ECHT_TEGELS, True, tr or TR_NL, lang, units)

@@ -11,7 +11,7 @@ from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import ems_koppeling, ontbreekt
+from . import ems_delen, ems_koppeling, ontbreekt
 from .const import CARD_VERSIONS_KEY, ISSUE_TRACKER, REPORT_URL, UNIT_KEYS, VERSION, unit_of_key
 from .coordinator import ProConfigEntry
 from .entity import ProEntity
@@ -63,18 +63,19 @@ SENSORS: tuple[ProSensorDescription, ...] = (
 )
 
 # Large or fast-changing attributes are read live by the card; they are not written to the recorder database.
-UNRECORDED = frozenset({"per_kwartier", "vrij_voor_auto", "zon_dag", "zon_ruw", "zon_bijstelling", "terugprijs", "lab", "terug", "terug_prijs", "terug_zon", "prijs_volgende_kwartieren", "meldingen", "punten", "kwartieren", "dagen", "eenheden", "berekend", "kosten_plan", "kosten_geen", "kosten_zelf",
+UNRECORDED = frozenset({"halve_uren", "oorzaken", "afwijkend", "per_kwartier", "vrij_voor_auto", "zon_dag", "zon_ruw", "zon_bijstelling", "terugprijs", "lab", "terug", "terug_prijs", "terug_zon", "prijs_volgende_kwartieren", "meldingen", "punten", "kwartieren", "dagen", "eenheden", "berekend", "kosten_plan", "kosten_geen", "kosten_zelf",
                         "besparing_geen", "besparing_zelf", "doel_w", "reden_eenheid", "gestuurd", "actie", "nu_kwh", "cycli_30d", "uren_hoog_30d", "uren_laag_30d", "weging", "bewaarniveau", "drempelkosten", "eindwaarde", "eindlading", "stap",
                         "acties_log", "capaciteit", "contractjaar", "perioden", "beste_dag", "acties", "dagboek", "dagen_zonder", "maanden", "verstreken_s", "verbruikt_kwh", "toegestaan_w", "instellingen", "commandos", "eenheden", "nom", "tijdschema", "redenen", "setpoint_w", "regels", "vergelijking", "leren", "onder_kwh", "bruikbaar",
                         "werkelijk_laden", "werkelijk_ontladen", "stroom", "historie", "net_in_max", "net_uit_max", "rest", "prijs", "kwartieren", "totaal", "tijd", "net_w", "zon_w", "huis_w", "ev_w", "batterij_w", "zelfvoorziening_pct", "referentie", "bronnen", "gevonden", "via_ems", "terugval", "auto",
-                        "huis_periodes", "huis_blokken", "samen", "standby_w", "per_batterij", "dure_uren", "ems", "laatst_berekend", "bron_tot", "uitbreidingen", "laatste_uitvoering", "laatste_succes", "foutmelding", "duur", "kaarten", "rapport", "nom_strak", "nom_dagen", "nom_leren", "nom_uren", "nom_regel", "nom_uitleg", "nom_situaties", "log", "waarden", "standaard", "grenzen", "laatste_ingreep", "weet"})
+                        "huis_periodes", "huis_blokken", "samen", "standby_w", "per_batterij", "dure_uren", "ems", "laatst_berekend", "bron_tot", "uitbreidingen", "laatste_uitvoering", "laatste_succes", "foutmelding", "duur", "kaarten", "rapport", "nom_strak", "nom_dagen", "nom_leren", "nom_uren", "nom_regel", "nom_uitleg", "nom_situaties", "log", "waarden", "standaard", "grenzen", "laatste_ingreep", "weet", "onderdelen", "delen", "adviezen", "totalen", "huisverbruik_per_uur", "geteld", "slotzin", "leren"})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ProConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     coord = entry.runtime_data
-    ems = [ProEmsSensor(coord, key) for key in ems_koppeling.all_sensor_keys()] if coord.ems_aan else []  # koppeling v1.1: only while connected to the EMS (off = these sensors do not exist)
+    ems = [ProEmsSensor(coord, key) for key in (*ems_koppeling.all_sensor_keys(), *ems_delen.sensor_keys())] if coord.ems_aan else []  # koppeling v1.1: only while connected to the EMS (off = these sensors do not exist)
     ems += [ProEmsProfielSensor(coord, key, b) for b in coord.profiel_batterijen() for key in ems_koppeling.profiel_keys(b)] if coord.ems_aan else []  # (v1.2) the profile of each battery: only while connected
     ems += [ProEmsProfielSensor(coord, key, b) for b in coord.temp_batterijen() for key in ems_koppeling.temp_keys(b)] if coord.ems_aan else []  # (v1.2 section 2) the cell temperature of each battery that has a sensor
+    ems += [ProEmsProfielSensor(coord, key, b) for b in coord.profiel_batterijen() for wat in ems_delen.PER_BATTERIJ for key in ems_delen.bat_keys(wat, b)] if coord.ems_aan else []  # how full each battery is and its power
     units = coord.unit_keys()
     async_add_entities([*(ProSensor(coord, d) for d in SENSORS if unit_of_key(d.key) in ("", *units)), ProBackupSensor(coord), *ems])
 
@@ -142,7 +143,7 @@ class ProEmsProfielSensor(ProEmsSensor):
 
     def __init__(self, coordinator: ProCoordinator, key: str, batterij: str) -> None:
         super().__init__(coordinator, key)
-        naam = "ems_celtemperatuur" if key.startswith(f"{ems_koppeling.PREFIX}celtemperatuur_") else "ems_profiel"  # (v1.2 section 2) the temperature datum has its own name
+        naam = ems_delen.bat_naam(key) or ("ems_celtemperatuur" if key.startswith(f"{ems_koppeling.PREFIX}celtemperatuur_") else "ems_profiel")  # (v1.2 section 2) the temperature datum has its own name
         self._attr_translation_key = f"{naam}_health" if key.endswith("_health") else naam
         self._attr_translation_placeholders = {"batterij": batterij.upper()}
 

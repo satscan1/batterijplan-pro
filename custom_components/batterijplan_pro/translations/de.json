@@ -131,6 +131,57 @@
       "ems_vrij_voor_auto": {
         "name": "EMS: frei für das Auto"
       },
+      "ems_geschiedenis": {
+        "name": "EMS: Verlauf"
+      },
+      "ems_nog_te_besparen": {
+        "name": "EMS: noch zu sparen"
+      },
+      "ems_sturing": {
+        "name": "EMS: Steuerung gelungen"
+      },
+      "ems_zon_vermogen": {
+        "name": "EMS: Solarleistung"
+      },
+      "ems_huis_vermogen": {
+        "name": "EMS: Hausleistung"
+      },
+      "ems_net_vermogen": {
+        "name": "EMS: Netzleistung"
+      },
+      "ems_stroomverdeling": {
+        "name": "EMS: Stromverteilung"
+      },
+      "ems_resttijd": {
+        "name": "EMS: Zeit bis voll oder leer"
+      },
+      "ems_huis_dagen": {
+        "name": "EMS: Haus pro Tag"
+      },
+      "ems_zon_voorspelling": {
+        "name": "EMS: Solarprognose"
+      },
+      "ems_meldingen": {
+        "name": "EMS: offene Benachrichtigungen"
+      },
+      "ems_controle": {
+        "name": "EMS: Prüfung der Installation"
+      },
+      "ems_rapport": {
+        "name": "EMS: Zahlen des Berichts"
+      },
+      "ems_capaciteit_behoefte": {
+        "name": "EMS: benötigte Kapazität"
+      },
+      "ems_advies": {
+        "name": "EMS: Beratung"
+      },
+      "ems_soc": {
+        "name": "EMS: Ladestand von {batterij}"
+      },
+      "ems_vermogen": {
+        "name": "EMS: Leistung von {batterij}"
+      },
       "ems_profiel_health_health": {
         "name": "EMS: Profil von {batterij} (Gesundheit) (Zustand)"
       },
@@ -157,6 +208,57 @@
       },
       "ems_vrij_voor_auto_health": {
         "name": "EMS: frei für das Auto (Zustand)"
+      },
+      "ems_geschiedenis_health": {
+        "name": "EMS: Verlauf (Zustand)"
+      },
+      "ems_nog_te_besparen_health": {
+        "name": "EMS: noch zu sparen (Zustand)"
+      },
+      "ems_sturing_health": {
+        "name": "EMS: Steuerung gelungen (Zustand)"
+      },
+      "ems_zon_vermogen_health": {
+        "name": "EMS: Solarleistung (Zustand)"
+      },
+      "ems_huis_vermogen_health": {
+        "name": "EMS: Hausleistung (Zustand)"
+      },
+      "ems_net_vermogen_health": {
+        "name": "EMS: Netzleistung (Zustand)"
+      },
+      "ems_stroomverdeling_health": {
+        "name": "EMS: Stromverteilung (Zustand)"
+      },
+      "ems_resttijd_health": {
+        "name": "EMS: Zeit bis voll oder leer (Zustand)"
+      },
+      "ems_huis_dagen_health": {
+        "name": "EMS: Haus pro Tag (Zustand)"
+      },
+      "ems_zon_voorspelling_health": {
+        "name": "EMS: Solarprognose (Zustand)"
+      },
+      "ems_meldingen_health": {
+        "name": "EMS: offene Benachrichtigungen (Zustand)"
+      },
+      "ems_controle_health": {
+        "name": "EMS: Prüfung der Installation (Zustand)"
+      },
+      "ems_rapport_health": {
+        "name": "EMS: Zahlen des Berichts (Zustand)"
+      },
+      "ems_capaciteit_behoefte_health": {
+        "name": "EMS: benötigte Kapazität (Zustand)"
+      },
+      "ems_advies_health": {
+        "name": "EMS: Beratung (Zustand)"
+      },
+      "ems_soc_health": {
+        "name": "EMS: Ladestand von {batterij} (Zustand)"
+      },
+      "ems_vermogen_health": {
+        "name": "EMS: Leistung von {batterij} (Zustand)"
       },
       "laatste_backup": {
         "name": "Letzte Sicherung"
@@ -347,8 +449,9 @@
         }
       },
       "slijtage_wissel": {
-        "name": "Batterien abwechseln: welche Batterie vorangeht, wechselt pro Tag oder pro Woche",
+        "name": "Batterien abwechseln: welche Batterie vorangeht, wechselt pro halbe Stunde, pro Tag oder pro Woche",
         "state": {
+          "halfuur": "Pro halbe Stunde",
           "dag": "Pro Tag",
           "week": "Pro Woche"
         }

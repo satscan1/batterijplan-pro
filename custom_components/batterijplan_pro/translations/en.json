@@ -131,6 +131,57 @@
       "ems_vrij_voor_auto": {
         "name": "EMS: free for the car"
       },
+      "ems_geschiedenis": {
+        "name": "EMS: history"
+      },
+      "ems_nog_te_besparen": {
+        "name": "EMS: still to save"
+      },
+      "ems_sturing": {
+        "name": "EMS: steering succeeded"
+      },
+      "ems_zon_vermogen": {
+        "name": "EMS: solar power"
+      },
+      "ems_huis_vermogen": {
+        "name": "EMS: house power"
+      },
+      "ems_net_vermogen": {
+        "name": "EMS: grid power"
+      },
+      "ems_stroomverdeling": {
+        "name": "EMS: power distribution"
+      },
+      "ems_resttijd": {
+        "name": "EMS: time until full or empty"
+      },
+      "ems_huis_dagen": {
+        "name": "EMS: house per day"
+      },
+      "ems_zon_voorspelling": {
+        "name": "EMS: solar forecast"
+      },
+      "ems_meldingen": {
+        "name": "EMS: open notifications"
+      },
+      "ems_controle": {
+        "name": "EMS: installation check"
+      },
+      "ems_rapport": {
+        "name": "EMS: figures of the report"
+      },
+      "ems_capaciteit_behoefte": {
+        "name": "EMS: capacity needed"
+      },
+      "ems_advies": {
+        "name": "EMS: advice"
+      },
+      "ems_soc": {
+        "name": "EMS: charge level of {batterij}"
+      },
+      "ems_vermogen": {
+        "name": "EMS: power of {batterij}"
+      },
       "ems_profiel_health_health": {
         "name": "EMS: profile of {batterij} (health) (health)"
       },
@@ -157,6 +208,57 @@
       },
       "ems_vrij_voor_auto_health": {
         "name": "EMS: free for the car (health)"
+      },
+      "ems_geschiedenis_health": {
+        "name": "EMS: history (health)"
+      },
+      "ems_nog_te_besparen_health": {
+        "name": "EMS: still to save (health)"
+      },
+      "ems_sturing_health": {
+        "name": "EMS: steering succeeded (health)"
+      },
+      "ems_zon_vermogen_health": {
+        "name": "EMS: solar power (health)"
+      },
+      "ems_huis_vermogen_health": {
+        "name": "EMS: house power (health)"
+      },
+      "ems_net_vermogen_health": {
+        "name": "EMS: grid power (health)"
+      },
+      "ems_stroomverdeling_health": {
+        "name": "EMS: power distribution (health)"
+      },
+      "ems_resttijd_health": {
+        "name": "EMS: time until full or empty (health)"
+      },
+      "ems_huis_dagen_health": {
+        "name": "EMS: house per day (health)"
+      },
+      "ems_zon_voorspelling_health": {
+        "name": "EMS: solar forecast (health)"
+      },
+      "ems_meldingen_health": {
+        "name": "EMS: open notifications (health)"
+      },
+      "ems_controle_health": {
+        "name": "EMS: installation check (health)"
+      },
+      "ems_rapport_health": {
+        "name": "EMS: figures of the report (health)"
+      },
+      "ems_capaciteit_behoefte_health": {
+        "name": "EMS: capacity needed (health)"
+      },
+      "ems_advies_health": {
+        "name": "EMS: advice (health)"
+      },
+      "ems_soc_health": {
+        "name": "EMS: charge level of {batterij} (health)"
+      },
+      "ems_vermogen_health": {
+        "name": "EMS: power of {batterij} (health)"
       },
       "laatste_backup": {
         "name": "Last back-up"
@@ -347,8 +449,9 @@
         }
       },
       "slijtage_wissel": {
-        "name": "Alternate batteries: which battery leads, changes per day or per week",
+        "name": "Alternate batteries: which battery leads, changes per half hour, per day or per week",
         "state": {
+          "halfuur": "Per half hour",
           "dag": "Per day",
           "week": "Per week"
         }
@@ -745,7 +848,7 @@
         "name": "Follow the colours of Home Assistant"
       },
       "ems_aansluiten": {
-        "name": "Connect to the EMS"
+        "name": "Connect to EMS"
       },
       "ems_gevraagd": {
         "name": "Question about connecting to the EMS answered"

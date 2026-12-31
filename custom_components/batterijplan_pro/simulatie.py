@@ -1,4 +1,4 @@
-"""Simulation of imitation batteries .
+"""Simulation of imitation batteries (demo board; no Home Assistant imports).
 
 Up to nine imitation batteries of different types from the profiles are steered by Pro's own executor and writers against a small model of a battery, to SHOW what Pro would write per kind of control:
 which writes, how often (the pace of the kind), how fast the battery follows, and where the charge ends. Nothing here is real:
@@ -72,6 +72,8 @@ class _Sim:
                 ctl["ctl_work_mode"] = e("mode")
             if "ctl_direction" in (p.registry.roles if p.registry else {}):
                 ctl["ctl_direction"] = e("direction")
+            if p.rust_via_maxima:
+                ctl["ctl_limit_charge_w"], ctl["ctl_limit_discharge_w"] = e("limit_c"), e("limit_d")
         elif sw == "geforceerd":
             ctl["ctl_action"] = e("action")
             roles = p.registry.roles if p.registry else {}
@@ -149,6 +151,7 @@ def run(profile_keys: list[str], scenario: str = "wisselend", house_w: float | N
                     _apply(s, ws)
                     if s.ext is not None:
                         s.memo.commit(uc.action, float(uc.power_w), t + 1000.0)  # the imitation "send" always succeeds: note it as the engine does after a real send
+                        s.memo.noteer([aansturing.Write(*w) for w in ws], t + 1000.0)
                     s.writes += len(ws)
                     for w in ws:
                         if len(s.first) < 6:

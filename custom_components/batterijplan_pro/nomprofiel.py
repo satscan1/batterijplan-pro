@@ -1,4 +1,4 @@
-"""Profiles of the Nul-op-de-Meter regulation per meter pace .
+"""Profiles of the Nul-op-de-Meter regulation per meter pace (own design, principles only, no Home Assistant imports).
 
 What counts is not the DSMR version of the meter but the REAL pace at which the grid measurement arrives in Home Assistant (a meter can measure every second
 while the integration passes a value on every few seconds). Pro measures that pace itself, passively, from the readings that arrive (``TempoMeter``),
@@ -68,7 +68,7 @@ def ronde_traag_s(s: float) -> float:
 
 
 # (1.2.1) a round longer than 30 s (a battery that is written once a minute, or that reacts slowly): the battery has done all of the last step before the next one, so one step takes nearly the whole error, by the
-# integrating part alone. Smaller steps would make it slower than 1.2.0, which counted two steps of 30 s for each write (simulation 23-12-2026, sim_bijsturen.py).
+# integrating part alone. Smaller steps would make it slower than 1.2.0, which counted two steps of 30 s for each write (shown by simulation).
 KI_LANG, KI_LANG_TRAAG = 0.9, 0.8
 KI_MAX_TRAAG = 0.45  # the battery needs at least half a round to follow: never more than this per round (21 deel 11.2: hunting from 0.6 at 5 s delay)
 

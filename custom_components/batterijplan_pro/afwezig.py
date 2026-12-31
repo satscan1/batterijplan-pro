@@ -1,4 +1,4 @@
-"""Away from home, from-to .
+"""Away from home, from-to (no Home Assistant imports).
 
 Both dates count as whole days away. While away the normal house profile learns nothing; a profile of its own for absence learns instead. The plan counts with that profile for the quarters inside
 the period and with the normal one after it, so it looks ahead to coming home. As long as an hour of the absence profile is not learned: the base load (the lowest learned night hour of the normal profile).

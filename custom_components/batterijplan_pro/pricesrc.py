@@ -16,9 +16,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from .prices import LIST_ATTRS, be_layout, price_list
+    from .prices import LIST_ATTRS, be_layout, list_step, price_list
 except ImportError:  # pragma: no cover
-    from prices import LIST_ATTRS, be_layout, price_list  # type: ignore[no-redef]
+    from prices import LIST_ATTRS, be_layout, list_step, price_list  # type: ignore[no-redef]
 
 try:  # package import (Home Assistant) or flat import (offline tests)
     from . import tijd
@@ -61,10 +61,16 @@ def has_list(attrs: dict[str, Any]) -> bool:
     return any(price_list(attrs, a) for pair in LIST_ATTRS for a in pair) or be_layout(attrs)
 
 
+def _zonneplan_kwartier(e: dict[str, Any]) -> bool:
+    """A sensor of Zonneplan whose price list is per quarter-hour, judged by its contents (the step between two prices), not by its name."""
+    return e.get("platform") in BY_KEY["zonneplan"].platforms and list_step(e.get("attrs") or {}) == 900
+
+
 def detect(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The price sources found, in order of preference: [{key, label, leesbaar, sensor, actie}]. ``sensor`` is the sensor Pro reads (readable) or one sensor of the integration (not readable)."""
     found: dict[str, dict[str, Any]] = {}
-    for e in sorted(entities, key=lambda x: (not _NOW.search(str(x.get("entity_id"))), str(x.get("entity_id")))):
+    # Zonneplan has an hourly and a quarter-hourly list: the quarter-hourly one goes first
+    for e in sorted(entities, key=lambda x: (not _zonneplan_kwartier(x), not _NOW.search(str(x.get("entity_id"))), str(x.get("entity_id")))):
         attrs = e.get("attrs") or {}
         for s in SOURCES:
             if e.get("platform") not in s.platforms or s.key in found:
@@ -127,7 +133,7 @@ def generic(items: list[tuple[str, dict[str, Any]]]) -> list[str]:
     return sorted(out)
 
 
-# ---- why there is no price (punt 27): for the briefing and the report
+# ---- why there is no price: for the briefing and the report
 _WAAROM = {
     "geen_bron": ("Pro vindt geen prijsbron.", "Pro finds no price source.", "Pro findet keine Preisquelle."),
     "weg": ("De prijssensor {naam} bestaat niet of is niet beschikbaar.", "The price sensor {naam} does not exist or is not available.", "Der Preissensor {naam} existiert nicht oder ist nicht verf\u00fcgbar."),
@@ -137,9 +143,9 @@ _WAAROM = {
                 "Deine Preisquelle {naam} hat keine Preise f\u00fcr heute (erste Viertelstunde {eerste}, letzte {laatste})."),
     "actie": ("De prijzen ophalen bij {naam} lukt niet.", "Fetching the prices from {naam} fails.", "Die Preise von {naam} lassen sich nicht abrufen."),
 }
-_DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Controleer de prijsintegratie in Home Assistant, of kies bij Instellingen, tegel Contract en prijzen, onder Doet Pro zelf een andere prijsbron.",
-         "That is why there is no plan. Pro tries again every few minutes. Check the price integration in Home Assistant, or choose another price source in Settings, tile Contract and prices, under Pro does this itself.",
-         "Deshalb gibt es keinen Plan. Pro versucht es alle paar Minuten erneut. Pr\u00fcfe die Preisintegration in Home Assistant, oder w\u00e4hle unter Einstellungen, Kachel Vertrag und Preise, unter Macht Pro selbst eine andere Preisquelle.")
+_DOEN = ("Daarom is er geen plan. Pro probeert het elke paar minuten opnieuw. Controleer de prijsintegratie in Home Assistant, of kies een andere prijsbron: open Instellingen, kies de tegel Contract en prijzen en open daar Doet Pro zelf.",
+         "That is why there is no plan. Pro tries again every few minutes. Check the price integration in Home Assistant, or choose another price source: open Settings, choose the Contract and prices tile and open Pro does this itself there.",
+         "Deshalb gibt es keinen Plan. Pro versucht es alle paar Minuten erneut. Pr\u00fcfe die Preisintegration in Home Assistant, oder w\u00e4hle eine andere Preisquelle: \u00d6ffne die Einstellungen, w\u00e4hle die Kachel Vertrag und Preise und \u00f6ffne dort Macht Pro selbst.")
 
 
 def no_price_text(code: str, naam: str = "", eerste: str = "-", laatste: str = "-") -> dict[str, str]:

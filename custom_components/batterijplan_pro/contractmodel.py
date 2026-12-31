@@ -1,4 +1,4 @@
-"""Which blocks of the contract model are relevant for a country and a contract . No Home Assistant imports.
+"""Which blocks of the contract model are relevant for a country and a contract. No Home Assistant imports.
 
 The table ``BLOKKEN`` is data: the demo board takes it over as it is and works the conditions out itself, the tests work them out here. A block counts as relevant when
 (1) its country, region and contract fit, or (2) the switch "Alles tonen" is on, or (3) the contract fits and one of its settings is already in use (not neutral): an active setting of the contract is never hidden
@@ -25,7 +25,7 @@ BLOKKEN: tuple[dict[str, Any], ...] = (
     {"id": "eigenprijs", "naam": "Eigen prijssensoren", "landen": "", "contracten": "", "regio": "", "sleutels": [C.CONF_OWN_BUY, C.CONF_OWN_SELL], "neutraal": {C.CONF_OWN_BUY: "", C.CONF_OWN_SELL: ""}},
     {"id": "bonus", "naam": "Terugleverbonus in procent", "landen": "nl", "contracten": "dynamisch", "regio": "", "sleutels": [C.CONF_BONUS_ON, C.CONF_FEED_IN_BONUS, C.CONF_BONUS_AUTO, C.CONF_BONUS_FROM, C.CONF_BONUS_TO, C.CONF_BONUS_POSITIVE, C.CONF_BONUS_CAP_KWH, C.CONF_BONUS_YEAR, C.CONF_BONUS_CAP_PRICE, C.CONF_BONUS_BATTERY], "neutraal": {C.CONF_BONUS_ON: False, C.CONF_FEED_IN_BONUS: 0.0}},
     {"id": "bodem", "naam": "Bodem bij negatieve terugleverprijs", "landen": "be,de", "contracten": "dynamisch", "regio": "", "sleutels": [C.CONF_FLOOR_ON, C.CONF_FLOOR], "neutraal": {C.CONF_FLOOR_ON: False}},
-    {"id": "eeg", "naam": "Duitsland: vaste vergoeding en invoedgrens", "landen": "de", "contracten": "dynamisch", "regio": "", "sleutels": [C.CONF_FEED_IN_FIXED, C.CONF_EEG_NO_NEGATIVE, C.CONF_FEED_LIMIT_PCT], "neutraal": {C.CONF_FEED_LIMIT_PCT: 100}},  # (22-12-2026, J) the peak power of the panels stands with the panels, in every country: filled in it does not make this block apply
+    {"id": "eeg", "naam": "Duitsland: vaste vergoeding en invoedgrens", "landen": "de", "contracten": "dynamisch", "regio": "", "sleutels": [C.CONF_FEED_IN_FIXED, C.CONF_EEG_NO_NEGATIVE, C.CONF_FEED_LIMIT_PCT], "neutraal": {C.CONF_FEED_LIMIT_PCT: 100}},  # the peak power of the panels stands with the panels, in every country: filled in it does not make this block apply
     {"id": "regio", "naam": "Regio in België", "landen": "be", "contracten": "", "regio": "", "sleutels": [C.CONF_FLANDERS], "neutraal": {}},  # the choice Vlaanderen / Wallonië (the switch of the Flemish capacity tariff)
     {"id": "capaciteit", "naam": "Capaciteitstarief Vlaanderen", "landen": "be", "contracten": "", "regio": "vlaanderen", "sleutels": [C.CONF_FLANDERS, C.CONF_CAP_TARIFF, C.CONF_OWN_LIMIT], "neutraal": {C.CONF_FLANDERS: False}},
     {"id": "vast", "naam": "Vaste vergoeding", "landen": "", "contracten": "", "regio": "", "sleutels": [C.CONF_FIXED_FEE], "neutraal": {}},

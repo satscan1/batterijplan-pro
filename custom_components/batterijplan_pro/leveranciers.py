@@ -1,10 +1,10 @@
-"""Supplier profiles of the contract model : start values of the blocks per supplier. Data only, no Home Assistant imports.
+"""Supplier profiles of the contract model: start values of the blocks per supplier. Data only, no Home Assistant imports.
 
 A profile sets every block of the contract model in one go: what a profile does not name goes back to neutral (``NEUTRAL``). The values are start values of ``STAND``
 (a supplier changes them often): the screen calls them "automatisch" as long as the user does not change them, and "eigen waarde" after that. Amounts per kWh (EUR),
-percentages in %, limits in kWh per year. Prices of suppliers are as they publish them; Pro adds or removes no VAT on the feed-in side (docs 11).
+percentages in %, limits in kWh per year. Prices of suppliers are as they publish them; Pro adds or removes no VAT on the feed-in side.
 
-``PROFIELEN`` holds the values up to and including 31-12-2026, ``VANAF_2027`` only what changes on 1-1-2027 (``INGANG``). Nothing changes silently: only who chose the profile, or
+ ``PROFIELEN`` holds the values up to and including 31-12-2026, ``VANAF_2027`` only what changes on 1-1-2027 (``INGANG``). Nothing changes silently: only who chose the profile, or
 applied it again, since 1.2.0 (the hidden mark ``CONF_PROFILE_DAY``) gets the new values on that day, per quarter in local time, and only for a value that still is the one of the profile. Everybody else keeps
 exactly what is stored and gets the proposal once (migrate.profile_proposal).
 """
@@ -58,7 +58,7 @@ PROFIELEN: dict[str, dict[str, Any]] = {
     "Energiek": _p("nl", teruglever_basis="markt_opslag", teruglever_toeslag=-0.0180),
     "Mega": _p("nl", teruglever_basis="markt_opslag", teruglever_toeslag=-0.0250),
     "Powerpeers": _p("nl", teruglever_basis="markt_opslag", teruglever_toeslag=-0.0248),
-    # ---- België: injectie op de maandindex van de beurs; Pro heeft geen bron voor die index, je vult hem zelf in (docs 11)
+    # ---- België: injectie op de maandindex van de beurs; Pro heeft geen bron voor die index, je vult hem zelf in
     "België: maandindex": _p("be", teruglever_basis="maandindex"),
     "Engie (België)": _p("be", teruglever_basis="maandindex", teruglever_bodem_aan=True, teruglever_bodem=0.0),
     "Luminus (België)": _p("be", teruglever_basis="maandindex", teruglever_bodem_aan=True, teruglever_bodem=0.0),
@@ -81,13 +81,13 @@ VANAF_2027: dict[str, dict[str, Any]] = {
     "Mega": {"teruglever_toeslag": -0.0303},
     "Powerpeers": {"teruglever_toeslag": -0.0121},
 }
-# The legal minimum of the feed-in price as the supplier applies it: (first day, last day, part of the bare supply tariff = market price + purchase fee, without VAT and energy tax). Zonneplan
+# (E1) The legal minimum of the feed-in price as the supplier applies it: (first day, last day, part of the bare supply tariff = market price + purchase fee, without VAT and energy tax). Zonneplan
 # applies it per quarter and not in a quarter with a negative market price. The law (Energiewet art. 2.34 lid 9, until 1-1-2030) holds for every supplier but names no period, and how the others apply it is not known:
 # a supplier that is not here has no such rule in Pro. This is no setting: it only counts together with the rule of the supplier itself (prices.zonder_btw).
 WETTELIJK_MIN: dict[str, tuple[str, str, float]] = {"Zonneplan": ("2027-01-01", "2029-12-31", 0.5)}
 
 
-# The kind of contract, only where the profile says so itself: Zonneplan Dynamisch (docs 11) and the German profile with "dynamisch" in its name. Every other profile only holds what is paid
+# The kind of contract, only where the profile says so itself: Zonneplan Dynamisch and the German profile with "dynamisch" in its name. Every other profile only holds what is paid
 # for feed-in; the project does not say which kinds of contract such a supplier sells, so the screen asks and fills in nothing.
 SOORT: dict[str, str] = {"Zonneplan": "dynamisch", "Duitsland: dynamisch met EEG-vergoeding": "dynamisch"}
 

@@ -1,5 +1,4 @@
-// Versie: 18-11-2026 (Batterijplan Pro 1.0.0 - vertaallaag voor de overgenomen 2.x-kaarten)
-// Project tag: [BATTERIJPLAN PRO]
+// Translation layer for the cards taken over from the previous version.
 // The cards of the previous version (batterijplan-pro2-*.js, copied one to one) read the entities of 2.x (sensor.batterijplan, sensor.batterijplan_meerwaarde,
 // switch.batterijplan_live, ...) and the long-term statistics of the recorder. Pro has its own sensors. This file is the ONE place that gives the copied cards
 // what they expect, made from Pro's own sensors, so the copied code stays as it is:
@@ -35,10 +34,11 @@
     var lv0 = num(bat.bruikbaar), vg = pa.vergelijking || {}, uit = ((S[ID.uitv] || {}).attributes) || {}, inst = pa.instellingen || {};
     var delta = num(vg.start_verschil_kwh) || 0;  // what Pro holds more than Nul op de Meter (its own imaginary battery) now: it is already in the value of the past, not in the plan of what comes next
     ref.forEach(function (q) { refM[q[0]] = q; });
+    var anders = Array.isArray(pa.afwijkend) ? pa.afwijkend : null;  // which quarters these are comes from Pro, the same list the shared plan uses; the sum below only without that list
     var rows = [], kw = [], prevP = lv0, prevR = lv0 === null ? null : lv0 - delta, minBuy = Infinity;
     pts.forEach(function (q) {
       var r = refM[q[0]], lp = Math.max(q[7] - onder, 0), lr = r ? Math.max(r[2] - onder, 0) : lp;
-      var echt = !!r && r[1] !== q[6] && prevP !== null && prevR !== null && Math.abs((lp - prevP) - (lr - prevR)) >= 0.05;
+      var echt = anders ? !!r && anders.indexOf(q[0]) >= 0 : !!r && r[1] !== q[6] && prevP !== null && prevR !== null && Math.abs((lp - prevP) - (lr - prevR)) >= 0.05;
       rows.push([q[0], Math.round(q[1] * 1000) / 10, 0, echt ? r[1] : q[6], Math.round(lr * 1000) / 1000, q[6], Math.round(lp * 1000) / 1000, Math.round(q[4] * 400) / 100, Math.round(q[4] * 400) / 100]);
       kw.push([r ? r[3] : q[10], q[10]]);
       prevP = lp; prevR = lr; minBuy = Math.min(minBuy, q[1]);
@@ -49,7 +49,7 @@
     return tst('sensor.batterijplan', vg.voordeel === undefined ? 'unknown' : vg.voordeel, {
       punten: rows, terug: terug, terug_prijs: lijst(pa.terug_prijs).filter(Array.isArray).map(function (r) { return [num(r[0]), Math.round(num(r[1]) * 1000) / 10]; }), terug_zon: lijst(pa.terug_zon).filter(Array.isArray).map(function (r) { return [num(r[0]), num(r[1])]; }), zon_dag: pa.zon_dag || null, prijsbron_info: pa.prijsbron_info || {}, zon_ruw: lijst(pa.zon_ruw).filter(Array.isArray).map(function (r) { return [num(r[0]), num(r[1])]; }), kw: kw, pmin_b: eind !== null && eind > 0 ? eind : (isFinite(minBuy) ? minBuy : 0), nom_delta: delta, nom_lading: lv0 === null ? null : Math.max(Math.round((lv0 - delta) * 1000) / 1000, 0), kosten_nom: vg.kosten_gewoon, kosten_plan: vg.kosten_pro, opbrengst: vg.voordeel, volgt_nom: !!vg.volgt_nom,
       lading: lv0, start: first ? first[0] : null, komend_kwartier: first ? first[0] : null, actie: first ? first[5] : null, nom_actie: first ? first[3] : null,
-      modus: uit.actief === 'sturen' ? 'live' : 'schaduw', contract: 'dynamisch', tarief: inst.tarief || 'enkel', versie: pa.versie, nom_strategie: null, zon_vandaag: null, zon_morgen: null, vlaanderen: !!inst.vlaanderen, prijsverschil_nu: pa.prijsverschil_nu || null, inhoud: pa.inhoud || null, geen_prijzen: pa.geen_prijzen || null
+      modus: uit.actief === 'sturen' ? 'live' : 'schaduw', contract: 'dynamisch', tarief: inst.tarief || 'enkel', versie: pa.versie, nom_strategie: null, zon_vandaag: null, zon_morgen: null, vlaanderen: !!inst.vlaanderen, prijsverschil_nu: pa.prijsverschil_nu || null, onderhoud: pa.onderhoud || null, prijsbron: pa.prijsbron || null, inhoud: pa.inhoud || null, geen_prijzen: pa.geen_prijzen || null
     }, p);
   }
   function profiel2x(S) {
@@ -82,7 +82,7 @@
   function lading2x(S) {
     var bat = ((S[ID.bat] || {}).attributes) || {}, pa = ((S[ID.plan] || {}).attributes) || {}, now = num(bat.bruikbaar), onder = num(pa.onder_kwh) || 0, vw = num(pa.verwacht_nu_kwh), at = {};
     if (vw !== null && vw > onder + 0.05) at.lading_plan = Math.round((vw - onder) * 1000) / 1000;
-    // (12-12-2026, punt 11) the charge level of the batteries themselves and the reserve: the kWh above is only what lies above the lowest level, which a reserve raises
+    // the charge level of the batteries themselves and the reserve: the kWh above is only what lies above the lowest level, which a reserve raises
     var soc = num(bat.soc), res = num((((S[ID.totb] || {}).attributes) || {}).reserve_kwh);
     if (soc !== null) at.soc = soc;
     if (res !== null && res > 0) at.reserve = res;

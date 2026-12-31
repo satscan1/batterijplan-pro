@@ -1,6 +1,6 @@
-"""The battery profiles Pro shares with other SatScan apps : the small own table of Pro, taken from the shared database
-``satscan-battery-profiles`` (schema 2, set 4). Pro does not carry the database itself and does not fetch it: this table is a copy of what it says about the batteries Pro knows. A test
-(``test_ems_profiel.py``) compares every line with the database (``www/mcm-release/satscan-battery-profiles-repo.zip``) so the copy cannot drift unseen. No Home Assistant imports.
+"""The battery profiles Pro shares with other SatScan apps: the small own table of Pro, taken from the shared database
+``satscan-battery-profiles`` (schema 2, set 4). Pro does not carry the database itself and does not fetch it: this table is a copy of what it says about the batteries Pro knows. Every line has to stay equal
+to that database, so the copy cannot drift unseen. No Home Assistant imports.
 
 A line says per profile of Pro (``profielen.py``): the id in the database, the connection and the variants it was copied from, ``meetbaar`` (``dc`` / ``alleen_ac`` / ``geen`` / ``onbekend``), the
 warranty (years, cycles, end-of-life % of the capacity; ``None`` = not known, or the variants of the database disagree) and the roles the connection of the database knows. A profile of Pro that is
@@ -66,10 +66,10 @@ TEMP: dict[str, Temp] = {
     "sungrow_sh": Temp(("battery_temperature",), (), "batterij", ""),
     "foxess": Temp(("bms_cell_temp_high",), ("bms_cell_temp_low",), "cel", ""),
     "hoymiles_msa2": Temp(("bat_temp",), (), "batterij", "tenth"),
-}  # (the database says the same: ``test_ems_celtemp.py`` compares it; the first key of the database comes first, the second Marstek key is the one of the OmniBattery integration)
+}  # (the database says the same; the first key of the database comes first, the second Marstek key is the one of the OmniBattery integration)
 
 
-TEMP_ALS = {"marstek_onbekend": "marstek_versie_onbekend"}  # (1.1.2) a Marstek of unknown model: the same sensor names (the shared database has no row for it)
+TEMP_ALS = {"marstek_onbekend": "marstek_versie_onbekend", "marstek_venus_a": "marstek_versie_onbekend"}  # (1.1.2) a Marstek of unknown model: the same sensor names (the shared database has no row for it)
 
 
 def temp(profiel_key: str | None) -> Temp | None:

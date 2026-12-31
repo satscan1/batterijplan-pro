@@ -131,6 +131,57 @@
       "ems_vrij_voor_auto": {
         "name": "EMS: vrij voor de auto"
       },
+      "ems_geschiedenis": {
+        "name": "EMS: geschiedenis"
+      },
+      "ems_nog_te_besparen": {
+        "name": "EMS: nog te besparen"
+      },
+      "ems_sturing": {
+        "name": "EMS: sturing gelukt"
+      },
+      "ems_zon_vermogen": {
+        "name": "EMS: vermogen zon"
+      },
+      "ems_huis_vermogen": {
+        "name": "EMS: vermogen huis"
+      },
+      "ems_net_vermogen": {
+        "name": "EMS: vermogen net"
+      },
+      "ems_stroomverdeling": {
+        "name": "EMS: stroomverdeling"
+      },
+      "ems_resttijd": {
+        "name": "EMS: tijd tot vol of leeg"
+      },
+      "ems_huis_dagen": {
+        "name": "EMS: huis per dag"
+      },
+      "ems_zon_voorspelling": {
+        "name": "EMS: zonvoorspelling"
+      },
+      "ems_meldingen": {
+        "name": "EMS: open meldingen"
+      },
+      "ems_controle": {
+        "name": "EMS: controle van de installatie"
+      },
+      "ems_rapport": {
+        "name": "EMS: cijfers van het rapport"
+      },
+      "ems_capaciteit_behoefte": {
+        "name": "EMS: capaciteit die nodig is"
+      },
+      "ems_advies": {
+        "name": "EMS: advies"
+      },
+      "ems_soc": {
+        "name": "EMS: laadstand van {batterij}"
+      },
+      "ems_vermogen": {
+        "name": "EMS: vermogen van {batterij}"
+      },
       "ems_profiel_health_health": {
         "name": "EMS: profiel van {batterij} (gezondheid) (gezondheid)"
       },
@@ -157,6 +208,57 @@
       },
       "ems_vrij_voor_auto_health": {
         "name": "EMS: vrij voor de auto (gezondheid)"
+      },
+      "ems_geschiedenis_health": {
+        "name": "EMS: geschiedenis (gezondheid)"
+      },
+      "ems_nog_te_besparen_health": {
+        "name": "EMS: nog te besparen (gezondheid)"
+      },
+      "ems_sturing_health": {
+        "name": "EMS: sturing gelukt (gezondheid)"
+      },
+      "ems_zon_vermogen_health": {
+        "name": "EMS: vermogen zon (gezondheid)"
+      },
+      "ems_huis_vermogen_health": {
+        "name": "EMS: vermogen huis (gezondheid)"
+      },
+      "ems_net_vermogen_health": {
+        "name": "EMS: vermogen net (gezondheid)"
+      },
+      "ems_stroomverdeling_health": {
+        "name": "EMS: stroomverdeling (gezondheid)"
+      },
+      "ems_resttijd_health": {
+        "name": "EMS: tijd tot vol of leeg (gezondheid)"
+      },
+      "ems_huis_dagen_health": {
+        "name": "EMS: huis per dag (gezondheid)"
+      },
+      "ems_zon_voorspelling_health": {
+        "name": "EMS: zonvoorspelling (gezondheid)"
+      },
+      "ems_meldingen_health": {
+        "name": "EMS: open meldingen (gezondheid)"
+      },
+      "ems_controle_health": {
+        "name": "EMS: controle van de installatie (gezondheid)"
+      },
+      "ems_rapport_health": {
+        "name": "EMS: cijfers van het rapport (gezondheid)"
+      },
+      "ems_capaciteit_behoefte_health": {
+        "name": "EMS: capaciteit die nodig is (gezondheid)"
+      },
+      "ems_advies_health": {
+        "name": "EMS: advies (gezondheid)"
+      },
+      "ems_soc_health": {
+        "name": "EMS: laadstand van {batterij} (gezondheid)"
+      },
+      "ems_vermogen_health": {
+        "name": "EMS: vermogen van {batterij} (gezondheid)"
       },
       "laatste_backup": {
         "name": "Laatste back-up"
@@ -347,8 +449,9 @@
         }
       },
       "slijtage_wissel": {
-        "name": "Batterijen afwisselen: welke batterij voorgaat, wisselt per dag of per week",
+        "name": "Batterijen afwisselen: welke batterij voorgaat, wisselt per half uur, per dag of per week",
         "state": {
+          "halfuur": "Per half uur",
           "dag": "Per dag",
           "week": "Per week"
         }

@@ -1,6 +1,6 @@
 """Switching on temperature . No Home Assistant imports: only arithmetic on the numbers it is given.
 
-The base stays the normal alternating of the batteries per day or week (``wear.lead``). On top of it: a battery with a temperature sensor that gets warmer than the limit (``te warm vanaf``, 30 to 45 degrees C,
+The base stays the normal alternating of the batteries per day, week or half hour (``wear.lead``, ``wear.soc_order``). On top of it: a battery with a temperature sensor that gets warmer than the limit (``te warm vanaf``, 30 to 45 degrees C,
 default 35) is relieved: the other steered batteries take its work. It comes back only below the return limit (the limit minus 5 degrees), and there are at least 30 minutes between two changes.
 
 * Every steered battery may take over, also one without a sensor (the battery management guards its own safety). A battery WITH a sensor only when it is below the return limit.
@@ -15,7 +15,7 @@ from typing import Any, Mapping
 
 GRENS_MIN, GRENS_MAX, GRENS_STD = 30.0, 45.0, 35.0
 TERUG_VERSCHIL = 5.0  # the return limit is always 5 degrees below the limit (no second setting)
-MIN_WISSEL_S = 1800.0  # at least 30 minutes between two changes of who is relieved 
+MIN_WISSEL_S = 1800.0  # at least 30 minutes between two changes of who is relieved
 
 
 def grens(waarde: Any) -> float:

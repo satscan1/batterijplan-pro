@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover
 VERSION = 1
 KEEP_COPIES = 10  # the dated copies Pro keeps next to the latest back-up
 NEVER = (C.CONF_STEER_MODE, C.CONF_SETUP_DONE, C.CONF_FIRST_DONE, C.CONF_LAYOUT, *C.STEER_UNIT_KEYS.values(), *C.CONFIRM_UNIT_KEYS.values())  # what Pro steers (the confirmation that Pro may steer a battery it found is a steering permission too) and the first start: a back-up never changes these
-# The tuning ("afstelling"): the regulator of zero on the meter, and the thresholds of "the car charges" (22-12-2026, J3: no longer the price difference, Pro sets that itself). Sources, contract, prices and batteries stay.
+# The tuning ("afstelling"): the regulator of zero on the meter, and the thresholds of "the car charges" (no longer the price difference, Pro sets that itself). Sources, contract, prices and batteries stay.
 TUNING = (C.CONF_NOM_TARGET, C.CONF_NOM_HYST, C.CONF_NOM_IDLE, C.CONF_NOM_KP, C.CONF_NOM_KI, C.CONF_NOM_KD, C.CONF_NOM_ERR_DAMP, C.CONF_NOM_OUT_DAMP,
           C.CONF_EV_ON_W, C.CONF_EV_ON_S, C.CONF_EV_OFF_W, C.CONF_EV_OFF_MIN)
 
@@ -93,7 +93,7 @@ def changes(current: dict[str, Any], wanted: dict[str, Any]) -> dict[str, Any]:
 
 
 def verschil(current: dict[str, Any], items: dict[str, Any] | None) -> list[list[Any]]:
-    """(22-12-2026, v1.2.0, P) What Restore would really change now: [[key of the setting, what its entity shows then]]. For the question the settings window asks first."""
+    """What Restore would really change now: [[key of the setting, what its entity shows then]]. For the question the settings window asks first."""
     wil = changes(current, items or {})
     return [[d.key, dan] for d in SETTING_DEFS if d.opt in wil for dan in (entity_value(d, {**current, **wil}),) if dan != entity_value(d, current)]
 

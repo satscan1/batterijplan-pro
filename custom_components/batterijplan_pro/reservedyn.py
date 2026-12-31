@@ -1,4 +1,4 @@
-"""The dynamic reserve .
+"""The dynamic reserve (no Home Assistant imports).
 
 Setting "Reserve: vast / dynamisch". Fixed (the standard): the number "Minimale reserve" is the reserve, every day, as before. Dynamic: every evening at the start of the off-peak hours Pro sets the
 reserve for that night and the next day from the sun expected after the night: the sun fills the battery completely = 0,3 x the number; almost no sun = 1,2 x the number; in between linear.

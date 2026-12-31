@@ -12,6 +12,7 @@ Set-points: positive = charge, negative = discharge (watt, total of all units).
 from __future__ import annotations
 
 import dataclasses
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,9 +27,9 @@ N_INFLATE = nom.ETA_MAX_INFLATE  # the most that is asked over the real power (1
 NOM_MARGE_W = 10.0  # the INTERNAL margin of Nul op de Meter: Pro steers to -10 W (a little feed-in) instead of 0 W; the setting and the screen keep saying 0 W (``nom_doel_w``)
 MIN_W = 50.0  # below this a unit rests (no flapping on a few watts)
 STOP_W = 15.0  # a unit that already works only rests below this (22-11-2026): start at 50 W, stop at 15 W, so a surplus that swings around 50 W does not switch the battery on and off
-IDLE_RELAIS_S = 300.0  # (23-11-2026, ; was MIN_RUN_S = 12 s) a unit that has nothing to do keeps its relay on (asked 1 W) this long before it is switched off: no clicking around 0 W, no restart delay when the work comes back
+IDLE_RELAIS_S = 300.0  # (was MIN_RUN_S = 12 s) a unit that has nothing to do keeps its relay on (asked 1 W) this long before it is switched off: no clicking around 0 W, no restart delay when the work comes back
 IDLE_W = 1  # the power a unit is asked while it waits (the relay stays on)
-WRITE_DIFF_W = 20.0  # a power number is only rewritten when it differs by more than this (25-11-2026, voorstel 23: was 25; the regulation sends from 20 W, a smaller per-unit limit would swallow it)
+WRITE_DIFF_W = 20.0  # a power number is only rewritten when it differs by more than this (was 25; the regulation sends from 20 W, a smaller per-unit limit would swallow it)
 REGELAAR_METER, REGELAAR_SPRONG = "meter", "sprong"  # ``nom_regelaar``: "meter" = the regulation on the meter only (standard); "sprong" = the regulation of 22/23-11 with the jump on the battery power (stilgezet, still in the code)
 
 
@@ -55,12 +56,55 @@ class UnitState:
     warm: bool = False  # (19-12-2026, koppeling v1.2 section 4) relieved because of its temperature (``warmte.Warmte``): it counts as "at its edge" in both directions: it works last, only when the others cannot give the demand
     warm_rang: float = 0.0  # the order among relieved units: the coolest first (the temperature when the relief started)
     warm_mag_niet: bool = False  # a unit with a sensor that is not below the return limit: it may not take over from a relieved unit (it is asked after the units that may)
-    leeg_pct: float | None = None  # this unit's own room above the lowest level that counts as empty; None = ``LEEG_PCT``, 0 = none (a Venus E is used down to its lowest level)
     cutoff_piek: float | None = None  # % the lowest level WITHOUT the reserve: only peak shaving (Flanders, rule on) may discharge down to it; None = no reserve or no peak rule
-    lead_discharge: bool | None = None  # (22-12-2026, L) this unit leads its power group when discharging; None = the same as ``lead`` (all units of equal power)
-    was_charge_w: float | None = None  # (22-12-2026, L) its last measured limit when charging, lapsed but not proven gone (``wear.Edges.was``); None = nothing in doubt
+    lead_discharge: bool | None = None  # this unit leads its power group when discharging; None = the same as ``lead`` (all units of equal power)
+    was_charge_w: float | None = None  # its last measured limit when charging, lapsed but not proven gone (``wear.Edges.was``); None = nothing in doubt
     was_discharge_w: float | None = None  # the same for discharging
+    beurt: tuple[int, int] | None = None  # (25-12-2026) its place by charge level this half hour (charging, discharging; 0 = first), with the choice "per half hour" (``wear.soc_order``); None = the leader of the day or week
     kracht_w: float | None = None  # its set discharge power, before a limit of the moment (the phase guard) lowers ``max_discharge_w``: the order of discharging goes by this; None = ``max_discharge_w``
+
+
+@dataclass
+class Ronde:
+    """Two or more batteries: the one that does the maintenance round now. It is steered as a battery of its own, the others go on as usual (``_decide_ronde``)."""
+
+    key: str
+    fase: str  # leeg | vol
+    s: dict[str, Any]  # the settings that hold for it
+    point: dict[str, Any] | None  # its own plan point for this quarter
+    nom_vast: bool
+    soc_min: float
+    soc_max: float
+    reg: Any  # its own regulator (nom.NomRegulator)
+
+
+@dataclass
+class Overname:
+    """The plan let the batteries sell or charge from the grid, and now the regulator takes over. A battery needs a few seconds to follow: until then what it still does stands in
+    the grid measurement, and that is no surplus (or shortage) for another battery.
+    * the first step does not answer the grid but starts from what the house needs without the batteries: the grid less what they did on the order of the plan. A real surplus is charged at once;
+    * after that the part of the error that the batteries on their way explain does not count, until they are there and the meter has seen it (``meter_s``), at most until ``tot``: a battery that does not
+      stop is not waited for any longer. An error the other way always counts."""
+
+    bat_w: float  # what the steered batteries did on the order of the plan (W, + charge)
+    tot: float  # the latest moment the wait ends
+    meter_s: float  # how long the meter may be behind
+    begonnen: bool = False
+    klaar: float | None = None  # since when the batteries do what is asked
+
+    def fout(self, now: float, fout_w: float, asked_w: float, bat_w: float | None) -> float:
+        """The part of the error (target - grid) that counts now. ``asked_w``: what is asked of the batteries, ``bat_w``: what they do (None = not known)."""
+        if self.klaar is None and bat_w is not None and abs(bat_w - asked_w) <= max(KLAAR_W, KLAAR_DEEL * abs(asked_w)):
+            self.klaar = now
+        if now >= self.tot or (self.klaar is not None and now - self.klaar >= self.meter_s):
+            return fout_w
+        onderweg = asked_w - self.bat_w  # they still have to go this way: until then the grid shows an error of the same sign
+        if onderweg * fout_w <= 0:
+            return fout_w
+        return math.copysign(max(abs(fout_w) - abs(onderweg), 0.0), fout_w)
+
+
+KLAAR_W, KLAAR_DEEL = 100.0, 0.25  # a battery that is this close to what is asked is there (its own measurement can differ by its losses)
 
 
 @dataclass
@@ -79,15 +123,18 @@ class ExecInput:
     ev_unknown: bool = False  # a charger sensor is chosen but gives no value and the car was not charging: the rule does nothing
     stage: Any = None  # wear.Stager: which units work (one at low demand, the second above a limit); None = all units that can, share together
     nom_vast: bool = False  # fixed contract without peak shaving: there is no plan to follow, the batteries do exactly what Nul op de Meter does (the car rule still applies)
-    geen_net: bool = False  # the coordination says nobody has priority (step B): the plan is followed but nothing is charged from the grid
+    geen_net: bool = False  # the coordination says nobody has priority: the plan is followed but nothing is charged from the grid
     volg: tuple[float | None, float | None] = (None, None)  # (charge, discharge) what the batteries really give of what is asked (powerlearn.ratio, averaged over the units); the regulator starts from it
     unit_since: dict[str, tuple[str, float]] | None = None  # per unit that works now: (charge | discharge, since when); the start and stop limits of ``spread`` go by it
     unit_idle: dict[str, float] | None = None  # per unit that waits with its relay on (asked IDLE_W): since when; after IDLE_RELAIS_S ``spread`` switches it off
     proef: tuple[str, float] | None = None  # (25-11-2026) the test step for the reaction time (reactietijd.py): (unit, W more charge); only while Pro steers
     nom_stil: bool = False  # (25-11-2026) the regulator waits (during a test step and just after it): the set-point stays
-    ev_huis_w: float | None = None  # (punt 16) the car charges and the user chose "house from the battery": the most that may be discharged (house without the car, less a margin); None = nothing
+    ev_huis_w: float | None = None  # the car charges and the user chose "house from the battery": the most that may be discharged (house without the car, less a margin); None = nothing
     ev_bat_w: float | None = None  # the car takes part of its energy from the home battery now (experiment on, Pro steers, quarter released): the most that may be discharged (house use now + the released power); None = the rule as before
+    ronde: Ronde | None = None  # the battery that does the maintenance round while there are others; ``point`` and the levels are then those of the others, ``battery_w`` and ``grid_w`` still count all
     ontlast: dict[str, float] | None = None  # units that relieve their phase now (fasegrens.py): W asked (+ charge, - discharge, 0 stop); it goes before the plan and every rule
+    overname: Overname | None = None  # the regulator just took over from an order of the plan
+    buiten_w: float = 0.0  # W (+ charging) of batteries another party steers now: not part of the grid Pro regulates on
 
 
 @dataclass
@@ -124,7 +171,7 @@ def _soc_flags(u: UnitState, soc_max: float) -> tuple[bool, bool]:
     """(can discharge, can charge) for one unit by its own state of charge and its own lowest / highest level; unknown = no (never act blind)."""
     if u.soc is None:
         return False, False
-    return u.soc > u.cutoff + 0.5, u.soc < _hi(u, soc_max) - 0.5
+    return u.soc > u.cutoff + STOP_PCT, u.soc < _hi(u, soc_max) - STOP_PCT
 
 
 def sell_floor(u: UnitState, s: dict[str, Any]) -> float:
@@ -138,23 +185,24 @@ def _hi(u: UnitState, soc_max: float) -> float:
     return min(hi, u.hold_pct) if u.hold_pct is not None else hi
 
 
-LEEG_PCT = 1.0  # less than this share of the capacity above Pro's lowest level (planner floor incl. safety margin) counts as empty: there is nothing to discharge. The old fixed 0.1 kWh (about 1 % of the two batteries of the real case) cost a single 5 kWh battery about 2 %.
+STOP_PCT = 0.5  # (%) a battery is no longer asked to discharge this close above its lowest level (nor to charge this close under its highest); the maintenance round and the plan count it as empty there
 
 
-def leeg_ruimte(units: "list[UnitState]") -> float:
-    """The room (% of all batteries together) above the lowest level that counts as empty: ``LEEG_PCT``, weighed by capacity when a unit has its own (``UnitState.leeg_pct``)."""
-    cap = sum(float(u.capacity_kwh or 0.0) for u in units)
-    if cap <= 0 or all(u.leeg_pct is None for u in units):
-        return LEEG_PCT
-    return sum(float(u.capacity_kwh or 0.0) * (LEEG_PCT if u.leeg_pct is None else u.leeg_pct) for u in units) / cap
+def batteries_full(inp: ExecInput) -> bool:
+    """Is there nothing left to charge: no battery Pro steers (and knows the level of) can still take charge by its OWN highest level (``_hi``, so also the hold level). The level of all
+    together says nothing about that: with one at 99 % and one at 100 % the first still charges. Without such a battery: the level of all together, as before."""
+    mine = [u for u in inp.units if u.steer and not u.ongeldig and u.soc is not None]
+    if mine:
+        return not any(_soc_flags(u, inp.soc_max)[1] for u in mine)
+    return inp.soc_total is not None and inp.soc_total >= inp.soc_max - 0.5
 
 
 def batteries_empty(inp: ExecInput) -> bool:
-    """Are the batteries empty: all together at Pro's lowest level (the lowest level plus the safety margin, with ``LEEG_PCT`` of the capacity as room (none for a Venus E, ``leeg_ruimte``), so it scales with the battery), or no steered unit above its own lowest level. Unknown charge levels are not "empty" (that is ``soc_onbekend``)."""
+    """Are the batteries empty: all together at Pro's lowest level (the lowest level plus the safety margin; no extra room), or no steered unit above its own lowest level. Unknown charge levels are not "empty" (that is ``soc_onbekend``)."""
     soc = inp.soc_total
     if soc is None:
         return False
-    if soc <= inp.soc_min + leeg_ruimte(inp.units):
+    if soc <= inp.soc_min + 1e-6:  # (the last bit: a level weighed over several batteries)
         return True
     mine = [u for u in inp.units if u.steer and not u.ongeldig]
     return bool(mine) and all(u.soc is not None and not _soc_flags(u, inp.soc_max)[0] for u in mine)
@@ -162,6 +210,10 @@ def batteries_empty(inp: ExecInput) -> bool:
 
 def decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     """What the batteries should do now; units that relieve a phase that threatens to overload stand outside the plan and the regulation as long as it lasts."""
+    if inp.buiten_w:
+        inp = _zonder_buiten(inp)
+    if inp.ronde is not None:
+        return _decide_ronde(inp, reg, steering)
     if not inp.ontlast:
         return _decide(inp, reg, steering)
     mee = {u.key: w for u in inp.units for k, w in inp.ontlast.items() if u.key == k and u.steer and not u.ongeldig}
@@ -187,6 +239,74 @@ def decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     return intent
 
 
+def _zonder_buiten(inp: ExecInput) -> ExecInput:
+    """A battery another party steers now is left out: Pro's batteries do not take up what it does (else the energy goes round from one battery to another). The grid is seen without
+    its power; the limits of the grid stay those of the real grid, so what it uses of them is taken off."""
+    w = inp.buiten_w
+    s = inp.s
+    if s.get("exportgrens_aan"):
+        s = {**s, "exportgrens_w": max(float(s.get("exportgrens_w", 500)) + w, 0.0)}
+    return dataclasses.replace(inp, buiten_w=0.0, s=s, grid_w=None if inp.grid_w is None else inp.grid_w - w,
+                               allowed_import_w=None if inp.allowed_import_w is None else inp.allowed_import_w - w)
+
+
+def _watt(uc: UnitCmd) -> float:
+    return float(uc.power_w) if uc.action == "charge" else -float(uc.power_w) if uc.action == "discharge" else 0.0
+
+
+def _decide_ronde(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
+    """One battery does the maintenance round, the others keep working. Two decisions, each with its own regulator and its own view of the grid:
+    * the battery of the round sees the house and the sun as if it were alone (the grid less what the others do), so it serves the house first and takes the sun first;
+    * the others see what that leaves of the house and of the sun. What the round sells is not in it, so they do not store it; what it takes from the grid is not in it either, so they do not fill it.
+    The limits of the grid (peak shaving, feed-in) hold for all together: what the round uses of them is taken off for the others."""
+    rd = inp.ronde
+    x = next((u for u in inp.units if u.key == rd.key), None)
+    los = lambda alle, mijn: {k: v for k, v in (alle or {}).items() if (k == rd.key) == mijn} or None  # noqa: E731
+    if x is None or not x.steer or x.ongeldig or x.soc is None or inp.grid_w is None or inp.battery_w is None:  # not steered or nothing known about it now: it rests and the others work with the grid as it is
+        i = decide(dataclasses.replace(inp, ronde=None, ontlast=los(inp.ontlast, False), units=[dataclasses.replace(u, steer=False) if u is x else u for u in inp.units]), reg, steering)
+        if x is not None and x.steer:
+            i.units = [UnitCmd(uc.key, "stop", 0, True, "offline") if uc.key == rd.key else uc for uc in i.units]
+        return i
+    eigen_w = float(x.power_w or 0.0)
+    rest_w = inp.battery_w - eigen_w
+    kaal = inp.grid_w - inp.battery_w  # the house less the sun, without any battery
+    ir = decide(dataclasses.replace(inp, ronde=None, s=rd.s, units=[x], soc_total=x.soc, soc_min=rd.soc_min, soc_max=rd.soc_max, grid_w=kaal + eigen_w, battery_w=eigen_w, point=rd.point, nom_vast=rd.nom_vast, stage=None,
+                                    ontlast=los(inp.ontlast, True), proef=inp.proef if inp.proef and inp.proef[0] == rd.key else None), rd.reg, steering)
+    cmd = ir.units[0]
+    others = [u for u in inp.units if u.key != rd.key]
+    if rd.fase == "vol" and cmd.action == "discharge" and cmd.why != "fase_ontlasten":  # only a peak asks this of a battery that is being filled: the others hold the reserve, it helps with what they cannot give
+        kan = sum(float(u.max_discharge_w) for u in others if u.steer and not u.ongeldig and u.soc is not None and u.soc > (u.cutoff if u.cutoff_piek is None else u.cutoff_piek) + STOP_PCT)
+        w = min(max(kaal - float(inp.allowed_import_w or 0.0) - kan, 0.0), float(cmd.power_w)) if inp.allowed_import_w is not None else 0.0
+        cmd = UnitCmd(cmd.key, "discharge" if w >= MIN_W else "stop", int(round(w)) if w >= MIN_W else 0, True, cmd.why)
+        rd.reg.apply(_watt(cmd)) if steering and ir.nom is not None else None
+    w = _watt(cmd)
+    ontlast = cmd.why == "fase_ontlasten"
+    if kaal > 0:  # its share of the house: all it can give in the step "empty" (its own regulator does the rest), else what it gives
+        kan = min(float(x.max_discharge_w), float(x.can_discharge_w) if x.can_discharge_w is not None else float("inf"))
+        blijft = kaal - min(kan if rd.fase == "leeg" and not ontlast and (w < 0 or kaal <= MIN_W) else max(-w, 0.0), kaal)
+    else:
+        kan = min(float(x.max_charge_w), float(x.can_charge_w) if x.can_charge_w is not None else float("inf"))
+        blijft = kaal + min(kan if w > 0 and ir.mode != "laden_net" and not ontlast else max(w, 0.0), -kaal)
+    over = kaal + w - blijft  # what the round takes from the grid (+) or gives to it (-)
+    over = min(over, 0.0) if w < 0 else max(over, 0.0)  # a battery that gives does not take: what is left is its regulator that is still on its way, or a meter that comes in later than the other
+    bewust = ir.mode in ("verkopen", "laden_net")
+    s = inp.s
+    if s.get("exportgrens_aan") and over < 0:
+        s = {**s, "exportgrens_w": max(float(s.get("exportgrens_w", 500)) + over, 0.0)}
+    pt = inp.point
+    if pt is not None and bewust and (over < -MIN_W and pt.get("action") == "L" or over > MIN_W and pt.get("action") == "V"):  # the others do not store what is sold now, and do not sell what is bought now
+        pt = {**pt, "action": "H" if pt["action"] == "L" else "O", "ac_in": 0.0, "ac_out": 0.0}
+    min_ = lambda v: None if v is None else max(float(v) - max(-w, 0.0), 0.0)  # noqa: E731
+    rest = decide(dataclasses.replace(inp, ronde=None, s=s, units=others, grid_w=blijft + rest_w, battery_w=rest_w, point=pt, allowed_import_w=None if inp.allowed_import_w is None else max(inp.allowed_import_w - max(over, 0.0), 0.0),
+                                      ontlast=los(inp.ontlast, False), proef=inp.proef if inp.proef and inp.proef[0] != rd.key else None, ev_huis_w=min_(inp.ev_huis_w), ev_bat_w=min_(inp.ev_bat_w)), reg, steering)
+    by = {uc.key: uc for uc in [*rest.units, cmd]}
+    eerst, dan = (ir, rest) if abs(w) >= MIN_W and not ontlast else (rest, ir)
+    grenzen = ("afnamegrens", "exportgrens", "piek_reserve", "fase_ontlasten", "auto_laadt", "auto_huis")
+    out = Intent(mode=eerst.mode, source=eerst.source, setpoint_w=round(sum(_watt(uc) for uc in by.values()), 1), reasons=[*eerst.reasons, *(q for q in dan.reasons if q in grenzen and q not in eerst.reasons)],
+                 units=[by[u.key] for u in inp.units], nom=None if bewust and abs(over) >= MIN_W else eerst.nom)  # the grid is not at zero on purpose while the round sells or buys
+    return out
+
+
 def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     """What the batteries should do now. ``steering``: the regulator keeps its own state (the battery follows it); in shadow it restarts from the
     measured battery power at every call, so the shown set-point is the correction Pro would apply to what the battery really does now."""
@@ -195,12 +315,14 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     if inp.point is not None and inp.point.get("action") in PLAN_MODE:
         mode, source = PLAN_MODE[inp.point["action"]], "plan"
     elif inp.nom_vast:
-        mode, source = "zelfverbruik", "plan"  # a fixed contract: the plan IS Nul op de Meter : no "no plan" note
+        mode, source = "zelfverbruik", "plan"  # a fixed contract: the plan IS Nul op de Meter: no "no plan" note
     else:
         mode, source = "zelfverbruik", "geen_plan"
         reasons.append("geen_plan")
-    max_c = sum(u.max_charge_w for u in inp.units if u.steer and not u.ongeldig)  # (29-11-2026) the regulator never counts beyond what the usable units can do
-    max_d = sum(u.max_discharge_w for u in inp.units if u.steer and not u.ongeldig)
+    usable = [u for u in inp.units if u.steer and not u.ongeldig]
+    laadt = [u for u in usable if u.soc is None or _soc_flags(u, inp.soc_max)[1]] or usable  # a full battery takes nothing: the regulator does not count its charge power while another can still charge
+    max_c = sum(u.max_charge_w for u in laadt)  # (29-11-2026) the regulator never counts beyond what the usable units can do
+    max_d = sum(u.max_discharge_w for u in usable)
     if not any(u.steer for u in inp.units):
         reasons.append("geen_eenheid")
     grid, bat = inp.grid_w, inp.battery_w
@@ -236,8 +358,16 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         if meter:  # (25-11-2026) on the meter only, one step per round; the battery power is not handed to the regulator
             if inp.nom_stil and steering:
                 r = nom.NomResult(round(reg.out, 1), params.target_w - grid, False, "proef")
+            elif steering and inp.overname is not None and not inp.overname.begonnen:
+                inp.overname.begonnen = True
+                reg.begin(inp.now_ts, min(max(params.target_w - grid + inp.overname.bat_w, -max_d), max_c), params.ronde_s)
+                r = nom.NomResult(round(reg.out, 1), params.target_w - grid, True)
             else:
-                r = reg.step_meter(inp.now_ts, grid, params, max_c, max_d)
+                net = grid
+                if steering and inp.overname is not None:
+                    doen = [u.power_w for u in inp.units if u.steer and not u.ongeldig]
+                    net = params.target_w - inp.overname.fout(inp.now_ts, params.target_w - grid, reg.out, None if None in doen else sum(doen))
+                r = reg.step_meter(inp.now_ts, net, params, max_c, max_d)
             nominfo = {"fout_w": round(r.error_w), "setpoint_w": round(r.setpoint_w), "vastgehouden": r.held, "sprong": False, "volg_laden": round(reg.eta[1], 3), "volg_ontladen": round(reg.eta[-1], 3),
                        "regelaar": REGELAAR_METER, "profiel": s.get("nom_profiel"), "ronde_s": params.ronde_s, "situatie": s.get("nom_situatie")}
             return idle_when_empty(r.setpoint_w)
@@ -294,7 +424,7 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         u = regulate() if use_nom else plan_w
         reasons.append("nom" if use_nom else "zelfverbruik")
 
-    # without a usable grid meter nothing is steered: the batteries wait on stand-by until the measurement is back . Charging from the grid and feeding in from the plan
+    # without a usable grid meter nothing is steered: the batteries wait on stand-by until the measurement is back. Charging from the grid and feeding in from the plan
     # would otherwise go on without anyone watching the grid; Nul op de Meter already stood still (regulate).
     if grid is None:
         if "geen_netmeting" not in reasons:
@@ -347,7 +477,7 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         u, _ = absorb(), reasons.append("regel_terugleveren")
     if not s.get("regel_laden", True) and mode == "laden_net":
         u, _ = 0.0, reasons.append("regel_laden")
-    # a negative feed-in price (contract model, klus F stap 5): feeding in costs money, so the battery never feeds in; it only takes in what the sun gives (charging is better than selling)
+    # a negative feed-in price (contract model): feeding in costs money, so the battery never feeds in; it only takes in what the sun gives (charging is better than selling)
     if mode == "verkopen" and float(pt.get("sell") or 0.0) < 0:
         u, _ = absorb(), reasons.append("terugleverprijs_negatief")
     # state of charge
@@ -358,7 +488,7 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     elif soc is not None:
         if leeg and u <= 0:  # empty batteries that do not charge: no discharge, and the reason says so in every mode (also a hold or a plan without discharge)
             u, _ = 0.0, reasons.append("soc_onder")
-        if soc >= inp.soc_max - 0.5 and u > 0:
+        if u > 0 and batteries_full(inp):
             u, _ = 0.0, reasons.append("soc_boven")
         # feeding in stops per battery at its own level (see spread); when no steered battery is above its level, nothing is fed in
         if mode == "verkopen" and u < 0 and not any(x.steer and x.soc is not None and x.soc > sell_floor(x, s) for x in inp.units):
@@ -505,11 +635,12 @@ def _kracht(units: list[UnitState]) -> dict[str, int]:
 
 
 def _order(u: UnitState, charge: bool, working: Any = (), kracht: dict[str, int] | None = None) -> tuple:
-    """Who goes first: a unit near full (charging) or near empty (discharging) never goes first while another can ; then the leader of the day. Among units that are all near
-    their edge the one that works goes on (no swapping on one percent): when it takes less than asked, the measured limit brings the other in (``wear.Edges``). Discharging :
-    the lowest discharge power first (``kracht``), the turns go only between units of equal power; charging keeps the leader of the day."""
+    """Who goes first: a unit near full (charging) or near empty (discharging) never goes first while another can; then the leader of the day. Among units that are all near
+    their edge the one that works goes on (no swapping on one percent): when it takes less than asked, the measured limit brings the other in (``wear.Edges``). Discharging:
+    the lowest discharge power first (``kracht``), the turns go only between units of equal power; charging keeps the leader of the day. With the choice "per half hour" (``beurt``) the place by charge level takes the place of the leader."""
     edge = _rand(u, charge)
-    return (edge, u.warm_rang if u.warm else 0.0, u.warm_mag_niet, edge and u.key not in working, 0 if charge or kracht is None else kracht.get(u.key, 0), not (u.lead if charge or u.lead_discharge is None else u.lead_discharge), u.key)  # (19-12-2026) a relieved unit is at its edge: last, the coolest of them first; a unit that may not take over comes after the ones that may
+    voor = u.beurt[0 if charge else 1] if u.beurt is not None else not (u.lead if charge or u.lead_discharge is None else u.lead_discharge)
+    return (edge, u.warm_rang if u.warm else 0.0, u.warm_mag_niet, edge and u.key not in working, 0 if charge or kracht is None else kracht.get(u.key, 0), voor, u.key)  # (19-12-2026) a relieved unit is at its edge: last, the coolest of them first; a unit that may not take over comes after the ones that may
 
 
 def _may(u: UnitState, action: str, soc_max: float) -> bool:

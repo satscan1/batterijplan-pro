@@ -63,7 +63,7 @@ class PriceModel:
     bonus_auto: bool = False  # True: the daytime is sunrise to sunset of that day (needs ``location``), the fixed hours above are then not used
     location: tuple[float, float] | None = None  # (latitude, longitude) of the home, for ``bonus_auto``
     fixed_feed_in: float | None = None  # EUR/kWh fixed feed-in tariff (Germany): replaces the market-based feed-in price
-    # Contract model : every block is off or neutral at its default, so a model that does not set them prices exactly as before (see docs 11)
+    # Contract model: every block is off or neutral at its default, so a model that does not set them prices exactly as before
     feed_basis: str = "automatisch"  # "automatisch" (fixed when ``fixed_feed_in`` is set, else market + add-on: as before), "markt" (bare market price), "markt_opslag" (market + add-on), "vast" (fixed_feed_in), "maandindex" (feed_monthly, the same all month), "afname_zonder_eb" (market price incl. VAT + add-on, saldering: see below)
     feed_monthly: float = 0.0  # EUR/kWh the monthly index pays (basis "maandindex")
     fee_tier_kwh: float = 0.0  # 0 = one add-on; else the add-on above applies up to this many kWh of feed-in in the year, ``fee_above`` after that
@@ -90,10 +90,10 @@ class PriceModel:
     net_to: int = 23
     # Saldering : with basis "afname_zonder_eb" the energy tax comes on top of the feed-in price on quarters up to and including ``salder_tot`` (ISO day,
     # NL: 2026-12-31), but only while the own consumption of the period is not yet used up (``salder_ruimte_kwh`` = kWh taken from the grid minus kWh fed in, so far); after that never
-    factor_buy: float = 1.0  # (punt 21) dynamic contract: factor on the market price when taking from the grid (not on an all-in price)
+    factor_buy: float = 1.0  # dynamic contract: factor on the market price when taking from the grid (not on an all-in price)
     factor_sell: float = 1.0  # the same when feeding in
     fee_in_bonus: bool = False  # supplier Zonneplan: from the day after SALDEREN_TOT feed-in is the bare market price WITHOUT VAT; the add-on (excl. VAT) only comes with the sun bonus
-    wettelijk_min: tuple[str, str, float] | None = None  # (22-12-2026, E1) the legal minimum as the supplier applies it per quarter: (first day, last day, part of market price + add-on); only with ``zonder_btw`` (leveranciers.WETTELIJK_MIN)
+    wettelijk_min: tuple[str, str, float] | None = None  # the legal minimum as the supplier applies it per quarter: (first day, last day, part of market price + add-on); only with ``zonder_btw`` (leveranciers.WETTELIJK_MIN)
     salder_tot: str = ""
     salder_ruimte_kwh: float = 0.0
     # the energy tax per year from Pro's own table (const.TAXES), only when the setting is the table value (not an own value and not another profile value):
@@ -224,7 +224,7 @@ def eb_terug(m: PriceModel, local: datetime) -> float:
 
 
 def saldering_deel(m: PriceModel, t: int, raw: float) -> float:
-    """(22-12-2026, E4) What saldering puts in the feed-in price of quarter ``t`` (EUR/kWh): the energy tax back and the VAT over market price and add-on (``_basis``). The bonus is worked out without VAT, so nothing of
+    """What saldering puts in the feed-in price of quarter ``t`` (EUR/kWh): the energy tax back and the VAT over market price and add-on (``_basis``). The bonus is worked out without VAT, so nothing of
     it is in here. 0 outside saldering. May be negative at a very low market price. Only for the check against the price a supplier shows (without VAT and tax); no price is made with it."""
     local = datetime.fromtimestamp(t, tijd.zone(m.time_zone))
     m = van_dag(m, local)
@@ -241,8 +241,8 @@ def feed_in_price(m: PriceModel, t: int, ex: float, solar: bool, local: datetime
         v = 0.0 if (m.eeg_no_negative and ex < 0) else m.fixed_feed_in  # no bonus on a fixed tariff
         return v, v
     base = _basis(m, ex, local)
-    # the basis is the bare market price without VAT; between sunrise and sunset and up to 7,500 kWh a year it is (market price + purchase fee without VAT) x 1.10,
-    # and without the 10 % while that total is not positive (E1: the same outcome per quarter as the integration of Zonneplan, 2026.12.1)
+    # (Zonneplan from 1-1-2027) the basis is the bare market price without VAT; between sunrise and sunset and up to 7,500 kWh a year it is (market price + purchase fee without VAT) x 1.10,
+    # and without the 10 % while that total is not positive (the same outcome per quarter as the integration of Zonneplan)
     fee_in_bonus = zonder_btw(m, local)
     if fee_in_bonus:
         base = ex
@@ -295,7 +295,7 @@ def _split_calc(m: PriceModel, t: int, raw: float | None = None, solar: bool = F
         return (m.price_night if dal else m.price_day), f, f
     p = float(raw or 0.0)
     net = _net_tariff(m, local)
-    if m.basis == "all-in":  # (issue 18) what you pay is the listed price; feed-in starts from the market price inside it, not from the all-in price
+    if m.basis == "all-in":  # (GH-18) what you pay is the listed price; feed-in starts from the market price inside it, not from the all-in price
         buy = p + net * (1 + m.vat)
     elif m.basis == "excl":
         buy = (p * m.factor_buy + m.storage_fee + energy_tax(m, local) + net) * (1 + m.vat)

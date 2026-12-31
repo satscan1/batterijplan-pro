@@ -1,5 +1,3 @@
-// Versie: 17-11-2026 (Batterijplan Pro 1.0.0)
-// Project tag: [BATTERIJPLAN PRO]
 // Kaart "batterijplanpro-piek": Vlaams capaciteitstarief, per dag de hoogste kwartierpiek met de doelgrens en de maandpieken van de laatste 12 maanden.
 // Bron: sensor.batterijplan_pro_piek_maand. De kaart rekent niets en leest alleen de staat van die sensor.
 (function () {

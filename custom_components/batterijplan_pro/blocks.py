@@ -3,11 +3,11 @@
 Per day Pro finds two expensive blocks of two whole hours: the most expensive stretch in the morning (from 05:00 to 12:00) and the most expensive stretch in the evening
 (from 15:00 to 24:00). The rows are then: Night (up to the morning block), Morning expensive, Day (between), Evening expensive, Late (after the evening block).
 
-Where the blocks come from, per day, in this order :
+Where the blocks come from, per day, in this order (after the price analysis of the same day):
 
-* ``tarief``  : a fixed contract with off-peak and peak hours: the blocks lie in the peak hours (the dearest rate), as close as possible to the usual place of the block;
-* ``prijzen`` : a dynamic contract and the prices of THAT day are known for all hours of both windows: the dearest two hours of the day itself;
-* ``geleerd`` : the prices of that day are not known: the pattern of the last 28 days, per kind of day (working day or weekend and public holiday);
+* ``tarief``: a fixed contract with off-peak and peak hours: the blocks lie in the peak hours (the dearest rate), as close as possible to the usual place of the block;
+* ``prijzen``: a dynamic contract and the prices of THAT day are known for all hours of both windows: the dearest two hours of the day itself;
+* ``geleerd``: the prices of that day are not known: the pattern of the last 28 days, per kind of day (working day or weekend and public holiday);
 * ``standaard``: nothing to learn from yet (or a fixed single price, which has no shape): the usual place of the season (winter 08 and 17, spring and autumn 07 and 18, summer 06 and 20 h).
 
 Only arithmetic on numbers it is given: it controls nothing.

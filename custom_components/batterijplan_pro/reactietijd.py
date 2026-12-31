@@ -1,15 +1,15 @@
-"""The reaction time of each battery, and the small test step .
+"""The reaction time of each battery, and the small test step (own design, no Home Assistant imports).
 
 Reaction time = the time from a new ask (the power entity of the battery gets a new value, whoever wrote it) to the moment the measured battery power shows
 half of that change. A battery on RS485/Modbus reacts in a few seconds, one through an app or cloud can take tens of seconds. Pro uses the slowest battery
 that works for the control round (``nomprofiel.ronde_s``).
 
-Passively first : ``ReactieMeter`` measures it from the ordinary jumps of the ask that happen anyway (a kettle, a cloud; also while
+Passively first: ``ReactieMeter`` measures it from the ordinary jumps of the ask that happen anyway (a kettle, a cloud; also while
 another regulation steers and Pro is in shadow, because the ask is read from the entities). Only when there were too few usable jumps does Pro use the
 TEST STEP (``Proefstap``): one battery, 150 W more charge (or less discharge) for 30 s, three times, only while Pro really steers and every condition of
 ``mag_proefstap`` holds; when a condition breaks during the step, the old ask comes back at once and the measurement does not count.
 
-The power before a step is the last one measured, also when that was before the step began: until 1.2.0 every step forgot it, so no step could ever count.
+ The power before a step is the last one measured, also when that was before the step began: until 1.2.0 every step forgot it, so no step could ever count.
 Every battery gets the test step; one that reports no usable power (none, or an unknown sign) is measured at the grid meter, with three steps that agree and a grid that stays up until the end of each step.
 """
 from __future__ import annotations

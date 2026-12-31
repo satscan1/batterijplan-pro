@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover
 
 _LOGGER = logging.getLogger(__name__)
 ALLOWED_SERVICES = frozenset({("number", "set_value"), ("select", "select_option"), ("switch", "turn_on"), ("switch", "turn_off")})
-ACTION_SERVICES = frozenset(tuple(s.split(".", 1)) for s in aansturing.ACTION_SERVICES)  # actions of an integration on a DEVICE : only these, only for a device in the control map
+ACTION_SERVICES = frozenset(tuple(s.split(".", 1)) for s in aansturing.ACTION_SERVICES)  # actions of an integration on a DEVICE (Huawei): only these, only for a device in the control map
 
 
 

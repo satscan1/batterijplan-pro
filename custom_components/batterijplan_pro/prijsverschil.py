@@ -13,20 +13,27 @@ from typing import Any
 VERSCHIL_KWH = 0.05  # a quarter in which the battery moves this much differently than at Nul op de Meter counts (as on the card)
 
 
-def afwijkend(points: list[dict[str, Any]], referentie: list[dict[str, Any]], level0: float, delta0: float, onder: float) -> list[dict[str, Any]]:
-    """The quarters of the plan that really differ from Nul op de Meter. ``level0``: stored kWh now; ``delta0``: what Pro holds more than the imaginary battery of Nul op de Meter now."""
+def bijgestuurd(points: list[dict[str, Any]], referentie: list[dict[str, Any]], begin: float | None, delta0: float, onder: float) -> list[dict[str, Any]]:
+    """The one rule for "a quarter in which Pro steers differently": the chart colours these quarters, the shared plan marks them and the line "Prijsverschil" counts them. The action
+    differs AND the battery really moves differently. ``begin``: the usable kWh now (above the lowest level), None = not known (then the first quarter cannot be told); ``delta0``: what Pro holds more than
+    the imaginary battery of Nul op de Meter now; ``onder``: the kWh below the lowest level."""
     ref = {p["t"]: p for p in referentie}
-    prev_p = max(float(level0) - onder, 0.0)
-    prev_r = prev_p - float(delta0)
+    prev_p = None if begin is None else float(begin)
+    prev_r = None if prev_p is None else prev_p - float(delta0)
     uit: list[dict[str, Any]] = []
     for q in points:
         r = ref.get(q["t"])
         lp = max(float(q.get("level") or 0.0) - onder, 0.0)
         lr = lp if r is None else max(float(r.get("level") or 0.0) - onder, 0.0)
-        if r is not None and r.get("action") != q.get("action") and abs((lp - prev_p) - (lr - prev_r)) >= VERSCHIL_KWH:
+        if r is not None and prev_p is not None and prev_r is not None and r.get("action") != q.get("action") and abs((lp - prev_p) - (lr - prev_r)) >= VERSCHIL_KWH:
             uit.append(q)
         prev_p, prev_r = lp, lr
     return uit
+
+
+def afwijkend(points: list[dict[str, Any]], referentie: list[dict[str, Any]], level0: float, delta0: float, onder: float) -> list[dict[str, Any]]:
+    """``bijgestuurd`` with ``level0``: the stored kWh now."""
+    return bijgestuurd(points, referentie, max(float(level0) - onder, 0.0), delta0, onder)
 
 
 def bereken(points: list[dict[str, Any]], round_trip: float, threshold_eur: float, anders: list[dict[str, Any]] | None = None, terugleveren: bool = False) -> dict[str, Any] | None:

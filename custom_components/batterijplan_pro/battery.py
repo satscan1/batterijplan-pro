@@ -28,7 +28,7 @@ AttrGetter = Callable[[str], "dict[str, object]"]  # entity id -> attributes (em
 
 @dataclass(frozen=True)
 class UnitExt:
-    """What a battery of another brand than Marstek needs on top of ``UnitSpec`` (klus G): split power entities, the sign of a single power entity, and how it is steered. Marstek has none (``ext`` is None):
+    """What a battery of another brand than Marstek needs on top of ``UnitSpec``: split power entities, the sign of a single power entity, and how it is steered. Marstek has none (``ext`` is None):
     its reading and its writes are exactly what they were."""
 
     profiel: str  # key of the profile (profielen.py)
@@ -44,6 +44,8 @@ class UnitExt:
     eenheid_besturing_w: float | None = None
     leverancier: bool = False  # steered by the supplier: read only
     extra: dict[str, str] = field(default_factory=dict)  # other entities that are read (status, ...)
+    platform: str = ""  # the integration of its set point, for a device the user added too
+    blok: str = ""  # why Pro does not steer it although everything is there: ``teken_verkeerd``, ``teken_twijfel``, ``stand_ontbreekt`` and the codes (``batteries.keur``); reading goes on
 
 
 @dataclass(frozen=True)
@@ -76,7 +78,8 @@ class UnitSpec:
     status: str | None = None  # sensor (text): the inverter state of the battery ("Charge", "Standby", "Backup Mode" ...); read only, for the power cut rule (offgrid.py)
     grid_fault: str | None = None  # binary sensor: the battery says its grid voltage is wrong (undervoltage); read only, for the power cut rule
     backup: str | None = None  # select: the Backup Function (emergency power output) of the battery, "enable" = the output is on; read only: Pro never writes it (23-11-2026: no longer used for an automatic reserve; kept so the screens can show it)
-    ext: UnitExt | None = None  # a battery of another brand than Marstek (klus G): None for the two units set up by hand and for a found Marstek
+    noodstroom: tuple[tuple[str, tuple[str, ...]], ...] = ()  # a battery Pro found: the entities that say it is off the grid, with the values that mean it (offgrid.koppel); read only, for the power cut rule
+    ext: UnitExt | None = None  # a battery of another brand than Marstek: None for the two units set up by hand and for a found Marstek
 
 
 @dataclass
@@ -103,8 +106,9 @@ class UnitReading:
     bron: dict[str, str] = field(default_factory=dict)  # per field where the value in use comes from (20-11-2026): "batterij" (the battery itself), "model" (type data), "automatisch" (a known standard), "eigen" (the user filled it in), "onbekend" (nothing found: an emergency value counts, the card shows "unknown, fill in"); shows only, nothing reads it to decide
     nominal_kwh: float | None = None  # the NOMINAL capacity (None = same as ``capacity_kwh``): for the model, the warranty and everything that says "nominaal"
     gemeten_kwh: float | None = None  # the measured usable capacity of Battery Capacity Pro via the EMS, when it is in use (``factor`` is not 1 by it); None = own value
-    hangt: bool = False  # (v1.2.0, K) a Venus E that stopped just above its lowest level (hangt.py): it counts as empty until it has been charged again
-    factor: float = 1.0  # capacity in use / nominal: 1.0 without Battery Capacity Pro (C-10: from the monitor's usable capacity)
+    hoog_batt: float | None = None  # % the highest level that is set in the battery itself (read only, Pro never changes it); None = not known: 100 %
+    hangt: bool = False  # a Venus E that stopped just above its lowest level (hangt.py): it counts as empty until it has been charged again
+    factor: float = 1.0  # capacity in use / nominal: 1.0 without Battery Capacity Pro (from the monitor's usable capacity)
 
     @property
     def nominal(self) -> float:
@@ -123,7 +127,7 @@ class UnitReading:
 
     @property
     def usable_kwh(self) -> float:
-        """USABLE capacity: capacity in use x (highest level - lowest level), WITHOUT the minimum reserve of the user (opdracht C-10, 23-11-2026: the reserve is shown apart, ``reserve_kwh``,
+        """USABLE capacity: capacity in use x (highest level - lowest level), WITHOUT the minimum reserve of the user (the reserve is shown apart, ``reserve_kwh``,
         not hidden in the usable capacity; the plan and the execution still keep to it through ``cutoff``)."""
         return max(self.capacity_kwh * (self.soc_max - self.cutoff) / 100 + self.reserve_kwh, 0.0)
 
@@ -208,6 +212,12 @@ def power_ids(u: "UnitSpec") -> list[str]:
     return [u.power] if u.power and e.power_sign else []
 
 
+def hoogste_batterij(state: StateGetter, ids: "list[str]") -> float | None:
+    """The highest charge level that is set in the battery itself (%), the lowest one when there are more; None when nothing usable is reported."""
+    v = [x for x in (number(state, e) for e in ids) if x is not None and 50.0 <= x <= 100.0]
+    return min(v) if v else None
+
+
 def number(state: StateGetter, entity_id: str | None) -> float | None:
     """State of an entity as a number; None when missing, unknown, unavailable or not numeric."""
     if not entity_id:
@@ -243,7 +253,7 @@ class MarstekAdapter:
         self.units = MARSTEK_UNITS if units is None else units
         self.default_power_w = default_power_w  # when a unit has no power-limit entity and no setting
         self.default_cutoff = default_cutoff
-        self.venus_e: frozenset[str] = frozenset()  # (v1.2.0, K) the units that are a Marstek Venus E, any version (set by the coordinator, which knows the models)
+        self.venus_e: frozenset[str] = frozenset()  # the units that are a Marstek Venus E, any version (set by the coordinator, which knows the models)
         self.marstek_onbekend: frozenset[str] = frozenset()  # the units that are a Marstek of which the model is not known
 
     def control_entities(self) -> dict[str, dict[str, str | None]]:
@@ -315,9 +325,11 @@ class MarstekAdapter:
 
         def ceiling(what: str) -> float | None:
             """Anker SOLIX and Fox ESS give no entity for the highest power; there the number Pro sets is bounded by the battery itself."""
-            if u.ext is None or not u.ext.profiel.startswith(("anker", "foxess")):
+            if u.ext is None or not u.ext.profiel.startswith(("anker", "foxess", profielen.STREAM_KEY)):
                 return None
             c = u.ext.ctl
+            if profielen.rust_via_maxima(u.ext):  # here the two maxima are numbers of their own
+                return top_of(c.get("ctl_limit_charge_w" if what == "max_laden_w" else "ctl_limit_discharge_w"))
             return top_of(c.get("ctl_setpoint_w") or c.get("ctl_charge_w" if what == "max_laden_w" else "ctl_discharge_w"))
 
         def own_limit(what: str, entity: str | None) -> "tuple[float | None, str]":
@@ -350,7 +362,7 @@ class MarstekAdapter:
             return default
 
         held = number(state, u.cutoff)  # the lowest level the battery itself keeps (read from the battery): the user's own value may be higher, never lower
-        laag = venus_e_laagste(held) if u.key in self.venus_e or (held is None and u.key in self.marstek_onbekend) else held  # (v1.2.0, K) what Pro takes as the lowest level of the battery itself; a Marstek of an unknown model only when it reports nothing
+        laag = venus_e_laagste(held) if u.key in self.venus_e or (held is None and u.key in self.marstek_onbekend) else held  # what Pro takes as the lowest level of the battery itself; a Marstek of an unknown model only when it reports nothing
         van = "batterij" if laag == held else "model"
         grens = None if held is None else laag  # a battery that reports nothing sets no limit to the user's own value
         cut = own("soc_min")
@@ -369,8 +381,8 @@ class MarstekAdapter:
         filtered = 0.0 if raw is not None and sb > 0 and abs(raw) <= sb else raw
         bron["standby_w"] = "automatisch" if sb == STANDBY_AUTO_W else "eigen"  # the standard of the type is the automatic value; 0 (filter off) and anything else is a choice of the user
         nominal = pick("capaciteit_kwh", u.nominal, u.type_kwh or DEFAULT_UNIT_KWH)
-        m = (ems or {}).get(u.key)  # the capacity Battery Capacity Pro measured, via the EMS (connected, current, "gemeten"): decision C of the Koppelstandaard, the shared value is used before the own value
-        # (opdracht C-10 coordinator, 23-11-2026) Battery Capacity Pro owns the usable capacity (via the EMS): Pro's usable kWh of this unit is the monitor's ``bruikbaar``, between the lowest
+        m = (ems or {}).get(u.key)  # the capacity Battery Capacity Pro measured, via the EMS (connected, current, "gemeten"): the shared value is used before the own value
+        # Battery Capacity Pro owns the usable capacity (via the EMS): Pro's usable kWh of this unit is the monitor's ``bruikbaar``, between the lowest
         # level of the battery itself and 100 %; the capacity in use follows from it. Without the monitor: the own value (nominal x (highest - lowest level)). Was: nominal x measured / setting.
         base = held if held is not None else cut  # the level the battery reports: the measurement of Battery Capacity Pro runs from there, also for a Venus E Pro counts lower for
         fac = 1.0
@@ -383,7 +395,8 @@ class MarstekAdapter:
             key=u.key, soc=number(state, u.soc), power_w=filtered, power_raw_w=raw, standby_w=sb, cutoff=cut, cutoff_batt=grens,
             max_charge_w=pick("max_laden_w", u.max_charge, self.default_power_w), max_discharge_w=pick("max_ontladen_w", u.max_discharge, self.default_power_w),
             limit_charge_w=own_limit("max_laden_w", u.max_charge)[0], limit_discharge_w=own_limit("max_ontladen_w", u.max_discharge)[0], temp_c=number(state, u.temp), energy_in_kwh=number(state, u.energy_in), energy_out_kwh=number(state, u.energy_out), bron=bron,
-            capacity_kwh=nominal * fac, nominal_kwh=nominal, gemeten_kwh=float(m["gemeten"]) if m and m.get("gemeten") else None, factor=fac, soc_max=min(hi, 100.0) if hi > 0 else 100.0)
+            capacity_kwh=nominal * fac, nominal_kwh=nominal, gemeten_kwh=float(m["gemeten"]) if m and m.get("gemeten") else None, factor=fac, soc_max=min(hi, 100.0) if hi > 0 else 100.0,
+            hoog_batt=None if u.ext is None else hoogste_batterij(state, [u.ext.extra[r] for r in ("soc_max_batt", "soc_max") if u.ext.extra.get(r)]))
 
     def read(self, state: StateGetter, opts: "dict[str, object] | None" = None, attrs: "AttrGetter | None" = None, ems: "dict[str, dict[str, float]] | None" = None) -> BatteryReading:
         try:
@@ -405,7 +418,7 @@ RESERVE_MAX_PCT = 80.0  # the planner works with a lowest level of at most 80 % 
 
 
 def apply_reserve(rows: list[UnitReading], reserve_kwh: float) -> list[UnitReading]:
-    """The minimum reserve : ``reserve_kwh`` that the batteries together always keep available (0 = off). Pro spreads it over the units itself, by their discharge power (two equal
+    """The minimum reserve: ``reserve_kwh`` that the batteries together always keep available (0 = off). Pro spreads it over the units itself, by their discharge power (two equal
     batteries hold half each), so that together they can still deliver their full power (2 x 2500 W = 5000 W) as long as the reserve lasts; a unit that cannot hold its share (it has less room between its levels)
     passes the rest on to the others. The share is added to the lowest level of the unit (``cutoff``), so the plan and the execution both keep to it: the batteries stop discharging there, and the usual spread
     (one unit at low demand, the lead of the wear balance) works above those levels. The reserve counts in usable kWh, above the lowest level of the unit; more than all units can hold (up to 80 % of their capacity): they hold all they can."""
@@ -464,22 +477,25 @@ def spec_from_found(key: str, f: "Found", profile: "Any | None" = None, override
         return _spec_other(key, f, prof, overrides or {})
     sign = {"+laden": 1.0, "-laden": -1.0}.get((overrides or {}).get("teken_batterijvermogen") or "", 1.0) if getattr(f, "vermogen_bron", None) == "alt" else 1.0  # only a power found by the registry words has a sign to choose; the default is plus = charging
     return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", e.get("total"), e.get("max_charge"), e.get("max_discharge"),
-                    e.get("ctl_mode"), e.get("ctl_action"), e.get("ctl_charge_w"), e.get("ctl_discharge_w"), type_kwh=f.type_kwh, type_w=f.type_w, gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), power_sign=sign)
+                    e.get("ctl_mode"), e.get("ctl_action"), e.get("ctl_charge_w"), e.get("ctl_discharge_w"), type_kwh=f.type_kwh, type_w=f.type_w, gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), power_sign=sign,
+                    noodstroom=getattr(f, "noodstroom", ()))
 
 
 def _spec_other(key: str, f: "Found", prof: Any, ov: "dict[str, str]") -> UnitSpec:
     e = f.entities
     sign = ov.get("teken_batterijvermogen") or prof.teken_batterijvermogen
     ctl = {r: v for r, v in e.items() if v and r.startswith("ctl_")}
-    ext = UnitExt(profiel=prof.key, soort=prof.soort, schrijfwijze=prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
+    lezen = bool(getattr(f, "alleen_lezen", False))  # whatever the user described: nothing is written to it
+    ext = UnitExt(profiel=prof.key, soort=profielen.KIND_READONLY if lezen else prof.soort, schrijfwijze="geen" if lezen else prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
                   power_sign={"+laden": 1.0, "-laden": -1.0}.get(sign, 0.0), ctl=ctl, opties=dict(prof.opties), diensten=dict(prof.diensten),
                   teken_instelpunt=ov.get("teken_instelpunt") or prof.teken_instelpunt, eenheid_besturing_w=prof.eenheid_besturing_w, leverancier=prof.leverancier,
-                  extra={**{r: v for r, v in e.items() if v and r in ("status", "huis_uit_w")}, "device_id": f.device_id})
+                  extra={**{r: v for r, v in e.items() if v and r in ("status", "huis_uit_w", "soc_max_batt", "soc_max")}, "device_id": f.device_id, **({"overname_vlag": f.overname_vlag} if getattr(f, "overname_vlag", "") else {})},
+                  platform=getattr(f, "platform", ""), blok=getattr(f, "blok", ""))
     if prof.merk == "sessy" and not e.get("max_discharge"):
         e = {**e, "max_discharge": e.get("max_charge")}  # one maximum for both directions
     both = prof.max_charge_w if prof.max_charge_w and prof.max_charge_w == prof.max_discharge_w else None
     return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", e.get("total"), e.get("max_charge"), e.get("max_discharge"), type_kwh=f.type_kwh or prof.capacity_kwh, type_w=both or f.type_w,
-                    gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), ext=ext)
+                    gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), noodstroom=getattr(f, "noodstroom", ()), ext=ext)
 
 
 def zonder_monitor(units: tuple[UnitSpec, ...]) -> tuple[UnitSpec, ...]:
@@ -505,16 +521,16 @@ def units_from_book(eenheden: "dict[str, dict[str, Any]] | None") -> tuple[UnitS
     return tuple(out)
 
 
-def resolve_units(state: StateGetter, found: "list[Found]", keys: tuple[str, ...], registered: Callable[[str], bool] | None = None, overrides_of: "Callable[[str], dict[str, str]] | None" = None,
+def resolve_units(state: StateGetter, found: "list[Found | None]", keys: tuple[str, ...], registered: Callable[[str], bool] | None = None, overrides_of: "Callable[[str], dict[str, str]] | None" = None,
                   own: "tuple[UnitSpec, ...] | None" = None) -> tuple[UnitSpec, ...]:
     """The units Pro works with. The units that are set up by hand (``own``: Pro's own storage) stay exactly as they are as soon as one of their state-of-charge entities exists (it has a state, or it is
     in the entity registry: right after a start the template sensors may not have a state yet, and the found batteries must not take their place then), so an existing installation does not change.
     Without them the batteries Pro found take their place (at most one per unit key). When nothing is found and nothing is set up by hand there is no unit at all: Pro never falls back on a battery
-    that is not there."""
+    that is not there. A ``None`` in the list is a place that stays empty: the batteries after it keep their key."""
     own = MARSTEK_UNITS if own is None else own
-    if own and (any(state(u.soc) is not None or (registered is not None and registered(u.soc)) for u in own) or not found):
+    if own and (any(state(u.soc) is not None or (registered is not None and registered(u.soc)) for u in own) or not any(found)):
         return own
-    return tuple(spec_from_found(k, f, None, overrides_of(f.device_id) if overrides_of is not None else None) for k, f in zip(keys, found))
+    return tuple(spec_from_found(k, f, None, overrides_of(f.device_id) if overrides_of is not None else None) for k, f in zip(keys, found) if f is not None)
 
 
 ADAPTERS: dict[str, Callable[..., BatteryAdapter]] = {"marstek": MarstekAdapter}

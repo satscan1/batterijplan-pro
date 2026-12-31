@@ -95,7 +95,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _n(C.CONF_FEED_IN_FEE, "mdi:transmission-tower-export", EUR, -0.5, 0.5, 0.00001), _n(C.CONF_FEED_IN_BONUS, "mdi:percent", "%", 0, 50, 1),
     _n(C.CONF_BONUS_FROM, "mdi:weather-sunny", "h", 0, 23, 1), _n(C.CONF_BONUS_TO, "mdi:weather-sunset", "h", 1, 24, 1),
     _n(C.CONF_FEED_IN_FIXED, "mdi:transmission-tower-export", EUR, 0, 0.5, 0.001),
-    # contract model : the blocks are switches or values that are neutral at 0
+    # contract model: the blocks are switches or values that are neutral at 0
     SettingDef(C.CONF_FIXED_KIND, "select", "mdi:calendar-sync-outline"), SettingDef(C.CONF_FEED_BASIS, "select", "mdi:transmission-tower-export"), SettingDef(C.CONF_BONUS_YEAR, "select", "mdi:calendar-range"),
     _n(C.CONF_FEED_MONTHLY, "mdi:calendar-month", EUR, 0, 1, 0.0001), _n(C.CONF_FEE_TIER_KWH, "mdi:stairs", "kWh", 0, 100000, 10), _n(C.CONF_FEE_ABOVE, "mdi:stairs-up", EUR, -0.5, 0.5, 0.00001),
     SettingDef(C.CONF_FEED_FOLLOWS, "switch", "mdi:chart-line"), _n(C.CONF_FEED_FACTOR, "mdi:close", "", 0, 3, 0.01), _n(C.CONF_FEED_ADD_CT, "mdi:plus-minus-variant", "ct", -50, 50, 0.001),
@@ -108,7 +108,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _n(C.CONF_NET_FROM, "mdi:clock-start", "h", 0, 23, 1), _n(C.CONF_NET_TO, "mdi:clock-end", "h", 1, 24, 1),
     _n(C.CONF_FIXED_FEE, "mdi:cash-register", "EUR", 0, 200, 0.01), _n(C.CONF_FEED_LIMIT_PCT, "mdi:percent", "%", 0, 100, 1), _n(C.CONF_SOLAR_KWP, "mdi:solar-power", "kWp", 0, 100, 0.1),
     SettingDef(C.CONF_SHOW_ALL, "switch", "mdi:eye-outline"), SettingDef(C.CONF_VOLG_HA, "switch", "mdi:palette-outline"),
-    SettingDef(C.CONF_EMS_AANSLUITEN, "switch", "mdi:lan-connect"), SettingDef(C.CONF_EMS_GEVRAAGD, "switch", "mdi:help-network-outline"),  # koppeling v1.1 stap A
+    SettingDef(C.CONF_EMS_AANSLUITEN, "switch", "mdi:lan-connect"), SettingDef(C.CONF_EMS_GEVRAAGD, "switch", "mdi:help-network-outline"),  # shared data between SatScan apps
     # numbers: Flanders (own limit shown in kW, stored in W)
     _n(C.CONF_CAP_TARIFF, "mdi:chart-areaspline", "EUR/kW/jaar", 0, 200, 0.01),
     _n("eigen_grens", "mdi:speedometer", "kW", 0, 25, 0.1, option=C.CONF_OWN_LIMIT, scale=0.001),
@@ -132,7 +132,7 @@ BY_KEY = {d.key: d for d in SETTING_DEFS}
 BY_PLATFORM: dict[str, tuple[SettingDef, ...]] = {p: tuple(d for d in SETTING_DEFS if d.platform == p) for p in ("number", "select", "switch", "text")}
 
 
-# (12-12-2026, punt 15) what the first start in the panel reads and writes; a new installation gets only these until the first start is finished (per battery: steer, confirm and the two power limits)
+# what the first start in the panel reads and writes; a new installation gets only these until the first start is finished (per battery: steer, confirm and the two power limits)
 FIRST_START = ("contract_soort", "vast_soort", "tarief", "prijs_basis", "prijs_land", "stuurmodus", "setup_done", "vlaanderen", "sensor_net", "sensor_zon", "sensor_ev", "sensor_warmtepomp", "prijs_sensor", "leverancier",
                "prijs_dag", "prijs_nacht", "prijs_vast", "terugleverprijs_vast", "opslag", "energiebelasting", "btw", "teruglever_toeslag", "teruglever_opslag_pct", "capaciteitstarief", "eigen_grens",
                "aansluiting_fasen", "hoofdzekering", "hoofdzekering_eigen", "zekering_bevestigd", "marktprijs_factor", "marktprijs_factor_terug",
@@ -196,7 +196,7 @@ DOOR_KEY = f"{C.DOMAIN}_door"  # hass.data: the writes that are on their way, pe
 
 
 def rules_for_switch(old: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
-    """(besluit E) When ``values`` really changes the kind of contract, the rules of the new kind (``const.RULES_PER_CONTRACT``); a rule that ``values`` sets itself wins. Else {}."""
+    """When ``values`` really changes the kind of contract, the rules of the new kind (``const.RULES_PER_CONTRACT``); a rule that ``values`` sets itself wins. Else {}."""
     new_kind = values.get(C.CONF_CONTRACT)
     if new_kind is None or new_kind == old.get(C.CONF_CONTRACT, C.DEFAULTS.get(C.CONF_CONTRACT)):
         return {}
@@ -220,7 +220,7 @@ def take_writers(hass: Any, entry_id: str) -> list[dict[str, Any]]:
     return hass.data.get(DOOR_KEY, {}).get("wacht", {}).pop(entry_id, [])
 
 
-SUITE_NAMEN: dict[str, str] = {}  # the tag an app puts on its call -> another name to show for it; empty since 29-11-2026 : every app is shown with its own name
+SUITE_NAMEN: dict[str, str] = {}  # the tag an app puts on its call -> another name to show for it; empty since 29-11-2026: every app is shown with its own name
 
 
 def app_name(hass: Any, context_id: str | None) -> str | None:
@@ -279,11 +279,11 @@ def vandaag(hass: Any) -> str:
 
 async def async_set_settings(hass: Any, entry: Any, values: dict[str, Any], door: str = "", couple: bool = True) -> None:
     """Store settings in the options of Pro's OWN entry (the only write Pro makes). ``values``: option key -> value, already validated.
-    ``door``: who writes (for the action log; empty = not known). ``couple``: a real change of the kind of contract also sets the rules of that kind (besluit E; not for a restore of a back-up)."""
+    ``door``: who writes (for the action log; empty = not known). ``couple``: a real change of the kind of contract also sets the rules of that kind (not for a restore of a back-up)."""
     if not values:
         return
     old = {**dict(entry.data), **dict(entry.options)}
-    if old.get(C.CONF_FIRST_DONE) is False and values.get(C.CONF_SETUP_DONE):  # (punt 15) the first start of a new installation is finished: marked once; it is a reload key, so all entities come
+    if old.get(C.CONF_FIRST_DONE) is False and values.get(C.CONF_SETUP_DONE):  # the first start of a new installation is finished: marked once; it is a reload key, so all entities come
         values = {**values, C.CONF_FIRST_DONE: True}
     vouw: dict[str, Any] = {}
     if couple:
@@ -293,7 +293,7 @@ async def async_set_settings(hass: Any, entry: Any, values: dict[str, Any], door
         if C.CONF_SUPPLIER in values:  # the profile is chosen or applied again: from now on it changes along on 1-1-2027
             values = {**values, C.CONF_PROFILE_DAY: dag if str(values[C.CONF_SUPPLIER] or "").strip() in leveranciers.PROFIELEN else ""}
     if couple and values.get(C.CONF_SENSOR_EV_ON) and values[C.CONF_SENSOR_EV_ON] != old.get(C.CONF_SENSOR_EV_ON) and C.CONF_EV_ON_USE not in values:
-        values = {**values, C.CONF_EV_ON_USE: True}  # (1.2.0, U) another on/off sensor of the car is chosen: Pro uses it, in the same write
+        values = {**values, C.CONF_EV_ON_USE: True}  # another on/off sensor of the car is chosen: Pro uses it, in the same write
     if couple and values.get(C.CONF_EXP_WEAR) is True and old.get(C.CONF_EXP_WEAR) is not True and C.CONF_WEAR_ON not in values:
         values = {**values, C.CONF_WEAR_ON: True}  # the experiment on = the alternating on too
     rules = rules_for_switch(old, values) if couple else {}

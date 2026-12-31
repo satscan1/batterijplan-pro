@@ -12,7 +12,7 @@ def _rij(onderdeel: str, kleur: str, code: str, **extra: Any) -> dict[str, Any]:
 
 def controle(*, net: str | None, prijzen: bool, prijs_mist: bool, zon: bool, zon_meter: bool = True, batterijen: list[dict[str, Any]], meldingen: bool, ems_aan: bool) -> list[dict[str, Any]]:
     """``net``: the quality of the grid meter (``actueel`` or not), None = no sensor. ``prijzen``: Pro has prices. ``prijs_mist``: the all-in price is not complete. ``zon``: there is a solar forecast. ``zon_meter``: a solar power sensor is set up.
-    ``batterijen``: per battery {naam, apparaat, lezen, sturen, fase, aanzetten, bezig}."""
+    ``batterijen``: per battery {naam, apparaat, lezen, sturen, fase, aanzetten, bezig, herken}; ``herken``: the user added it, but Pro recognises this battery itself and could steer it then ("een" or "dubbel")."""
     out = [_rij("p1", ROOD, "geen_sensor") if net is None else _rij("p1", GROEN, "ok") if net == "actueel" else _rij("p1", ROOD, "geen_meting")]
     out.append(_rij("prijs", ROOD, "geen_prijzen") if not prijzen else _rij("prijs", ORANJE, "contract_onvolledig") if prijs_mist else _rij("prijs", GROEN, "ok"))
     out.append(_rij("zon", GROEN, "ok") if zon else _rij("zon", ORANJE, "geen_voorspelling") if zon_meter else _rij("zon", GRIJS, "niet_ingesteld"))
@@ -22,6 +22,8 @@ def controle(*, net: str | None, prijzen: bool, prijs_mist: bool, zon: bool, zon
         wie = {"naam": b.get("naam") or "", "apparaat": b.get("apparaat") or "", "aanzetten": bool(b.get("aanzetten")), "bezig": bool(b.get("bezig"))}
         if not b.get("lezen"):
             out.append(_rij("batterij", ROOD, "niet_leesbaar", **wie))
+        elif not b.get("sturen") and b.get("herken"):
+            out.append(_rij("batterij", ORANJE, "zelf_toegevoegd", **wie, herken=b["herken"]))
         elif not b.get("sturen"):
             out.append(_rij("batterij", ORANJE, "niet_stuurbaar", **wie))
         elif wie["aanzetten"]:

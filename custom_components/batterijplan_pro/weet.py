@@ -1,4 +1,4 @@
-"""What Pro knows for CERTAIN about the parts of the installation, as the quiet second line under a setting .
+"""What Pro knows for CERTAIN about the parts of the installation, as the quiet second line under a setting (v1.2.0 point J).
 
 The rule: only what comes from a sensor, the integration, the device registry or a measurement of Pro itself. What Pro does not know is simply NOT in the result: never null, 0, "-", a default or an
 estimate. The result holds data only, no sentences and no translated words; the card makes the text in the language of the user. Moments are ISO texts with the offset of the time zone of Home Assistant.
@@ -335,8 +335,8 @@ def aansluiting(sensoren: dict[int, str], fase_uit: bool = False, hoogste_a: dic
 
 # ---- 8 the messages
 def meldingen(bezorgd: dict[str, Any] | None, zone: tzinfo) -> dict[str, Any]:
-    """``bezorgd``: {"soort", "ts"} of the last message handed to a phone without an error (``meldingen.Meldingen.bezorgd``), None = none yet."""
-    return {"laatste": bezorgd["soort"], "tijd": _iso(bezorgd["ts"], zone)} if bezorgd else {}
+    """``bezorgd``: {"soort", "ts"} (and "weer": it said that the problem is over) of the last message handed to a phone without an error (``meldingen.Meldingen.bezorgd``), None = none yet."""
+    return {"laatste": bezorgd["soort"], "tijd": _iso(bezorgd["ts"], zone), **({"weer": True} if bezorgd.get("weer") else {})} if bezorgd else {}
 
 
 # ---- 9 the system

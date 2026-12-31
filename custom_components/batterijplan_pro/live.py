@@ -13,6 +13,8 @@ Only arithmetic on numbers it is given: it controls nothing.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from collections import deque
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -22,14 +24,14 @@ try:  # package import (Home Assistant) or flat import (offline tests)
 except ImportError:  # pragma: no cover
     import tijd  # type: ignore[no-redef]
 
-HIST_S = 1800  # seconds of history kept 
+HIST_S = 1800  # seconds of history kept (30 minutes; was 10)
 BUCKET_S = 10  # one point per 10 seconds: the mean over those 10 seconds (23-11-2026; was: the latest values)
 GAP_S = 60  # a pause in the values longer than this is not filled in (restart, sources away)
 MEAN_S = 60  # the time remaining uses the mean power of the last minute, so it does not jump with every peak
 IDLE_W = 50.0  # below this a battery counts as resting
 MAX_MIN = 99 * 60 + 59  # a time longer than this is shown as "more than 99 hours"
 SCALE_STEPS = (3000, 6000, 9000, 12000, 18000, 24000)  # meter ranges of the grid in W
-OVERSHOOT_W = 100.0  # a grid-to-battery flow up to this, while solar feeds the house, is the regulator overshooting: Pro counts it as house use (choice of 19-11-2026, to be ratified)
+OVERSHOOT_W = 100.0  # a grid-to-battery flow up to this, while solar feeds the house, is the regulator overshooting: Pro counts it as house use: at that size it is no real charging from the grid
 TREND_PCT = 10.0  # a block that differs less than this from the earlier blocks counts as equal (trend)
 PERIODS = (("nacht", 0, 6), ("ochtend", 6, 12), ("dag", 12, 18), ("avond", 18, 24))  # the four blocks of the day: id, from hour, to hour
 
@@ -40,19 +42,20 @@ def _num(v: Any) -> float | None:
 
 class History:
     """Ring of points ``[ts, net, sol, use, bat, doel, [unit power, ...], geen_doel, regel, [unit stand, ...]]`` (W; net + = import, bat + = charging, doel = what Pro wants the battery to do).
-    ``regel`` : the parts of the regulator of Nul op de Meter and the ask they make: [sprong, fijn, langzaam, totaal] (W, + charge, - discharge; sprong + fijn + langzaam = totaal
+    ``regel``: the parts of the regulator of Nul op de Meter and the ask they make: [sprong, fijn, langzaam, totaal] (W, + charge, - discharge; sprong + fijn + langzaam = totaal
     exactly, see nom.NomRegulator.parts), None while it does not regulate. ``[unit stand, ...]``: per unit, in the order of the units, ``laden`` | ``ontladen`` | ``rust`` (waits, or not needed now) | ``stop`` (full, empty, offline, not steered) | None (unknown).
-    ``geen_doel`` : Nul op de Meter is not the aim at this moment: import on purpose (hold / plan H, solar only, battery at its lowest level, the car charges). The
+    ``geen_doel`` (1 / 0): Nul op de Meter is not the aim at this moment: import on purpose (hold / plan H, solar only, battery at its lowest level, the car charges). The
     Live chart hatches those moments grey and leaves them out of its line; it is the same rule as ``nomstat`` (only import counts as on purpose: feeding in is always a fault of Nul op de Meter).
-    Every number of a point is the MEAN over its own 10 seconds, weighted by time : a value counts from the moment it came in until the
+    Every number of a point is the MEAN over its own 10 seconds, weighted by time (was: the latest values won): a value counts from the moment it came in until the
     next one. ``ts`` is the moment of the last value in the point. The state (the stand per unit, regulating or not, on purpose or not) is the one of the end of the point. A pause in the values longer
     than ``GAP_S`` is not filled in. The sum of the three parts of ``regel`` stays exactly its ask.
     Two more values: ``[10]`` what the batteries delivered together in the terms of the ask (the measured power on the battery side divided by the learned ratio of
     the regulator, so the inverter loss of about 15 % on discharge is not shown as a gap; None = not known) and ``[11]`` per unit what Pro asked of it (W, + charge, - discharge).
     ``[12]`` what Pro does as a whole (``modus``: laden_net, nom, ontladen, laden_zon, vasthouden, rust; None = not known), and the stand per unit ``[9]`` now follows
-    the measured power of the unit in the point (see ``stand_gemeten``)."""
+    the measured power of the unit in the point (see ``stand_gemeten``).
+    ``[13]`` the batteries together at the grid side of their inverters (+ charging): what the chart draws; ``[4]`` stays the battery side."""
 
-    _NUM = (("net", 1), ("sol", 2), ("use", 3), ("bat", 4), ("doel", 5), ("bato", 10))
+    _NUM = (("net", 1), ("sol", 2), ("use", 3), ("bat", 4), ("doel", 5), ("bato", 10), ("batn", 13))
 
     def __init__(self) -> None:
         self.pts: deque[list[Any]] = deque()
@@ -62,7 +65,7 @@ class History:
         self.standen: list[str | None] = []  # the stand per unit of the last control step; a new point inherits it
         self.gevraagd: list[float | None] = []  # per unit what Pro asked in the last control step; a new point inherits it
         self.modus: str | None = None  # (24-11-2026) what Pro does as a whole (see ``modus``); a new point inherits it
-        self._held: dict[str, Any] = {"net": None, "sol": None, "use": None, "bat": None, "bato": None, "units": []}  # the values that hold now (until the next ones come in)
+        self._held: dict[str, Any] = {"net": None, "sol": None, "use": None, "bat": None, "bato": None, "batn": None, "units": []}  # the values that hold now (until the next ones come in)
         self._t: float | None = None  # when the held values came in
         self._acc: dict[Any, list[float]] = {}  # the point now: per value [sum of value x seconds, seconds]
 
@@ -91,6 +94,7 @@ class History:
             return
         p = self.pts[-1]
         rnd = lambda v: None if v is None else round(v)  # noqa: E731
+        p.extend([None] * (14 - len(p)))  # an older row without the values added later
         for k, i in self._NUM:
             p[i] = rnd(self._mean(k, self.doel if k == "doel" else self._held[k]))
         p[6] = [rnd(self._mean(("u", i), u)) for i, u in enumerate(self._held["units"])]
@@ -105,11 +109,9 @@ class History:
         # (it stays at rest) is "rust", never "laden". The command only tells "stop" (full, empty, offline, not steered) from "rust" when the battery does not work.
         n = max(len(p[6]), len(self.standen))
         p[9] = [stand_gemeten(p[6][i] if i < len(p[6]) else None, self.standen[i] if i < len(self.standen) else None) for i in range(n)]
-        if len(p) < 13:
-            p.append(None)
         p[12] = self.modus
 
-    def add(self, now: float, net: float | None, sol: float | None, use: float | None, bat: float | None, units: list[float | None], bat_opdr: float | None = None) -> None:
+    def add(self, now: float, net: float | None, sol: float | None, use: float | None, bat: float | None, units: list[float | None], bat_opdr: float | None = None, bat_net: float | None = None) -> None:
         new = not self.pts or int(self.pts[-1][0] // BUCKET_S) != int(now // BUCKET_S)
         if self._t is not None and 0 < now - self._t <= GAP_S:
             start = int(now // BUCKET_S) * BUCKET_S
@@ -123,10 +125,10 @@ class History:
         elif new:
             self._row()
             self._acc = {}
-        self._held = {"net": net, "sol": sol, "use": use, "bat": bat, "bato": bat_opdr, "units": list(units)}
+        self._held = {"net": net, "sol": sol, "use": use, "bat": bat, "bato": bat_opdr, "batn": bat if bat_net is None else bat_net, "units": list(units)}
         self._t = now
         if new:
-            self.pts.append([round(now, 1), None, None, None, None, None, [], 0, None, [], None, [], None])
+            self.pts.append([round(now, 1), None, None, None, None, None, [], 0, None, [], None, [], None, None])
         else:
             self.pts[-1][0] = round(now, 1)
         self._row()
@@ -143,7 +145,7 @@ class History:
 
     def set_regel(self, parts: dict[str, float] | None, standen: list[str | None] | None, totaal: float | None = None) -> None:
         """The parts of the regulator (None: it does not regulate now) and the stand per unit, from the control step; the newest point gets them too.
-        With ``totaal`` (the ask to the batteries, + charge, - discharge) the point is [sprong, fijn, langzaam, totaal] and the three parts add up EXACTLY to it : what the
+        With ``totaal`` (the ask to the batteries, + charge, - discharge) the point is [sprong, fijn, langzaam, totaal] and the three parts add up EXACTLY to it: what the
         limits after the regulator took off (surplus, charge level, export limit) counts in the fine part, so the chart shows how the three together make the ask."""
         if parts is None:
             self.regel = None
@@ -184,8 +186,8 @@ class History:
 RUST_WHY = ("rust", "bewaard", "")  # a unit that is stopped for one of these reasons only rests (it could work); any other reason (vol, leeg, offline, niet_gestuurd, ...) is a stop
 
 
-MODI = ("laden_net", "nom", "ontladen", "laden_zon", "vasthouden", "rust")  # what Pro does as a whole, for the strip under the Live chart 
-# the scenario in plain words: also terugleveren, batterijen leeg / vol and auto laadt; vasthouden only when Pro really keeps the charge on purpose
+MODI = ("laden_net", "nom", "ontladen", "laden_zon", "vasthouden", "rust")  # what Pro does as a whole, for the strip under the Live chart
+# (Meters) the scenario in plain words: also terugleveren, batterijen leeg / vol and auto laadt; vasthouden only when Pro really keeps the charge on purpose
 SCENARIOS = ("nom", "laden_net", "terugleveren", "vasthouden", "leeg", "vol", "auto_laadt", "ontladen", "laden_zon", "rust")
 
 
@@ -245,7 +247,7 @@ def flows(net: float | None, sol: float | None, bat: float | None, use: float | 
     """Watts between the nodes. ``net`` + import / - export, ``bat`` + charging / - discharging, ``use`` the house WITHOUT the car, ``ev`` the car (the charger).
 
     Sources: solar, grid import, battery discharge. Sinks: house, car, battery charge, grid export. The car takes from solar first, then from the grid, and from the battery last (Pro does not
-    discharge into the car, so ``bat_auto`` is 0 unless the others cannot give it); the grid feeds the house first, then solar covers the rest, then the battery ;
+    discharge into the car, so ``bat_auto`` is 0 unless the others cannot give it); the grid feeds the house first, then solar covers the rest, then the battery;
     the battery charges from solar first, then from the grid (so net→battery only when the grid delivers more than the house uses).
     The measurements close by construction (use = net + solar - bat - ev, see ``Engine.sample``), so every watt has a place: solar + grid import + battery discharge = house + car + battery charge +
     grid export, in whole watts (the house is what is left after the car and the battery, so the rounding closes too). None while a measurement is missing.
@@ -276,7 +278,7 @@ def flows(net: float | None, sol: float | None, bat: float | None, use: float | 
         return got
 
     auto = take(car, "sgd")
-    house = take(house_w, "gsd")  # grid feeds the house first, then solar, then battery 
+    house = take(house_w, "gsd")  # grid feeds the house first, then solar, then battery
     batt = take(ch, "sg")
     outp = take(e, "sd")
     f = {"zon_huis": house.get("s", 0.0), "zon_bat": batt.get("s", 0.0), "zon_net": outp.get("s", 0.0), "net_huis": house.get("g", 0.0),
@@ -291,6 +293,27 @@ def flows(net: float | None, sol: float | None, bat: float | None, use: float | 
     return {k: int(round(v)) for k, v in f.items()}
 
 
+NET_GRENZEN = {True: (0.75, 1.00), False: (1.00, 1.30)}  # battery side / grid side while charging (True) and discharging: outside this it is not the loss of an inverter
+
+
+def net_bruikbaar(laden: bool, verhouding: float | None) -> bool:
+    lo, hi = NET_GRENZEN[laden]
+    return verhouding is not None and lo <= verhouding <= hi
+
+
+def netkant(power_w: float | None, ac_w: float | None, geleerd: Callable[[], float | None]) -> float | None:
+    """The power of one battery at the GRID side of its inverter (+ charging), for the house use and the flows: without it the loss of the inverter counts as house use.
+    ``power_w`` is measured at the battery side. First the own AC measurement of the device (``ac_w``: only its size, the sign is the battery's), then ``power_w`` through the learned ratio battery side /
+    grid side (``geleerd``), and otherwise ``power_w`` itself. A ratio outside ``NET_GRENZEN`` is not used. A resting battery (below ``IDLE_W``) stays as it is."""
+    if power_w is None or abs(power_w) < IDLE_W:
+        return power_w
+    laden = power_w > 0
+    if ac_w and net_bruikbaar(laden, abs(power_w) / abs(ac_w)):
+        return abs(ac_w) if laden else -abs(ac_w)
+    r = geleerd()
+    return power_w / r if net_bruikbaar(laden, r) else power_w
+
+
 def remaining(power_w: float | None, now_kwh: float | None, total_kwh: float) -> dict[str, Any] | None:
     """How long the battery lasts at this power (discharging), or how long until it is full (charging); resting below 50 W. None while unknown."""
     if power_w is None or now_kwh is None:
@@ -298,7 +321,7 @@ def remaining(power_w: float | None, now_kwh: float | None, total_kwh: float) ->
     if power_w <= -IDLE_W:
         return {"soort": "ontladen", "min": min(int(now_kwh * 1000 / -power_w * 60), MAX_MIN), "kwh": round(now_kwh, 2)}
     if power_w >= IDLE_W:
-        return {"soort": "laden", "min": min(int(max(total_kwh - now_kwh, 0.0) * 1000 / power_w * 60), MAX_MIN), "kwh": round(now_kwh, 2)}
+        return {"soort": "laden", "min": min(int(max(total_kwh - now_kwh, 0.0) * 1000 / power_w * 60), MAX_MIN), "kwh": round(now_kwh, 2), "tot_vol": round(max(total_kwh - now_kwh, 0.0), 2)}
     return {"soort": "rust", "min": None, "kwh": round(now_kwh, 2)}
 
 

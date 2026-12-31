@@ -1,5 +1,4 @@
-// Versie: 12-11-2026 18:00 
-// Project tag: [BATTERIJPLAN]
+// The day card of today: already saved / still to be expected / day total.
 // Kaart "vandaag" (kalenderdag 00:00-24:00). Config: entity (sensor.batterijplan), taal: nl|en|de.
 // Al bespaard   = stand van sensor.batterijplan_meerwaarde nu minus de stand van vannacht 00:00 (recorder-statistiek).
 // Nog te verwachten = plan van nu tot 24:00: som van (kosten NOM alleen - kosten plan) per kwartier (attribuut kw)

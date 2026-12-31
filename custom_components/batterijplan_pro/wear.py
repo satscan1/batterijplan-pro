@@ -4,7 +4,7 @@
 
 Only arithmetic on numbers it is given. Measured per unit over the last 30 days: energy discharged (cycles = discharged kWh / usable kWh), minutes
 above HIGH_PCT and minutes below LOW_PCT of charge. The weights and caps change at most once a quarter (the engine keeps them), so units do not
-switch back and forth. Decision 20-11-2026: one unit works at low demand, the second joins above a limit (see Stager).
+switch back and forth. One unit works at low demand, the second joins above a limit (see Stager).
 """
 from __future__ import annotations
 
@@ -30,9 +30,14 @@ W_MIN, W_MAX = 0.6, 1.4  # limits of a share weight
 LOW_FACTOR = 0.5  # share of a unit below LOW_PCT, as long as units with equal power can take over
 EQUAL_W = 10.0  # discharge powers closer than this are "equal power"
 
-# ---- which unit leads : ONE unit works at low demand (the leader), the second joins above a limit derived from the losses. Who leads changes per day or
-# per week (setting), by the calendar. No half-hour rotation (it cost efficiency without a measurable gain), no calibration or temperature rule, no 75 / 25 share.
-ROTATIONS = ("dag", "week")
+# ---- which unit leads: ONE unit works at low demand (the leader), the second joins above a limit derived from the losses. Who leads changes per day or
+# per week (setting), by the calendar. No calibration or temperature rule, no 75 / 25 share.
+# A third choice, "halfuur": not the calendar but the charge level decides, every half hour: the fullest discharges first, the emptiest charges first (``soc_order``). For many
+# small batteries: by the calendar the others follow by name, so the first ones are empty long before the last and the power that is left drops.
+HALFUUR = "halfuur"
+ROTATIONS = (HALFUUR, "dag", "week")  # from short to long, the order on every screen; "dag" stays the default
+HALFUUR_S = 1800
+SOC_VOORRANG = 5.0  # % a battery that already works in this direction is counted further along: another one only takes over from a difference of this size
 MIN_SWITCH_S = 600.0  # at least 10 minutes between two switches of the working units (a shortage of power goes before it)
 LEAVE_FRACTION = 0.7  # a second unit leaves again below this fraction of the limit at which it joined (units of REF_W and up: unchanged)
 LEAVE_FRACTION_LOW = 0.8  # (17-12-2026, simulation) for a unit with a set limit below REF_W: its margin is smaller, so after a peak the extra units go sooner (the headroom of the others is large)
@@ -48,7 +53,7 @@ LOSS_C = {"discharge": 3.0e-5, "charge": 1.35e-5}
 
 
 def parse_rotation(text: Any) -> str:
-    """``dag`` or ``week``; anything else (also the old month list of the half-hour rotation) gives ``dag``."""
+    """``dag``, ``week`` or ``halfuur``; anything else (also the old month list of the half-hour rotation of 2026-11-20) gives ``dag``."""
     t = str(text or "").strip().lower()
     return t if t in ROTATIONS else "dag"
 
@@ -70,15 +75,18 @@ def carry_w(max_w: float, charge: bool) -> float:
 
 @dataclass(frozen=True)
 class Lead:
-    modus: str  # d | w
-    blok: int  # the number of the day or week (the leader is this number modulo the number of units)
+    modus: str  # d | w | h
+    blok: int  # the number of the day, week or half hour (the leader is this number modulo the number of units; by the half hour the charge level decides, see ``soc_order``)
     leider: int  # index of the unit that leads (0-based)
     volgende: float  # timestamp of the next switch
 
 
 def lead(now: float, tz: str, rotation: Any, n_units: int) -> Lead:
     """Who leads now and when it changes. A pure function of the time (no state): after a restart in the middle of a day the same unit leads. Days and weeks count in local
-    calendar time (a week starts on Monday at midnight), so a clock change never flips the lead twice."""
+    calendar time (a week starts on Monday at midnight), so a clock change never flips the lead twice. Half hours count in absolute time, on the hour and the half hour."""
+    if parse_rotation(rotation) == HALFUUR:
+        blok = int(now // HALFUUR_S)
+        return Lead("h", blok, 0, float((blok + 1) * HALFUUR_S))
     z = tijd.zone(tz)
     local = datetime.fromtimestamp(now, z)
     if parse_rotation(rotation) == "dag":
@@ -104,7 +112,7 @@ class Stager:
 
     def choose(self, now: float, charge: bool, demand_w: float, items: list[tuple], edge: set[str] | None = None) -> list[str]:
         """``items``: (key, rated power W) or (key, rated power W, what the unit can take now W, its last measured limit W while that is not proven gone): the third value is the power a unit near full (or near empty) really still takes (``Edges``);
-        the shortage of power counts with it, the limits for the second unit stay on the rated power. ``edge``: units near full (charging) or near empty (discharging) :
+        the shortage of power counts with it, the limits for the second unit stay on the rated power. ``edge``: units near full (charging) or near empty (discharging):
         when only such units work while another unit can, the other one joins at once (no 10 minutes); the near-full unit leaves at the next change, and works only while the others cannot give the demand."""
         keys = [it[0] for it in items]
         mx = {it[0]: (it[2] if len(it) > 2 and it[2] is not None else it[1]) for it in items}
@@ -149,7 +157,7 @@ class Stager:
                 self.low_since[charge] = None
             desired = spare(keys[:target])
             handover = set(desired) < set(prev) and all(k in edge for k in prev if k not in desired) and now - t >= HANDOVER_S
-            # (22-12-2026, L) a limit that lapsed and is not proven gone still counts when another unit wants to leave (no swapping between two units near full)
+            # a limit that lapsed and is not proven gone still counts when another unit wants to leave (no swapping between two units near full)
             twijfel = set(desired) < set(prev) and sum(min(mx[k], was.get(k, mx[k])) for k in desired) < demand_w <= sum(mx[k] for k in desired)
             if set(desired) == set(prev) or twijfel:
                 chosen = list(prev)
@@ -169,17 +177,17 @@ class Stager:
         return chosen
 
 
-# ---- a unit near full or near empty 
+# ---- a unit near full or near empty (14:02: MT2 at 98 % was asked 1851 W and took 1101 W, MT1 at 86 % rested, 716 W went to the grid)
 EDGE_PCT = 5.0  # within this many % of its highest level (charging) or lowest level (discharging) a unit is "near its edge": it does not lead in that direction (the day rotation stays as it is)
 EDGE_HYST = 2.0  # it is near its edge again only when it moved this many % further away (many batteries report the charge level in whole percent: no flipping)
-# The trigger is the METER, not the type of battery: no watt limits, no rated power. While Pro regulates zero on the meter and the grid stays outside the band on the
+# (stap 2) The trigger is the METER, not the type of battery: no watt limits, no rated power. While Pro regulates zero on the meter and the grid stays outside the band on the
 # wrong side (feed-in while charging, import while discharging) and a working unit gives less than it is asked, what it gives is its limit for now; the other unit joins until the meter is back in the band.
 METER_BAND_W = 50.0  # the band of zero on the meter (the engine passes the band of the measurement, nomstat.BAND_NARROW_W); also the least shortfall that counts (meter noise)
 SHORT_S = 10.0  # the meter and the shortfall must hold this long without a break
 SHORT_RUN_S = 20.0  # the unit must have worked this long in the direction (starting up is no shortage)
 RELEASE_SOC = 2.0  # the limit is dropped when the charge level moved this many % away from where it was measured (charging: lower, discharging: higher)
 RELEASE_REST_S = 900.0  # ... or when the unit did not work in that direction for this long
-# A limit is only measured after the learned reaction time of that battery (what it gives is compared with the LOWEST ask of that time: a slow battery that still follows
+# (keuze A) A limit is only measured after the learned reaction time of that battery (what it gives is compared with the LOWEST ask of that time: a slow battery that still follows
 # is no shortage), and it lapses after a few minutes. Then Pro tries again, one battery at a time per direction, the one farthest from its edge first.
 CAP_LIFE_S = 240.0  # a measured limit lasts this long
 RETRY_EXTRA_S = 30.0  # the next battery may try again this long (plus the reaction time) after the one before it
@@ -302,7 +310,7 @@ class UnitWear:
     soc_max: float = 100.0
 
 
-# ---- efficiency round trip from the unit's own counters 
+# ---- efficiency round trip from the unit's own counters
 EFF_WINDOW_DAYS = 90
 EFF_MIN_DAYS = 1  # the measurement counts from the first valid day on; the window rolls over the last 90 days
 EFF_MIN_KWH = 0.0  # no minimum of kWh discharged any more
@@ -490,6 +498,18 @@ def leaders(units: list[UnitWear], lead: int | None, totals: dict[str, float] | 
         if x < acc:
             return [u.key]
     return [ordered[-1].key]
+
+
+def soc_order(socs: dict[str, float | None], charge: bool, working: Any = ()) -> list[str]:
+    """The units by charge level (%): discharging the fullest first, charging the emptiest first. A unit that already works in this direction counts ``SOC_VOORRANG`` further along, so units close together do not
+    take turns every half hour. Unknown levels last; the same level goes by key."""
+    def plek(k: str) -> tuple:
+        soc, werkt = socs[k], k in working
+        if soc is None:
+            return (1, 0.0, werkt, k)
+        punten = (-float(soc) if charge else float(soc)) + (SOC_VOORRANG if werkt else 0.0)
+        return (0, -round(punten, 3), werkt, k)
+    return sorted(socs, key=plek)
 
 
 def next_change(now: float, tz: str, rotation: Any, units: list[UnitWear], totals: dict[str, float] | None, horizon: int = 60) -> float | None:

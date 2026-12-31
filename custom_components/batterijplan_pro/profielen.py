@@ -1,17 +1,17 @@
-"""Battery profiles of Batterijplan Pro (no Home Assistant imports): one profile per battery model, and what is known per kind of control .
+"""Battery profiles of Batterijplan Pro (no Home Assistant imports): one profile per battery model, and what is known per kind of control.
 
-A profile is data. It says how a model is recognised and steered, and what is known of it beforehand. Every field names its source in ``Profile.bron`` ("opdracht": the order of the user
-of 20-11-2026; "bestaand": already in Pro and checked against real hardware; "ontwerp": a choice of Pro itself, not measured yet; "onbekend": not found anywhere, so ``None``).
+A profile is data. It says how a model is recognised and steered, and what is known of it beforehand. Every field names its source in ``Profile.bron`` ("opdracht": given as knowledge, not measured; "bestaand": already in Pro and checked against real hardware; "ontwerp": a choice of Pro itself, not measured yet; "onbekend": not found anywhere, so ``None``).
 A field that is ``None`` is unknown: it shows as "unknown, fill in" and Pro never calculates with an invented number. Only Marstek has entity names (``roles``) and is ``gecontroleerd``:
 for every other brand no entity names exist in this code base, so the user chooses them (``custom_profile``) until a checked profile arrives (the "Nieuw apparaat" message).
 
-Four kinds of control (``KINDS``): 1 one set point in W, 2 forced charge or discharge (mode + power, sometimes a target level), 3 work mode + limits, 4 read only. Marstek is kind 1 by decision, but its
-writes stay what they are (mode + forcible action + two forcible powers): ``schrijfwijze`` is "marstek" and ``executor.commands`` writes it exactly as before (test_marstek_ongewijzigd.py).
+Four kinds of control (``KINDS``): 1 one set point in W, 2 forced charge or discharge (mode + power, sometimes a target level), 3 work mode + limits, 4 read only. Marstek counts as kind 1, but its
+writes stay what they are (mode + forcible action + two forcible powers): ``schrijfwijze`` is "marstek" and ``executor.commands`` writes it exactly as before.
 
 ``batteries.MARSTEK`` is built from the Marstek profiles here with the same regular expressions, letter for letter.
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -46,6 +46,10 @@ class Reg:
     zonder_apparaat: bool = False  # entities without a device count too (a package of template entities has none)
     require: tuple[str, ...] = ("soc",)
     roles: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)  # role -> ("domain" or "domain|domain", keys)
+    een_van: tuple[str, ...] = ()  # at least one of these roles, when the required ones do not tell this kind of battery from another one of the same integration
+    niet: tuple[str, ...] = ()  # keys that say it is another kind: a device that has one is not this battery
+    nooit: tuple[str, ...] = ()  # keys that end like one of a role but mean something else (a copy with the other sign, a limit): an entity that has one has no role here
+    nieuw: int = 0  # 2 = found since a later version: it comes after every battery that was there, and a device the user added for it keeps its place (``batteries.Found.nieuw``)
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,15 @@ class Profile:
     tempo_min_s: float | None = None  # ... and the fastest round ever, whatever is measured: faster can do harm. None = the values of the kind (``tempo``)
     tempo_bron: str = ""  # where the fastest round comes from
     tempo_reden: str = ""  # why it is what it is
+    herhaal_s: float | None = None  # the battery lets go of its set point when it is not written again in time: the same last value is sent again after this many seconds, apart from the round of
+    # the regulation. None = never sent again (every brand but Victron)
+    rust_via_maxima: bool = False  # a set point of 0 is no rest: rest is the highest charge and discharge power on 0, and these are written with every order (``aansturing._regelpunt``)
+    schrijf_stap_w: float = 0.0  # the power number goes in steps of this many W: only written when the wish is at least one step away from it, and not at all for holding still. 0 = as every other brand
+    stand_nodig: bool = False  # the set point only works with the control mode on ``sturen``: without that select Pro does not steer
+    stand_eerst: bool = False  # Homevolt: the action only exists while the control mode is on, the power only while it charges or discharges, and a power of 0 means "no limit": the mode first, then
+    # the action, then the power; holding still is the action alone (``aansturing._stand_eerst``)
+    overname_vlag: tuple[str, ...] = ()  # keys of the binary sensor of the integration that says another party steers the battery now (overgenomen.py); empty = the brand has none
+    nul_bij_storing: bool = False  # the battery puts its set point on 0 by itself when it loses its network: that is nobody else
     min_step_w: float | None = None
     phases: str | None = None  # "1", "3" or "1/3" (a choice)
     teken_batterijvermogen: str = SIGN_CHARGE_PLUS
@@ -83,12 +96,13 @@ class Profile:
     leverancier: bool = False  # steered by the supplier: read only, label "gestuurd door je leverancier"
     gecontroleerd: bool = False  # entities and limits checked against a real installation
     registry: Reg | None = None  # recognition in the entity registry (platform + keys per device); None = Marstek (by the end of the entity id)
-    opties: dict[str, str] = field(default_factory=dict)  # known option texts of the select entities: charge, discharge, stop, self, sturen (the option that hands control to Pro), los (the option that gives it back)
+    opties: dict[str, str] = field(default_factory=dict)  # known option texts of the select entities: charge, discharge, stop, self, sturen (the option that hands control to Pro), los (the option that gives it back), terug (a forced action that lets the battery regulate itself again, when that is not the same as holding it still)
+    opties_oud: dict[str, str] = field(default_factory=dict)  # the same option texts in another version of the integration (used when the select does not offer the one in ``opties``)
     diensten: dict[str, str] = field(default_factory=dict)  # control by actions of the integration: charge, discharge, charge_soc, discharge_soc, stop -> "domain.service"
     teken_instelpunt: str | None = None  # the sign of the set point: "+laden" (plus = charging) or "-laden"; None = unknown, then the unit is only read until the user chooses it
     eenheid_besturing_w: float | None = None  # watts per unit of the power number that is written when its own unit says nothing (1000 when the number is in kW)
     bijzonderheden: str = ""
-    bron: dict[str, str] = field(default_factory=dict)  # per field: opdracht | bestaand | ontwerp | onbekend
+    bron: dict[str, str] = field(default_factory=dict)  # per field, its source: opdracht | bestaand | ontwerp | onbekend
 
     def kind(self) -> dict[str, Any]:
         return KINDS[self.soort]
@@ -144,7 +158,7 @@ MARSTEK_ROLES: dict[str, tuple[str, str]] = {
 }
 _MB = {"capacity_kwh": "bestaand", "max_charge_w": "bestaand", "max_discharge_w": "bestaand", "standby_w": "bestaand", "soc_min": "onbekend"}
 _M = dict(merk="marstek", merk_label="Marstek", soort=KIND_SETPOINT, schrijfwijze="marstek", roles=MARSTEK_ROLES, standby_w=25.0, gecontroleerd=True, naam_hint=r"marstek|venus",
-          bijzonderheden="Writes mode + forcible action + two forcible powers (kind 1 by decision, written as before). Warranty: table in warranty.py.", bron={**_MB, "standby_w": "bestaand"})
+          bijzonderheden="Writes mode + forcible action + two forcible powers (kind 1, written as before). Warranty: table in warranty.py.", bron={**_MB, "standby_w": "bestaand"})
 # the order is the order of the words of the types: the first that matches counts (as in batteries.MARSTEK.types)
 MARSTEK_MODELS: tuple[Profile, ...] = (
     Profile(key="marstek_b2500_v2", model="B2500", variant="v2", match=r"b2500", capacity_kwh=2.24, **_M),
@@ -154,20 +168,21 @@ MARSTEK_MODELS: tuple[Profile, ...] = (
     Profile(key="marstek_venus_e_v3", model="Venus E", variant="v3", match=r"vnse3|venus_?e_?(v_?3|3_0|gen_?3)", capacity_kwh=5.12, max_charge_w=2500.0, max_discharge_w=2500.0, **_M),
     Profile(key="marstek_venus_d", model="Venus D", match=r"vnsd|venus_?d($|_)", capacity_kwh=2.56, **_M),
     Profile(key="marstek_venus_c", model="Venus C", match=r"venus_?c($|_)", capacity_kwh=2.56, **_M),
-    Profile(key="marstek_venus_e", model="Venus E", variant="v1/v2", match=r"(^|_)hmg($|_)|venus_?e_?(v_?[12]|2_0)", capacity_kwh=5.12, **_M),
+    Profile(key="marstek_venus_e", model="Venus E", variant="v1/v2", match=r"venus_?e_?(v_?[12]|2_0)", capacity_kwh=5.12, **_M),
 )
 MARSTEK_TYPE_NAMES = {"marstek_b2500_v2": "B2500 v2", "marstek_venus_e_v4": "Venus E v4", "marstek_venus_e_max": "Venus E Max", "marstek_venus_e_pro": "Venus E Pro", "marstek_venus_e_v3": "Venus E v3",
                       "marstek_venus_d": "Venus D", "marstek_venus_c": "Venus C", "marstek_venus_e": "Venus E"}  # the type names batteries.MARSTEK has always used (warranty.py looks them up)
 
-# ---- the other round-1 profiles: kind and way of writing from the order of the user (20-11-2026); the registry keys, option texts and actions are those of the public source of the common
-# integrations (delivered by the user as knowledge, 20-11-2026: "bron": "opdracht"); capacity and limits per model stay UNKNOWN (None) --------------------------------------------------------------
+# ---- the other round-1 profiles: kind and way of writing as given; the registry keys, option texts and actions are those of the public source of the common
+# integrations (known from their documentation, "bron": "opdracht"); capacity and limits per model stay UNKNOWN (None) --------------------------------------------------------------
 _O = {"soort": "opdracht", "schrijfwijze": "opdracht", "registry": "opdracht", "opties": "opdracht"}
 HUAWEI_REG = Reg(("huawei_solar",), r"^batteries$", False, ("soc", "power"), {
     "soc": _k("sensor", "storage_state_of_capacity"), "total": _k("sensor", "storage_rated_capacity"), "power": _k("sensor", "storage_charge_discharge_power"), "status": _k("sensor", "storage_running_status"),
     "ctl_work_mode": _k("select", "storage_working_mode_settings"), "max_charge": _k("number", "storage_maximum_charging_power"), "max_discharge": _k("number", "storage_maximum_discharging_power"),
     "soc_max_batt": _k("number", "storage_charging_cutoff_capacity"), "cutoff": _k("number", "storage_discharging_cutoff_capacity"), "grid_charge_w": _k("number", "storage_power_of_charge_from_grid"),
     "grid_charge_switch": _k("switch", "storage_charge_from_grid_function")})
-SESSY_REG = Reg(("sessy",), "", False, ("soc", "power_charge", "power_discharge"), {
+SESSY_PLATFORM, FOXESS_PLATFORM, GOODWE_PLATFORM, ZENDURE_PLATFORM, HOMEVOLT_PLATFORM = "sessy", "foxess_modbus", "goodwe", "zendure_ha", "homevolt"
+SESSY_REG = Reg((SESSY_PLATFORM,), "", False, ("soc", "power_charge", "power_discharge"), {
     "soc": _k("sensor", "state_of_charge"), "power_charge": _k("sensor", "charge_power"), "power_discharge": _k("sensor", "discharge_power"), "status": _k("sensor", "battery_system_state"),
     "ctl_work_mode": _k("select", "battery_strategy", "power_strategy"), "ctl_setpoint_w": _k("number", "power_setpoint"), "max_charge": _k("number", "maximum_power", "maximumpower"), "cutoff": _k("number", "minimum_state_of_charge"),
     "grid_target_w": _k("number", "grid_target")})
@@ -184,12 +199,14 @@ ANKER_REG = Reg(("anker_solix_official",), "", False, ("soc", "power_charge", "p
 SUNGROW_REG = Reg((), "", True, ("soc", "ctl_work_mode", "ctl_action"), {  # normally a package of Modbus and template entities: no platform, no device
     "soc": _k("sensor", "battery_level"), "power": _k("sensor", "battery_power"), "total": _k("sensor", "battery_capacity_high_precision", "uid_battery_capacity_high_precision"),
     "ctl_work_mode": _k("select", "ems_mode", "uid_ems_mode"), "ctl_action": _k("select", "battery_forced_charge_discharge"), "ctl_power_w": _k("number", "battery_forced_charge_discharge_power"),
-    "max_charge": _k("number", "battery_max_charge_power"), "max_discharge": _k("number", "battery_max_discharge_power")})
-FOXESS_REG = Reg(("foxess_modbus",), "", False, ("soc", "ctl_action"), {
-    "soc": _k("sensor", "battery_soc"), "ctl_work_mode": _k("select", "work_mode"), "ctl_action": _k("select", "force_charge_mode"),
+    "max_charge": _k("number", "battery_max_charge_power"), "max_discharge": _k("number", "battery_max_discharge_power")},
+    nooit=("signed_battery_power", "site_battery_power", "ihm_battery_power", "site_battery_level", "ihm_battery_level"))  # the first one counts plus as charging, the others are of the whole house
+FOXESS_REG = Reg((FOXESS_PLATFORM,), "", False, ("soc", "ctl_action"), {
+    "soc": _k("sensor", "battery_soc"), "power_charge": _k("sensor", "battery_charge"), "power_discharge": _k("sensor", "battery_discharge"),  # both in kW and never negative: without them Pro cannot charge or discharge it
+    "ctl_work_mode": _k("select", "work_mode"), "ctl_action": _k("select", "force_charge_mode"),
     "ctl_charge_w": _k("number", "force_charge_power"), "ctl_discharge_w": _k("number", "force_discharge_power"),  # these two numbers are in kW
     "soc_max_batt": _k("number", "force_charge_max_soc"), "cutoff": _k("number", "min_soc"), "soc_max": _k("number", "max_soc"), "cutoff_grid": _k("number", "min_soc_on_grid")})
-# Recognised by the platform of the integration and fixed keys .
+# Recognised by the platform of the integration and fixed keys (whatever has control entities is steered).
 SIGENERGY_REG = Reg(("sigen",), "", False, ("soc", "power"), {  # the whole plant; power in kW, + = charging; the limits are in kW and count as the power in a command mode
     "soc": _k("sensor", "plant_ess_soc"), "power": _k("sensor", "plant_ess_power"), "total": _k("sensor", "plant_ess_rated_energy_capacity"),
     "max_charge": _k("sensor", "plant_ess_rated_charging_power"), "max_discharge": _k("sensor", "plant_ess_rated_discharging_power"), "ctl_work_mode": _k("switch", "plant_remote_ems_enable"), "ctl_action": _k("select", "plant_remote_ems_control_mode"),
@@ -207,17 +224,32 @@ HUB_REG = Reg(("aecc_battery",), "", False, ("soc", "power"), {
     "ctl_work_mode": _k("select", "work_mode")})
 HUB_KEY = "hub_batterij"
 # Profiles round 1: recognised by the platform and the fixed keys of the entities (translation key, end of the unique id or original name), never by a name.
-ECOFLOW_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "ctl_setpoint_w"), {  # the local Modbus integration of EcoFlow (STREAM, PowerOcean): the key is the register
+# A battery with one of these entities is only read, whatever way it got into Pro and whatever the user chose before: (integration, keys that exist only there).
+NOOIT_STUREN = (("ha_ecoflow_official", ("reg_023a", "reg_0263")),)  # PowerOcean
+ECOFLOW_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "ctl_setpoint_w"), {  # the local Modbus integration of EcoFlow, PowerOcean: the key is the register (reg_023a and reg_0263 exist only there)
     "soc": _k("sensor", "reg_020e"), "power": _k("sensor", "reg_020c"), "energy_in": _k("sensor", "reg_08b0"), "energy_out": _k("sensor", "reg_08c0"),
     "ctl_setpoint_w": _k("number", "reg_023a"), "ctl_work_mode": _k("select", "reg_0263"), "soc_max_batt": _k("number", "reg_2201"), "cutoff": _k("number", "reg_2200")})
+# STREAM through the same integration: other registers. Seen in the source of the integration (1.3.2) and measured on a STREAM AC 5000.
+STREAM_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "power"), {
+    "soc": _k("sensor", "reg_020e"), "power": _k("sensor", "reg_020c"), "energy_in": _k("sensor", "reg_08b0"), "energy_out": _k("sensor", "reg_08c0"), "total": _k("sensor", "reg_0227"),
+    "cutoff": _k("number|sensor", "reg_2200"), "soc_max_batt": _k("number|sensor", "reg_2201"), "temp": _k("sensor", "reg_2204"),
+    "ctl_work_mode": _k("select", "reg_1610"), "ctl_setpoint_w": _k("number", "reg_1611"), "ctl_limit_charge_w": _k("number", "reg_1600"), "ctl_limit_discharge_w": _k("number", "reg_1602")},
+    een_van=("ctl_work_mode", "ctl_setpoint_w", "cutoff", "soc_max_batt", "temp"), niet=("reg_023a", "reg_0263"), nieuw=2)
+STREAM_KEY = "ecoflow_stream"
 MYGRID_REG = Reg(("mqtt",), "", False, ("soc", "power", "ctl_setpoint_w"), {  # ModuleTwo over MQTT discovery: the object ids soc, power, power_setpoint (the Wh counters are not read: Pro counts kWh)
     "soc": _k("sensor", "soc", "state_of_charge"), "power": _k("sensor", "power"), "ctl_setpoint_w": _k("number", "power_setpoint")})
-HOMEVOLT_REG = Reg(("homevolt",), "", False, ("soc", "ctl_work_mode", "ctl_action", "ctl_power_w"), {  # the system level; the battery blades have no key of their own here
-    "soc": _k("sensor", "state_of_charge"), "ctl_work_mode": _k("switch", "local_mode"), "ctl_action": _k("select", "battery_mode"), "ctl_power_w": _k("number", "setpoint")})
-GOODWE_REG = Reg(("goodwe",), "", False, ("soc", "ctl_work_mode"), {  # the inverter with a battery: sensors are named by the original name, the select by its translation key
-    "soc": _k("sensor", "battery_state_of_charge"), "power": _k("sensor", "battery_power"), "ctl_work_mode": _k("select", "operation_mode")})
+HOMEVOLT_REG = Reg((HOMEVOLT_PLATFORM,), "", False, ("soc", "ctl_work_mode", "ctl_action", "ctl_power_w"), {  # the system level; the battery blades have no key of their own here
+    "soc": _k("sensor", "state_of_charge"), "power": _k("sensor", "power"),  # the integration keeps this sensor off at first: Aanzetten switches it on
+    "ctl_work_mode": _k("switch", "local_mode"), "ctl_action": _k("select", "battery_mode"), "ctl_power_w": _k("number", "setpoint")},
+    nooit=("available_charging_power", "available_discharge_power", "schedule_max_power", "l1_power", "l2_power", "l3_power"))
+# Two integrations have the platform name goodwe. The inverter with a battery: sensors are named by the original name, the selects by their translation key. Which way Pro steers
+# follows from what is there (``goodwe_weg``): the EMS mode with its power, else a work mode that offers eco_charge and eco_discharge, else nothing to steer with.
+GOODWE_REG = Reg((GOODWE_PLATFORM,), "", False, ("soc",), {
+    "soc": _k("sensor", "battery_state_of_charge"), "power": _k("sensor", "battery_power"), "ctl_work_mode": _k("select", "operation_mode"),
+    "ctl_action": _k("select", "ems_mode"), "ctl_power_w": _k("number", "ems_power_limit")}, een_van=("ctl_work_mode", "ctl_action"))
+GOODWE_ECO, GOODWE_EMS = "goodwe_eco", "goodwe_ems"
 # the set point of the inverter and the ESS mode sit on other devices than the battery values; they are added when there is exactly one of each (batteries._victron_control)
-# (17-12-2026, punt 9 and 10) read only until a practical test. Plug-in battery: the level and the active power of the battery device itself (the P1 meter has the power key but no level, so it never counts).
+# Read only until a practical test. Plug-in battery: the level and the active power of the battery device itself (the P1 meter has the power key but no level, so it never counts).
 HOMEWIZARD_REG = Reg(("homewizard",), "", False, ("soc", "power"), {"soc": _k("sensor", "state_of_charge_pct"), "power": _k("sensor", "active_power_w")})
 # MS-A2 over MQTT discovery: the object ids soc and bat_p; the select ems_mode and the number power_ctrl are not read (no control roles: nothing to steer with).
 HOYMILES_MSA2_REG = Reg(("mqtt",), "", False, ("soc", "power"), {"soc": _k("sensor", "soc"), "power": _k("sensor", "bat_p")})
@@ -233,7 +265,7 @@ _T_VICTRON = _tempo(30.0, 5.0, "Victron, ESS mode 2 and 3 (manual)", "the extern
 _T_FOXESS = _tempo(30.0, 10.0, "foxess_modbus remote_control_manager.py and inverter_adapters.py (_DEFAULT_POLL_RATE)", "the integration itself writes the power to the inverter again at every poll, standard every 10 s; the number Pro writes is only its input")
 _T_ANKER = _tempo(30.0, 30.0, "Anker SOLIX Modbus protocol V1.0.0; the official integration", "neither says how often the set point may be written ('may take several seconds to process'): no proof, so not faster")
 _T_SESSY = _tempo(30.0, 30.0, "Sessy local API; the integration", "no limit named; the example of the maker of the integration writes every minute: no proof, so not faster")
-_T_ECOFLOW = _tempo(30.0, 30.0, "the local Modbus integration of EcoFlow", "a poll of 5 s and a heartbeat of 20 s, no word about writing the set point: no proof, so not faster")
+_T_STREAM = _tempo(30.0, 30.0, "the local Modbus integration of EcoFlow (1.3.2); measured on a STREAM AC 5000", "about 8 s until it begins and 15 to 20 s to the wanted power; no word about how often may be written: no proof, so not faster")
 _T_MYGRID = _tempo(30.0, 30.0, "MyGrid ModuleTwo, MQTT", "applies the set point about once a second, 'not a recommended polling rate', and 'writes stay on the device across a reboot' (it is kept): no proof, so not faster")
 _T_HUB = _tempo(30.0, 30.0, "aecc-battery-local coordinator.py", "every set point rewrites a time slot of the schedule on the device (3003): no proof that it may be faster")
 _T_HUAWEI = _tempo(60.0, 60.0, "huawei_solar (four registers per command, a poll of 30 s); a project that measured the writes", "over 4,300 writes a day on the SDongle at a write every 5 to 10 s, brought back to 120 s there: no proof that faster is safe")
@@ -242,11 +274,12 @@ _T_SIGENERGY = _tempo(60.0, 60.0, "Sigenergy Modbus protocol V2.9 and V2.10", "o
 _T_HOMEVOLT = _tempo(60.0, 60.0, "Homevolt: the library of the integration (sched_set)", "every command replaces the whole schedule on the device, a poll of 15 s: no proof, so not faster")
 _T_SOLIS = _tempo(60.0, 60.0, "Solis Modbus document; esphome-solis", "part of the registers is EEPROM ('too frequent operation will lead to irreversible hardware damage'), the forced power (43135, 43136) is not; the user picks the entities, so never faster than it was")
 _T_GOODWE = _tempo(900.0, 900.0, "GoodWe: the select of the integration", "only a work mode can be chosen, no power: once a quarter of an hour, as it was")
-_T_MARSTEK_TCP = _tempo(10.0, 5.0, "decision and simulation of 23-12-2026 (sim_bijsturen.py)", "comes to rest in about a minute; no source says how often may be written, so not under the pace of a usual meter")
+_T_GOODWE_EMS = _tempo(60.0, 60.0, "GoodWe: ems_mode and ems_power_limit of the integration", "an assumption: no source says how often these settings may be written or how the inverter keeps them, so the pace of the other inverters, and only in steps of 100 W; slower makes Nul op de Meter worse, also for another battery in the house (simulation 26-12-2026)")
+_T_MARSTEK_TCP = _tempo(10.0, 5.0, "simulation of the regulation", "comes to rest in about a minute; no source says how often may be written, so not under the pace of a usual meter")
 _T_MARSTEK_API = _tempo(60.0, 60.0, "marstek_local_api README", "'Faster intervals than 60s can lead to the battery becoming unresponsive'")
-_Z = dict(**_T_ZENDURE, merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=None,
-          opties={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
-          bijzonderheden="HEMS in the Zendure app must be OFF, otherwise two systems steer at once. Charge power = output_pack_power, discharge power = pack_input_power. The sign of the set point manual_power is not given: unknown until the user chooses it.")
+_Z = dict(**_T_ZENDURE, merk="zendure", merk_label="Zendure", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"zendure|solarflow", registry=ZENDURE_REG, bron=_O, teken_instelpunt=SIGN_CHARGE_MINUS,  # above 0 the integration discharges, below 0 it charges
+          opties={"sturen": "manual", "los": "smart", "stop": "off"}, opties_oud={"sturen": "Manual Power", "los": "Smart Matching", "stop": "Off"}, teken_batterijvermogen=SIGN_CHARGE_MINUS,  # only for one sensor of both directions (bat_in_out): plus = discharging
+          bijzonderheden="HEMS in the Zendure app must be OFF, otherwise two systems steer at once. Charge power = output_pack_power, discharge power = pack_input_power. The set point manual_power is negative for charging and positive for discharging; 0 W in the mode manual is rest.")
 _ANK_REG = dict(**_T_ANKER, merk="anker", merk_label="Anker SOLIX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"anker|solix|solarbank", registry=ANKER_REG, bron=_O,
                 opties={"sturen": "third_party_control", "charge": "charge", "discharge": "discharge"},
                 bijzonderheden="Through entities of the official Anker SOLIX integration: operating_mode third_party_control hands control to Pro, battery_power_direction (charge or discharge) plus the set point battery_power_setpoint (a power, never negative). "
@@ -254,42 +287,61 @@ _ANK_REG = dict(**_T_ANKER, merk="anker", merk_label="Anker SOLIX", soort=KIND_S
 PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key="zendure_solarflow_800", model="SolarFlow", variant="800", **_Z),
     Profile(key="zendure_solarflow_1600_ac_plus", model="SolarFlow", variant="1600 AC+", **_Z),
-    Profile(key="zendure_solarflow_2400_ac", model="SolarFlow", variant="2400 AC", capacity_kwh=2.88, max_charge_w=2400.0, max_discharge_w=2400.0, **_Z),  # factory values with one AB3000X 
+    Profile(key="zendure_solarflow_2400_ac", model="SolarFlow", variant="2400 AC", capacity_kwh=2.88, max_charge_w=2400.0, max_discharge_w=2400.0, **_Z),  # factory values with one AB3000X
     Profile(key="zendure_solarflow_ac_plus", model="SolarFlow", variant="AC+", **_Z),
     Profile(key="zendure_solarflow_pro", model="SolarFlow", variant="Pro", **_Z),
     Profile(key="anker_solix_official", model="Solarbank", variant="via de officiële integratie", **_ANK_REG),
-    Profile(key="anker_solarbank_max_ac", model="Solarbank", variant="Max AC", match=r"max_?ac", capacity_kwh=7.0, max_charge_w=3500.0, max_discharge_w=3500.0, **_ANK_REG),  # factory values 
-    Profile(key="sessy", **_T_SESSY, merk="sessy", merk_label="Sessy", model="Sessy", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"sessy", registry=SESSY_REG, bron=_O, teken_instelpunt=None,
-            bijzonderheden="Power from Charge Power and Discharge Power (the plain Power sensor is not used: its sign is not given). Power Strategy is a select, Power Setpoint a number; the sign of the set point is not given: unknown until the user chooses it."),
+    Profile(key="anker_solarbank_max_ac", model="Solarbank", variant="Max AC", match=r"max_?ac", capacity_kwh=7.0, max_charge_w=3500.0, max_discharge_w=3500.0, **_ANK_REG),  # factory values
+    Profile(key="sessy", **_T_SESSY, merk="sessy", merk_label="Sessy", model="Sessy", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"sessy", registry=SESSY_REG, bron=_O, teken_instelpunt=SIGN_CHARGE_MINUS,
+            opties={"sturen": "api"}, stand_nodig=True, nul_bij_storing=True, overname_vlag=("strategyoverride", "strategy_override"),  # the description of Sessy itself, January 2026
+            bijzonderheden="Power from Charge Power and Discharge Power (the plain Power sensor is not used: its sign is not given). The set point only works with the select Power Strategy on api; plus = delivering (discharging), minus = charging. "
+                           "When Sessy loses its network it puts the set point on 0 by itself."),
     Profile(key="huawei_luna2000", **_T_HUAWEI, merk="huawei", merk_label="Huawei", model="SUN2000 + LUNA2000", soort=KIND_FORCED, schrijfwijze="dienst", naam_hint=r"huawei|sun2000|luna2000", registry=HUAWEI_REG, bron=_O,
             diensten={"charge": "huawei_solar.forcible_charge", "discharge": "huawei_solar.forcible_discharge", "charge_soc": "huawei_solar.forcible_charge_soc",
                       "discharge_soc": "huawei_solar.forcible_discharge_soc", "stop": "huawei_solar.stop_forcible_charge"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="Steered by actions of the integration (device_id, duration in minutes, power), allowed by design: forcible_charge, forcible_discharge, forcible_charge_soc, forcible_discharge_soc, stop_forcible_charge. The battery device has the model Batteries."),
     Profile(key="sungrow_sh", **_T_SUNGROW, merk="sungrow", merk_label="Sungrow", model="SH", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"sungrow", registry=SUNGROW_REG, bron=_O,
-            opties={"sturen": "Forced mode", "los": "Self-consumption mode (default)", "stop": "Stop (default)", "charge": "Forced charge", "discharge": "Forced discharge"}, teken_batterijvermogen="onbekend",
-            bijzonderheden="Normally a package of Modbus and template entities (no platform, no device). EMS mode Forced mode, then the forced charge or discharge select and the forced power. The sign of Battery power is not given: unknown, the power is not used until the user chooses it."),
+            opties={"sturen": "Forced mode", "los": "Self-consumption mode (default)", "stop": "Stop (default)", "charge": "Forced charge", "discharge": "Forced discharge"},
+            opties_oud={"sturen": "forced", "los": "self_consumption", "stop": "stop", "charge": "charge", "discharge": "discharge"},  # the integration that takes the place of the package
+            teken_batterijvermogen=SIGN_CHARGE_MINUS,
+            bijzonderheden="Normally a package of Modbus and template entities (no platform, no device). EMS mode Forced mode, then the forced charge or discharge select and the forced power. Battery power: plus = discharging, minus = charging, in the package and in the integration that takes its place (Signed battery power is the other way round and is not used). Holding = Forced mode with Stop: the battery neither charges nor discharges."),
     Profile(key="foxess", **_T_FOXESS, merk="foxess", merk_label="Fox ESS", model="Fox ESS", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"fox_?ess|foxess", registry=FOXESS_REG, bron=_O, eenheid_besturing_w=1000.0,
-            teken_batterijvermogen="onbekend", bijzonderheden="The forced powers force_charge_power and force_discharge_power are in kW (Pro converts to W by the unit of the number, else x1000). The option texts of force_charge_mode are taken from the entity itself. No battery power entity is given: the power is not read."),
+            opties={"charge": "Force Charge", "discharge": "Force Discharge", "stop": "Force Charge", "terug": "Disable"}, opties_oud={"terug": "Self Use"},  # holding is not giving back
+            teken_batterijvermogen="onbekend", bijzonderheden="The forced powers force_charge_power and force_discharge_power are in kW (Pro converts to W by the unit of the number, else x1000). Holding = Force Charge with 0 kW: the integration then lets "
+                           "the inverter work as Back-up (it does not discharge, solar may still charge); Force Discharge with 0 kW would become Feed-in First, and Disable lets the inverter regulate itself. Giving back = Disable. The power comes from Battery Charge and Battery Discharge."),
     Profile(key="sigenergy_sigenstor", **_T_SIGENERGY, merk="sigenergy", merk_label="Sigenergy", model="SigenStor", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"sigen", registry=SIGENERGY_REG, bron=_O,
             opties={"sturen": "on", "charge": "Command Charging (PV First)", "discharge": "Command Discharging (ESS First)", "stop": "Standby"}, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="The level and power of the whole plant (power in kW, plus = charging). Remote EMS switch, then the control mode and the charge or discharge limit in kW."),
-    Profile(key="victron_gx", **_T_VICTRON, merk="victron", merk_label="Victron", model="GX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"victron|venus_os|cerbo", registry=VICTRON_REG, bron=_O,
+    # herhaal_s: the manual (ESS mode 3) says that the set points have to be written at least every 60 s, else the inverter goes to passthru; on newer firmware it already does after about 10 s (still drops with a
+    # write per 10 s, none with one per 6 s). Both integrations write every value through, also an equal one: victron_gx over MQTT (number.py: _set_metric_value), victron over Modbus (number.py: no comparison with the value it has)
+    Profile(key="victron_gx", **_T_VICTRON, herhaal_s=5.0, merk="victron", merk_label="Victron", model="GX", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"victron|venus_os|cerbo", registry=VICTRON_REG, bron=_O,
             opties={"sturen": "external_control"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="The system battery level and DC battery power of the GX device (plus = charging). Steering: ESS mode external control and the AC power set point of the inverter, split over its phases."),
-    Profile(key="ecoflow_stream", **_T_ECOFLOW, merk="ecoflow", merk_label="EcoFlow", model="STREAM", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"ecoflow|stream|powerocean", registry=ECOFLOW_REG, bron=_O, teken_instelpunt=None,
-            opties={"sturen": "0", "los": "1"}, teken_batterijvermogen="onbekend",
-            bijzonderheden="Through the local integration of EcoFlow: the number reg_023a (battery charge/discharge setpoint, W) and the select reg_0263 (battery control mode: 0 Remote hands control to Pro, 1 Local gives it back). The sign of the set point and of the battery power is not given: unknown until the user chooses it."),
+    Profile(key=STREAM_KEY, **_T_STREAM, merk="ecoflow", merk_label="EcoFlow", model="STREAM", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"ecoflow|stream", registry=STREAM_REG, bron={**_O, "reaction_s": "opdracht"},
+            teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS, reaction_s=20.0, rust_via_maxima=True,
+            opties={"sturen": "battery_point", "los": "none"}, opties_oud={"sturen": "1", "los": "0"},
+            bijzonderheden="Through the local integration of EcoFlow: the select reg_1610 (control point: battery_point hands control to Pro, none gives it back; before 1.3.2 the options are 1 and 0), the number reg_1611 (battery target power, W, plus = "
+                           "charging) and the numbers reg_1600 and reg_1602 (highest charge and discharge power). A target of 0 is no rest: rest is both maxima on 0. A negative target is the least it discharges, so the maximum is set to the wanted power too."),
+    Profile(key="ecoflow_powerocean", merk="ecoflow", merk_label="EcoFlow", model="PowerOcean", soort=KIND_READONLY, schrijfwijze="geen", match=r"power_?ocean", registry=ECOFLOW_REG, bron=_O,
+            teken_batterijvermogen=SIGN_CHARGE_PLUS,  # read only: ``NOOIT_STUREN``
+            bijzonderheden="Read only: Pro writes nothing to this battery. Through the local integration of EcoFlow: the number reg_023a (battery charge/discharge setpoint, W) and the select reg_0263 (battery control mode) are only used to recognise it; the set point does nothing until another register hands control over. The register list of EcoFlow: plus = charging, minus = discharging, for the set point (40571) and for the battery power (40525)."),
     Profile(key="mygrid_moduletwo", **_T_MYGRID, merk="mygrid", merk_label="MyGrid", model="ModuleTwo", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"mygrid|moduletwo", registry=MYGRID_REG, bron=_O, teken_instelpunt=SIGN_CHARGE_PLUS,
             teken_batterijvermogen=SIGN_CHARGE_PLUS, max_charge_w=1200.0, max_discharge_w=800.0, min_step_w=50.0,
             bijzonderheden="Local MQTT discovery. Power and Power Setpoint in W, plus = charging, minus = discharging, 0 = idle; 50 W steps, default -800 to +1200 W. The set point can only be written when the user chose Home Assistant control in the MyGrid app; "
                            "else it is unavailable. The battery keeps the last set point when Home Assistant stops, so a hand-back always writes 0."),
     Profile(key="homevolt", **_T_HOMEVOLT, merk="homevolt", merk_label="Homevolt", model="Homevolt", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"homevolt", registry=HOMEVOLT_REG, bron=_O,
-            opties={"sturen": "on", "charge": "inverter_charge", "discharge": "inverter_discharge", "stop": "idle"}, teken_batterijvermogen="onbekend",
+            opties={"sturen": "on", "charge": "inverter_charge", "discharge": "inverter_discharge", "stop": "idle"}, teken_batterijvermogen=SIGN_CHARGE_MINUS, stand_eerst=True,
             bijzonderheden="Integration of Home Assistant itself. The switch Local mode hands control to Pro, the select Battery mode (idle, inverter_charge, inverter_discharge) is the action and the number Power setpoint (0 to 11000 W, never negative) the power. "
-                           "The select and the number are only available when local mode is on. The sign of the power sensor is not given: the power is not read."),
-    Profile(key="goodwe_eco", **_T_GOODWE, merk="goodwe", merk_label="GoodWe", model="Hybrid", soort=KIND_WORKMODE, schrijfwijze="werkmodus", naam_hint=r"goodwe", registry=GOODWE_REG, bron=_O,
-            opties={"charge": "eco_charge", "discharge": "eco_discharge", "stop": "general"}, teken_batterijvermogen="onbekend",
-            bijzonderheden="Limited: only the select Inverter operation mode (general, eco_charge, eco_discharge): charging and discharging at a fixed speed, the power cannot be set; only per quarter. The sign of the battery power is not given: the power is not read."),
+                           "The select is only available when local mode is on, the number only while the battery charges or discharges; 0 W means no limit, so Pro never writes that. The power sensor (off at first): plus = discharging, minus = charging, says the maker."),
+    Profile(key=GOODWE_ECO, **_T_GOODWE, merk="goodwe", merk_label="GoodWe", model="Hybrid", soort=KIND_WORKMODE, schrijfwijze="werkmodus", naam_hint=r"goodwe", registry=GOODWE_REG, bron=_O,
+            opties={"charge": "eco_charge", "discharge": "eco_discharge", "stop": "general"}, teken_batterijvermogen=SIGN_CHARGE_MINUS,  # plus = discharging: the library counts house = solar + battery - grid
+            bijzonderheden="Limited: only the select Inverter operation mode (general, eco_charge, eco_discharge): charging and discharging at a fixed speed, the power cannot be set; only per quarter. There is no option that holds the battery still: general lets the inverter regulate itself. The official integration does not offer eco_charge and eco_discharge: then Pro only reads."),
+    # battery_standby, charge_battery and auto do not limit the solar panels; discharge_battery does when there is more solar than the inverter can pass on. The modes import_ac and export_ac
+    # limit them more often and are not used. The sign of the power: the library counts house = solar + battery - grid, so plus = discharging.
+    Profile(key=GOODWE_EMS, **_T_GOODWE_EMS, merk="goodwe", merk_label="GoodWe", model="Hybrid", variant="EMS", soort=KIND_FORCED, schrijfwijze="geforceerd", registry=GOODWE_REG, bron=_O, schrijf_stap_w=100.0,
+            opties={"charge": "charge_battery", "discharge": "discharge_battery", "stop": "battery_standby", "terug": "auto"}, teken_batterijvermogen=SIGN_CHARGE_MINUS,
+            bijzonderheden="The select ems_mode and the number ems_power_limit (W, steps of 100): charge_battery, discharge_battery, battery_standby (hold) and auto (give back). The work mode of the inverter is not touched. "
+                           "With discharge_battery the inverter limits the solar panels when there is more solar than it can pass on beside the battery."),
     Profile(key=HUB_KEY, **_T_HUB, merk="hub", merk_label="Generic", model="battery", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"voltdeer|sunpura|lunergy|solarcube|tsun", registry=HUB_REG, bron=_O,
             opties={"sturen": "Custom / Manual", "los": "Self-Consumption (AI)", "charge": "Charge", "discharge": "Discharge"}, teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS,
             bijzonderheden="Set point number (plus = charging, minus = discharging, 0 = rest) and a work mode that Pro keeps before the first command and puts back exactly."),
@@ -336,8 +388,55 @@ def tempo(ext: Any) -> Tempo | None:
     if ext is None:
         return None
     p, k = by_key(ext.profiel), KINDS[ext.soort]
+    if p is None and (q := van_platform(ext)) is not None and q.schrijf_stap_w:  # GoodWe, added by the user: the same careful pace
+        p = q
     a, b = (p.tempo_start_s, p.tempo_min_s) if p is not None and p.tempo_min_s is not None else (k["tempo_start_s"], k["tempo_min_s"])
     return None if b is None else Tempo(float(a), float(b), ext.soort != KIND_WORKMODE)
+
+
+def herhaal_s(ext: Any) -> float | None:
+    """After how many seconds the last set point of this unit is sent again; None = never."""
+    p = by_key(ext.profiel) if ext is not None and ext.schrijfwijze == "instelpunt" else None
+    return None if p is None else p.herhaal_s
+
+
+def rust_via_maxima(ext: Any) -> bool:
+    """Is rest for this unit its highest charge and discharge power on 0, not a set point of 0?"""
+    p = by_key(ext.profiel) if ext is not None and ext.schrijfwijze == "instelpunt" else None
+    return p is not None and p.rust_via_maxima
+
+
+# ---- what Pro knows of an integration, also for a device the user added with its entities -----------------------------------------------------------------------
+_PER_PLATFORM = {SESSY_PLATFORM: "sessy", FOXESS_PLATFORM: "foxess", GOODWE_PLATFORM: GOODWE_EMS, HOMEVOLT_PLATFORM: "homevolt"}
+BEKEND_TEKEN: tuple[tuple[str, tuple[str, ...], str], ...] = (  # (platform, keys of the set point, its sign): certain, from the source of the integration or the description of the maker
+    (ZENDURE_PLATFORM, ("manual_power",), SIGN_CHARGE_MINUS), (SESSY_PLATFORM, ("power_setpoint",), SIGN_CHARGE_MINUS), (ECOFLOW_REG.platforms[0], ("reg_023a",), SIGN_CHARGE_PLUS))
+BEKEND_VERMOGEN: tuple[tuple[str, str, str | None], ...] = (  # the same for the power that is read: (platform, key, its sign); the longest key that fits decides, None = not certain
+    ("sungrow_modbus", "battery_power", SIGN_CHARGE_MINUS), ("sungrow_modbus", "signed_battery_power", SIGN_CHARGE_PLUS), ("sungrow_modbus", "ihm_battery_power", None),
+    ("sungrow_modbus", "battery_charging_power_signed", SIGN_CHARGE_PLUS), ("sungrow_modbus", "battery_discharging_power_signed", SIGN_CHARGE_MINUS),
+    ("modbus", "sg_battery_power", SIGN_CHARGE_MINUS), ("template", "sg_signed_battery_power", SIGN_CHARGE_PLUS),  # the package: its own unique ids, nobody else has them
+    ("template", "sg_battery_charging_power_signed", SIGN_CHARGE_PLUS), ("template", "sg_battery_discharging_power_signed", SIGN_CHARGE_MINUS),
+    (HOMEVOLT_PLATFORM, "power", SIGN_CHARGE_MINUS), *((HOMEVOLT_PLATFORM, k, None) for k in HOMEVOLT_REG.nooit), (ECOFLOW_REG.platforms[0], "reg_020c", SIGN_CHARGE_PLUS))
+_LIJKT_OP = re.compile(r"zendure|solarflow|sessy")
+
+
+def van_platform(ext: Any) -> Profile | None:
+    """The profile Pro has for the integration of this unit, when the unit itself was added by the user and is steered in the same way; None for every other unit."""
+    p = by_key(_PER_PLATFORM.get(getattr(ext, "platform", "") or "", "")) if ext is not None and by_key(ext.profiel) is None else None
+    return p if p is not None and p.schrijfwijze == ext.schrijfwijze else None
+
+
+def eigenschap(ext: Any, naam: str) -> Any:
+    """A property of the profile of this unit (its own, else the one of its integration)."""
+    p = (by_key(ext.profiel) or van_platform(ext)) if ext is not None else None
+    if p is not None:
+        return getattr(p, naam)
+    d = Profile.__dataclass_fields__[naam].default
+    return None if d is dataclasses.MISSING else d
+
+
+def lijkt_minus(tekst: str) -> bool:
+    """Do these words (brand, model, key of the set point) point at a battery that may count minus as charging?"""
+    return bool(_LIJKT_OP.search(re.sub(r"[^a-z0-9]+", "", str(tekst or "").lower())) or "manual_power" in str(tekst or "").lower())
 
 
 def guess_in(candidates: list[Profile], text: str) -> list[Profile]:
@@ -389,7 +488,7 @@ def marstek_type_max_w() -> dict[str, float]:
 USER_ROLES = ("soc", "power", "power_charge", "power_discharge", "ctl_direction", "ctl_mode", "ctl_action", "ctl_charge_w", "ctl_discharge_w", "ctl_setpoint_w", "ctl_power_w", "ctl_target_soc", "ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w",
               "cutoff", "max_charge", "max_discharge", "energy_in", "energy_out", "temp")
 ROLES_PER_KIND: dict[int, tuple[str, ...]] = {  # which control roles a kind uses (every other role is for reading)
-    KIND_SETPOINT: ("ctl_setpoint_w",), KIND_FORCED: ("ctl_action", "ctl_power_w", "ctl_target_soc"), KIND_WORKMODE: ("ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w"), KIND_READONLY: (),
+    KIND_SETPOINT: ("ctl_setpoint_w",), KIND_FORCED: ("ctl_action", "ctl_power_w", "ctl_charge_w", "ctl_discharge_w", "ctl_target_soc"), KIND_WORKMODE: ("ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w"), KIND_READONLY: (),
 }
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 _OPTION_WORDS: dict[str, tuple[str, ...]] = {  # words of an option text of a select entity that say what the option does (nothing is invented: only options the entity itself offers are proposed)
@@ -477,7 +576,7 @@ def share_payload(profile: Profile, version: str, entities: dict[str, str] | Non
             "gegevens": {f: getattr(profile, f) for f in NUMERIC_FIELDS if getattr(profile, f) is not None}, "versie_pro": _clean(version, 30)}
 
 
-# (12-12-2026, punt 28) the words of a unique_id that may be shared: technical words only. Everything else (a serial number, a MAC, a name somebody typed) is shown as "…".
+# the words of a unique_id that may be shared: technical words only. Everything else (a serial number, a MAC, a name somebody typed) is shown as "…".
 _WORDS = frozenset("""ac active accu akku akkumulator backup bat battery batterie batterij bms capacity charge charged charger charging command control current cutoff cycle cycles dc dis discharge
 discharged discharging ems energie energy force forced grid house input kw kwh laden lading level limit load max meter min mode net number ontladen operating output percent percentage phase
 plant power puissance pv reactive register remote reserve running self select sensor set setpoint soc soh solar state status stop storage switch system target temp temperature total use user
@@ -498,7 +597,7 @@ def _version(value: Any) -> str:
 
 
 def share_details(roles: dict[str, dict[str, Any]], device: dict[str, Any] | None, ha_version: str) -> dict[str, Any]:
-    """What the message "Nieuw apparaat" says about the entities and the device (punt 28). ``roles``: per role ``platform``, ``unique_id``, ``translation_key``, ``device_class``, ``unit``,
+    """What the message "Nieuw apparaat" says about the entities and the device. ``roles``: per role ``platform``, ``unique_id``, ``translation_key``, ``device_class``, ``unit``,
     ``min``, ``max``, ``step``, ``options``. ``device``: ``manufacturer``, ``model``, ``sw_version``. Never a name, an entity id or a device id."""
     out: dict[str, dict[str, Any]] = {}
     for role, e in sorted(roles.items()):
