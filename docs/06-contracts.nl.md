@@ -28,6 +28,8 @@ Kies je je leverancier, dan zet het profiel alle onderdelen van het contract in 
 
 Tot en met 31-12-2026 krijg je bij salderen de energiebelasting terug over wat je teruglevert, tot je eigen verbruik. Vanaf 1-1-2027 kan dat niet meer. Je leverancier vergoedt dan tot 2030 minstens 50 procent van het kale leveringstarief (de prijs zonder energiebelasting en btw). Zelf gebruiken wat je opwekt levert daarna dus meer op. Pro rekent per kwartier met de regels van die dag, ook in een plan over de jaarwisseling. Heb je een vast contract, kijk dan na of je terugleverprijs in 2027 anders wordt en pas hem aan bij **Contract en prijzen**.
 
+Wat je precies terugkrijgt en wat Pro daarmee doet, met voorbeelden, staat in [05 · Problemen oplossen](05-troubleshooting.nl.md#salderen-is-gestopt-wat-krijg-ik-nog-terug-en-wat-doet-pro-daarmee).
+
 ## Vast contract
 
 Kies enkel of dubbel tarief, en vul je prijs (of je normaal- en daltarief) en je terugleververgoeding in. De daluren staan op de standaard van je land; bij dubbel tarief kies je andere uren onder Klopt er iets niet?, bij **Daluren van en tot** (bijvoorbeeld dal vanaf 21:00). Weekend en feestdagen volgen je land. Bij een vast contract doet Pro hetzelfde als Nul op de Meter, behalve bij het laden van je auto, piekafvlakking en de onderhoudslading. Voor een variabel contract geldt hetzelfde; verandert je prijs, vul dan de nieuwe in.
