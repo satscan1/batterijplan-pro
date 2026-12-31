@@ -118,6 +118,53 @@ Die Meldung „Ersparnis unter Null am Zähler“ zählt den Wert der gespeicher
 
 In Version 1.0.0 steckte außerdem ein Rechenfehler: Pro begann jeden Tag neu bei der echten Ladung des Speichers. Ein Unterschied zwischen dem Ende des einen Tages und dem Beginn des nächsten zählte dadurch nirgends mit. Das ist in 1.0.1 behoben: Die Rechnung läuft von Tag zu Tag durch, und nach dem Update werden alle Tage einmalig neu berechnet.
 
+## Warum reagiert meine Batterie erst nach 10 Sekunden?
+
+Steht bei deiner Batterie eine Reaktionszeit von ungefähr 10 Sekunden, liegt das meistens nicht an deinem P1-Zähler. Die Zahl sagt, wie lange es dauert, bis Pro sieht, dass die Batterie einen neuen Auftrag ausführt. Pro wartet darauf, bevor es erneut nachregelt, sonst beginnt die Regelung zu schwingen.
+
+Oft kommt es von der Integration deiner Batterie: Sie liest die Leistung nur alle paar Sekunden aus. Bei Marstek Venus Modbus ist das standardmäßig alle 10 Sekunden, um dein Netzwerk nicht zu stark zu belasten. Zum Steuern darf es schneller sein:
+
+1. Gehe in Home Assistant zu **Einstellungen > Geräte & Dienste > Marstek Venus Modbus** und wähle **Konfigurieren**.
+2. Wähle **Polling-Intervalle**.
+3. Stelle **High-Priorität Intervall** von 10 auf 5 Sekunden.
+
+Weniger als 5 bringt kaum etwas, denn schneller regelt Pro diese Batterie nicht nach. In Pro musst du nichts ändern: Pro misst die Reaktionszeit selbst neu. Die Zahl sinkt erst nach einigen neuen Messungen, also nicht sofort. Bekommst du danach Meldungen, dass die Verbindung abbricht, stelle den Wert wieder auf 10.
+
+## Die Saldierung in den Niederlanden ist beendet. Was bekomme ich noch zurück, und was macht Pro damit?
+
+Bis einschließlich 31. Dezember 2026 bekamst du mit der Saldierung für deinen eingespeisten Strom ungefähr so viel zurück, wie du bezahlt hast, bis zu deinem eigenen Verbrauch. Ab dem 1. Januar 2027 bekommst du die Energiesteuer nicht mehr zurück. Den Strom selbst zu verbrauchen bringt dadurch fast immer mehr als einzuspeisen.
+
+**Beispiel: Zonneplan, dynamischer Vertrag.** Du bekommst den reinen Marktpreis, ohne MwSt. und Energiesteuer. Zwischen Sonnenaufgang und Sonnenuntergang kommen 1,65 Cent dazu, und 10 Prozent auf die Summe. Das gilt auch, wenn es bewölkt ist.
+
+| Du zahlst pro kWh | Du bekommst tagsüber | Du bekommst im Dunkeln |
+|---|---|---|
+| 16,7 ct | 5,5 ct | 3,3 ct |
+| 25,0 ct | 13,0 ct | 10,2 ct |
+| 28,7 ct | 16,4 ct | 13,3 ct |
+| 57,7 ct | 42,8 ct | 37,2 ct |
+
+Die zusätzliche Vergütung tagsüber gilt bis 7.500 kWh pro Jahr und nur, wenn der Marktpreis plus 1,65 Cent über null liegt. Bei einem anderen Lieferanten gelten andere Beträge. Pro rechnet mit dem Vertrag, den du eingetragen hast.
+
+### Was macht Pro?
+
+In diesen Beispielen gehen beim Laden und Entladen zusammen 20 Prozent verloren. Pro rechnet mit dem Wirkungsgrad deiner eigenen Batterie. Außerdem muss eine kWh aus der Batterie mindestens 2 Cent Vorteil bringen.
+
+**1. Die Sonne scheint und du hast Strom übrig: Pro speichert ihn.**
+Einspeisen bringt 5,5 Cent pro kWh. Speicherst du diese kWh, bleiben nach dem Verlust 0,8 kWh für den Abend. Bei einem Abendpreis von 28,7 Cent spart das 23 Cent. Erst wenn die Batterie voll ist, geht der Rest ins Netz.
+
+**2. Ein gewöhnlicher Abend: Pro nutzt die Batterie für dein Haus.**
+Selbst verbrauchen spart 28,7 Cent pro kWh, einspeisen bringt 13,3 Cent. Pro speist deshalb nicht aus der Batterie ein und hebt den Rest für später auf. Mit der Saldierung konnte sich der Verkauf an so einem Abend noch lohnen.
+
+**3. Eine Nacht ohne Aussicht auf Sonne: Pro lädt günstig für deinen eigenen Verbrauch nach.**
+Du lädst für 16,7 Cent. Mit dem Verlust kostet eine kWh aus der Batterie 20,9 Cent, mit den 2 Cent dazu 22,9 Cent. Kostet der Strom tagsüber oder abends 28,7 Cent, lohnt es sich. Kostet der Nachtstrom 25 Cent, bist du allein mit dem Verlust schon bei 31,3 Cent, und Pro lädt nicht nach.
+
+**4. Ein außergewöhnlich teurer Abend: Pro speist manchmal doch ein.**
+Strom kostet 57,7 Cent und Einspeisen bringt im Dunkeln 37,2 Cent. Zuerst bekommt dein Haus Strom aus der Batterie. Ist mehr da, als dein Haus in diesen teuren Stunden braucht, vergleicht Pro: Verkaufen bringt 37,2 Cent, Aufheben für die Zeit nach der Spitze spart 32,7 Cent. Verkaufen ist dann besser.
+
+### Muss ich etwas einstellen?
+
+Bei Zonneplan nicht: Hast du Zonneplan als Lieferanten gewählt, rechnet Pro ab dem 1. Januar von selbst mit den neuen Regeln. Bei einem anderen Lieferanten prüfst du unter **Einstellungen > Vertrag und Preise**, ob der Einspeisepreis zu deinem Vertrag passt. Hast du eine Meldung bekommen, dass sich dein Lieferantenprofil ändert, tippe dort unter **Stimmt etwas nicht?** auf **Erneut anwenden**. Achtung: Das setzt auch die Werte zurück, die du selbst geändert hast.
+
 ## Melden
 
 Kommst du nicht weiter? Melde es aus Pro selbst: **Bericht**, **Etwas melden**. Dann schickt Pro die Angaben mit, mit denen ein Problem schnell zu finden ist.
