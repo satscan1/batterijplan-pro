@@ -141,6 +141,7 @@ Details en wat je nodig hebt: [01 · Installatie](docs/01-installation.nl.md).
 | [06 · Contracten](docs/06-contracts.nl.md) | Dynamisch, vast, landen en Vlaanderen |
 | [07 · Samenwerken met andere SatScan-apps via EMS](docs/07-ems.nl.md) | De EMS-schakelaar, EV-Control Pro en Battery Capacity Pro |
 | [08 · Veelgestelde vragen](docs/08-faq.nl.md) | Salderen, laden en ontladen, batterijen en meters |
+| [09 · Marstek Venus v3 of nieuwer aansluiten](docs/09-marstek-venus.nl.md) | Van netwerkkabel tot sturen met Pro, stap voor stap |
 | [Roadmap](ROADMAP.md) | Wat er op de planning staat (Engels) |
 
 ## Status

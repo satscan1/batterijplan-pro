@@ -141,6 +141,7 @@ Einzelheiten und was du brauchst: [01 · Installation](docs/01-installation.de.m
 | [06 · Verträge](docs/06-contracts.de.md) | Dynamisch, fest, Länder und Flandern |
 | [07 · Zusammenarbeit mit anderen SatScan-Apps über das EMS](docs/07-ems.de.md) | Der EMS-Schalter, EV-Control Pro und Battery Capacity Pro |
 | [08 · Häufige Fragen](docs/08-faq.de.md) | Saldierung, Laden und Entladen, Batterien und Zähler |
+| [09 · Eine Marstek Venus v3 oder neuer anschließen](docs/09-marstek-venus.de.md) | Vom Netzwerkkabel bis zum Steuern mit Pro, Schritt für Schritt |
 | [Roadmap](ROADMAP.md) | Was geplant ist (Englisch) |
 
 ## Status
