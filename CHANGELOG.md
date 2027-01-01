@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.2.3 — 01-01-2027
+
+### New
+
+- You can pause a battery. Pro then does not steer it, does not count on it and sends no messages about it, not even when it is unplugged. Your settings, figures and history are kept. With Resume it takes part again.
+- Indevolt: Pro recognises these batteries through the official integration of Home Assistant and steers them after your confirmation.
+- EcoFlow PowerOcean: Pro can charge, discharge and hold it when it is the only battery. Next to another battery Pro only reads it.
+- A battery of a make that is new to Pro is checked once before Pro steers it: charge briefly, discharge briefly, stop. If something is wrong, you read what it is, with the buttons "Try again" and "Report this".
+- If a battery does not pass on the power that is set in it, Pro measures it and uses it as the limit. You see it in Settings, under the Batteries tile, at "How Pro steers it".
+- Share your battery profile: for a battery Pro does not know yet, or a type that needs more experience from practice, Pro asks administrators whether they want to share its profile. You read the whole message first and send it yourself; nothing personal is in it.
+- A smart meter with a separate sensor for feed-in is recognised, or you choose that sensor yourself. Pro says so when feed-in seems to be missing.
+- Marstek over Modbus: Pro shows how good the connection with the battery is (good, poor, lost).
+- Marstek Venus A and D: Pro counts the solar panels connected to the battery as solar.
+- With Zonneplan, "fed in this year before Pro" is filled in from Zonneplan's own sensor.
+
+### Changed
+
+- The price difference line shows own use and feeding in as two separate sums, each with its own price.
+- Conversion loss, minimum gain and wear are shown apart.
+- The green action is called "own use" instead of "discharge".
+- Marstek over Modbus: Pro also takes the model from the version chosen when setting up the integration. The model can change, and with it the capacity and the lowest charge.
+- The sentence about Zonneplan is only shown when Zonneplan is your supplier.
+
+### Fixed
+
+- Where Pro feeds in, the feed-in price is shown instead of the purchase price.
+- With Zonneplan, the quarter-hour in which the sun rises gets the daytime bonus.
+- Quarter-hours that fall in a restart are no longer lost: Pro fills them in from the Home Assistant history.
+- After a restart, the current quarter-hour is included in the comparison again. The report mentions quarter-hours that are not included calmly and names the right day for Zero Grid.
+- The board no longer stays dark grey when Home Assistant reports the theme late.
+
+### Manual
+
+- Pausing a battery, EcoFlow PowerOcean, the check of a new make, the power that is set in your battery, and why Pro asks for your battery profile.
+
 ## 1.2.2 — 01-01-2027
 
 ### New

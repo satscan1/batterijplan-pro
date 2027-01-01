@@ -1,0 +1,22 @@
+---
+name: New device
+description: A battery that Batterijplan Pro does not know yet
+labels: [new device]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Brand and model
+    validations:
+      required: true
+  - type: input
+    id: integration
+    attributes:
+      label: Which integration shows it in Home Assistant?
+    validations:
+      required: true
+  - type: textarea
+    id: entities
+    attributes:
+      label: Which entities does it have for the charge, the power and the control?
+      description: Leave out serial numbers and addresses.

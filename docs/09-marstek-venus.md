@@ -17,7 +17,7 @@ Do you have a v1 or v2? It has no network connection of its own for Modbus. You 
 ## Step 1. Connect the battery to your network
 
 1. Plug the network cable into the battery and into your router or switch.
-2. Look up the IP address of the battery in your router, for example 192.168.1.50. Is the battery listed twice, over wifi and over the cable? Then take the address of the cable. Unplug the cable for a moment and you see which address disappears.
+2. Look up the IP address of the battery in your router, for example 192.168.x.x. Is the battery listed twice, over wifi and over the cable? Then take the address of the cable. Unplug the cable for a moment and you see which address disappears.
 3. Give the battery a fixed address in your router (DHCP reservation). Otherwise the address can change later and the connection drops.
 
 ## Step 2. Set the Marstek app right

@@ -17,7 +17,7 @@ Heb je een v1 of v2? Die heeft geen eigen netwerkaansluiting voor Modbus. Daarvo
 ## Stap 1. Sluit de batterij aan op je netwerk
 
 1. Steek de netwerkkabel in de batterij en in je router of switch.
-2. Zoek in je router het IP-adres van de batterij, bijvoorbeeld 192.168.1.50. Staat de batterij er twee keer in, via wifi en via de kabel? Neem dan het adres van de kabel. Trek je de kabel even los, dan zie je welk adres verdwijnt.
+2. Zoek in je router het IP-adres van de batterij, bijvoorbeeld 192.168.x.x. Staat de batterij er twee keer in, via wifi en via de kabel? Neem dan het adres van de kabel. Trek je de kabel even los, dan zie je welk adres verdwijnt.
 3. Geef de batterij in je router een vast adres (DHCP-reservering). Anders kan het adres later veranderen en valt de verbinding weg.
 
 ## Stap 2. Zet de Marstek-app goed

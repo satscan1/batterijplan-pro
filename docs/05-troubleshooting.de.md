@@ -2,7 +2,7 @@
 
 *[Zurück zur README](../README.de.md) · English: [05-troubleshooting.md](05-troubleshooting.md) · Nederlands: [05-troubleshooting.nl.md](05-troubleshooting.nl.md)*
 
-Allgemeine Fragen dazu, wie Pro arbeitet, stehen in [08 · Häufige Fragen](08-faq.de.md).
+Allgemeine Fragen dazu, wie Pro arbeitet, stehen in [06 · Häufige Fragen](06-faq.de.md).
 
 ## Steuern ist an, aber die Batterie tut nichts
 
@@ -101,6 +101,10 @@ Pro sucht die Speicher beim Start. Starte Home Assistant zuerst neu.
 
 Pro sendet sie, wenn eine Batterie 5 Minuten lang etwas anderes tut, als Pro verlangt: die falsche Richtung, Leistung, obwohl Pro Ruhe verlangt, viel mehr als verlangt, oder Stillstand, obwohl sie arbeiten kann. Pro hat es dann schon dreimal erneut versucht. Ist eine Batterie voll, leer oder zu kalt, bekommst du diese Meldung nicht. Meist steuert etwas anderes die Batterie: ein CT der Batterie selbst, die App des Herstellers (nicht auf manuell stellen) oder eine andere Regelung. Schalte das aus; Pro meldet, wenn die Batterie wieder folgt. Der Bericht zeigt den Zeitpunkt unter Aktionen. Möchtest du diese Meldung ausschalten, öffne die Einstellungen, wähle die Kachel **Benachrichtigungen** und öffne dort **Mehr**.
 
+## Was passiert, wenn Home Assistant plötzlich ausfällt?
+
+Fährst du Home Assistant normal herunter oder startest es neu, stoppt Pro zuerst deine Batterie und stellt den alten Modus wieder her. Fällt Home Assistant plötzlich aus, zum Beispiel durch eine Störung, kann Pro das nicht mehr tun. Eine Indevolt macht dann mit dem letzten Befehl weiter. Hat sie geladen, lädt sie bis zu deinem höchsten Ladestand weiter; das kann mit Strom aus dem Netz sein. Hat sie entladen, entlädt sie bis zu deinem niedrigsten Ladestand weiter; was dein Haus nicht braucht, geht dann ins Netz. Über deinen niedrigsten und höchsten Ladestand hinaus geht sie nicht. Startet Home Assistant wieder, übernimmt Pro. Dauert es lange, stelle die Batterie in der App des Herstellers auf ihren eigenen Modus zurück.
+
 ## Melden
 
 Kommst du nicht weiter? Melde es aus Pro selbst: **Bericht**, **Etwas melden**. Dann schickt Pro die Angaben mit, mit denen ein Problem schnell zu finden ist.
@@ -122,4 +126,4 @@ Nur ein Administrator von Home Assistant kann die Angaben mitschicken. Der Beric
 
 Fragen oder mitreden? Komm auf den [SatScan-Discord](https://discord.gg/eASY4eu7rF).
 
-Weiter: [06 · Verträge](06-contracts.de.md)
+Weiter: [06 · Häufige Fragen](06-faq.de.md)

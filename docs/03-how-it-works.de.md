@@ -13,11 +13,11 @@ Pro macht einen Plan so weit im Voraus, wie die Energiepreise bekannt sind, ber�
 Pro schaut so weit voraus, wie die Preise bekannt sind, mit deinem erwarteten Hausverbrauch und der Solarprognose je Viertelstunde, und passt je Viertelstunde an. Für jede kWh stellt er vier Fragen:
 
 1. **Wie viel Sonne kommt?** Was die Sonne übrig hat, geht in die Batterie und deckt später dein Haus. Das ist Null am Zähler, der Ausgangspunkt. In einer Viertelstunde mit Sonnenüberschuss entlädt Pro nie.
-2. **Lohnt günstiges Nachladen für den eigenen Verbrauch?** Nur wenn der Preisunterschied größer ist als das, was beim Laden und Entladen verloren geht (der gemessene Wirkungsgrad deiner Batterien), plus 2 Cent je kWh. Lässt du den Verschleiß einrechnen, kommt er noch dazu. Was die Sonne später noch liefert, lädt Pro nicht aus dem Netz.
-3. **Lohnt Einspeisen?** Dein Haus geht vor. Pro verkauft nur die kWh, die mehr bringen als das Aufheben, nach dem Verlust, den 2 Cent und dem Verschleiß, wenn du ihn einrechnen lässt.
+2. **Lohnt günstiges Nachladen für den Eigenverbrauch?** Nur wenn der Preisunterschied größer ist als der Umwandlungsverlust (nach dem gemessenen Wirkungsgrad deiner Batterien) plus 2 Cent je kWh Mindestvorteil. Nutzt du den Strom selbst, zählt der Preis, den du sonst für Strom aus dem Netz zahlst. Lässt du den Verschleiß einrechnen, kommt er noch dazu. Was die Sonne später noch liefert, lädt Pro nicht aus dem Netz.
+3. **Lohnt Einspeisen?** Dein Haus geht vor. Pro verkauft nur die kWh, die mehr bringen als das Aufheben, nach dem Umwandlungsverlust, den 2 Cent Mindestvorteil und dem Verschleiß, wenn du ihn einrechnen lässt. Speist du ein, zählt, was dein Anbieter dir dafür zahlt.
 4. **Bringt der Plan mehr als nur Null am Zähler?** Wenn nicht, macht Pro Null am Zähler. Der Unterschied in Euro steht im Briefing.
 
-Im Diagramm hat jede Aktion eine Farbe: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Das Diagramm färbt nur, wo Pro etwas anderes macht als Null am Zähler. Grün ist dann zusätzliches Entladen für dein Haus. Keine Farbe bedeutet: Pro folgt Null am Zähler. Willst du etwas nicht, schalte es in den Einstellungen unter der Kachel **Steuern und Regeln** aus.
+Im Diagramm hat jede Aktion eine Farbe: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = Eigenverbrauch, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Das Diagramm färbt nur, wo Pro etwas anderes macht als Null am Zähler. Grün ist dann zusätzliches Entladen für dein Haus. Keine Farbe bedeutet: Pro folgt Null am Zähler. Willst du etwas nicht, schalte es in den Einstellungen unter der Kachel **Steuern und Regeln** aus.
 
 ## Warum verkauft Pro manchmal fast den ganzen Speicher?
 
@@ -38,8 +38,8 @@ Pro rechnet so weit voraus, wie die Preise bekannt sind, und trifft diese Abwäg
 
 Laden oder Entladen nach Preis lohnt sich nur, wenn etwas übrig bleibt. Pro bestimmt selbst, wie viel Preisunterschied dafür nötig ist; du musst nichts einstellen. Er zählt drei Dinge zusammen:
 
-- den Verlust beim Laden und Entladen, so wie Pro ihn bei deinen eigenen Batterien misst;
-- fest 2 Cent je kWh;
+- den Umwandlungsverlust beim Laden und Entladen, so wie Pro ihn bei deinen eigenen Batterien misst;
+- 2 Cent je kWh Mindestvorteil;
 - den Betrag für Verschleiß, den du selbst einträgst, wenn du den Verschleiß einrechnen lässt. Rechnet Pro mit den gemessenen Werten von Battery Capacity Pro, zählt der Verschleiß auf andere Weise mit (siehe [unten](#verschleiß-einrechnen)).
 
 Möchtest du die Werte von jetzt sehen? Öffne die Einstellungen, wähle die Kachel **Steuern und Regeln** und öffne dort **Macht Pro selbst**. Sie stehen bei **Preisunterschied zum Entladen**. Diese Zeile ist nur zum Lesen.
@@ -48,7 +48,7 @@ In älteren Versionen konntest du selbst einen Preisunterschied eintragen oder P
 
 ## Verschleiß einrechnen
 
-Standardmäßig aus: nur der Wirkungsgrad und die 2 Cent zählen. Ist **Verschleiß einrechnen** eingeschaltet (öffne die Einstellungen, wähle die Kachel **Batterien** und öffne dort **Mehr**), gibt es zwei Wege:
+Standardmäßig aus: nur der Umwandlungsverlust und die 2 Cent Mindestvorteil zählen. Ist **Verschleiß einrechnen** eingeschaltet (öffne die Einstellungen, wähle die Kachel **Batterien** und öffne dort **Mehr**), gibt es zwei Wege:
 
 - **Mit Battery Capacity Pro und eingeschaltetem „Mit dem EMS verbinden“** nutzt Pro die gemessenen Werte dieser App: die Zyklen und das Alter jedes Speichers. Pro hält den Plan dann im Zyklenbudget der Garantie. Die kleinsten Gewinne fallen zuerst weg; Strom für dein Haus wird nie begrenzt. Trage in dieser App das Kaufdatum jedes Speichers ein.
 - **Ohne diese Werte** trägst du den **Betrag je kWh** selbst ein, in Cent. Standard 0. Pro zählt den Betrag zu den 2 Cent dazu.
@@ -71,7 +71,17 @@ Die Rechnung für diesen Betrag: Kaufpreis / Garantiezyklen / Kapazität in kWh.
 
 ## Welche Batterien
 
-Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS, wenn deine Integration die Auswahl „Force Charge Mode“ hat (auch bei den Marken, die denselben Wechselrichter unter eigenem Namen verkaufen), Sigenergy SigenStor und Victron GX. EcoFlow PowerOcean liest Pro nur aus. Eine Solis erkennt Pro nicht selbst: Du fügst sie selbst hinzu, dann kann Pro sie steuern. Bei Homevolt ist der Leistungssensor zuerst aus; Pro bittet dich, ihn einzuschalten. Bei GoodWe hängt es von deiner Integration ab. Kann die Integration die Leistung einstellen, steuert Pro in Watt. Kann sie nur mit fester Geschwindigkeit laden und entladen, steuert Pro eingeschränkt. Kann sie beides nicht, liest Pro die Batterie nur aus. Scheint die Sonne kräftig, während die Batterie entlädt, kann der Wechselrichter deine Solarmodule vorübergehend begrenzen. Auch Batterien der Integration, die viele Marken bedient (zum Beispiel Voltdeer, Sunpura, Lunergy, AEG Solarcube und TSUN), werden erkannt, jedes Gerät als eigene Batterie. Pro steuert jede Batterie erst nach deiner Bestätigung.
+Pro steuert jede Batterie, deren Integration Steuer-Entitäten hat: Marstek, Zendure SolarFlow, Anker SOLIX (offizielle Integration), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Indevolt (offizielle Integration), Huawei LUNA2000, Sungrow, Fox ESS, wenn deine Integration die Auswahl „Force Charge Mode“ hat (auch bei den Marken, die denselben Wechselrichter unter eigenem Namen verkaufen), Sigenergy SigenStor und Victron GX. Eine Solis erkennt Pro nicht selbst: Du fügst sie selbst hinzu, dann kann Pro sie steuern. Bei Homevolt ist der Leistungssensor zuerst aus; Pro bittet dich, ihn einzuschalten. Bei GoodWe hängt es von deiner Integration ab. Kann die Integration die Leistung einstellen, steuert Pro in Watt. Kann sie nur mit fester Geschwindigkeit laden und entladen, steuert Pro eingeschränkt. Kann sie beides nicht, liest Pro die Batterie nur aus. Scheint die Sonne kräftig, während die Batterie entlädt, kann der Wechselrichter deine Solarmodule vorübergehend begrenzen. Auch Batterien der Integration, die viele Marken bedient (zum Beispiel Voltdeer, Sunpura, Lunergy, AEG Solarcube und TSUN), werden erkannt, jedes Gerät als eigene Batterie. Pro steuert jede Batterie erst nach deiner Bestätigung.
+
+Eine Indevolt gibt ihre Werte alle 30 Sekunden weiter. Deshalb steuert Pro sie ruhiger nach als eine Batterie, die jede Sekunde meldet, und prüft sie zuerst.
+
+**EcoFlow PowerOcean.** Pro kann sie über die EcoFlow-Integration in deinem eigenen Netzwerk laden, entladen und halten.
+- Stelle in der EcoFlow-App die Steuerungsart auf Modbus.
+- Pro steuert sie nur, wenn sie als einzige Batterie mitmacht; neben einer anderen Batterie liest Pro sie nur aus.
+- Vor dem ersten Steuern prüft Pro kurz, ob Laden, Entladen und Halten funktionieren. Wenn nicht, gibt Pro sie zurück und steuert sie nicht.
+- Verlangt dein Plan nichts Besonderes, ist die Batterie in ihrem eigenen Modus. Zum Halten gibt Pro einen Sollwert von 1 W; gibt es dann Solarüberschuss, wechselt sie zurück in ihren eigenen Modus, um ihn zu speichern.
+- Deine Notstromreserve liest Pro nur; darunter plant Pro nicht.
+- Wir haben selbst keine PowerOcean. Schau die ersten Tage mit. Die PowerOcean Plus kann bei großen Verbrauchssprüngen schwanken.
 
 **Einen Marstek steuert Pro auf drei Wegen:**
 
@@ -88,6 +98,14 @@ Vom Steuern über die **API von Marstek** raten wir ab: Sie ist nicht stabil, un
 **Eine Batterie, die Pro nicht kennt:** Pro liest alle Entitäten desselben Geräts anonym aus (keine Namen, keine IDs) und macht einen Vorschlag für den Sollwert und den Betriebsmodus. Du bestätigst nur; Pro steuert nie ohne deine Bestätigung. Die Liste geht auch in "Neues Gerät melden" und in den Bericht.
 
 Sind Steuer-Entitäten in der Integration ausgeschaltet, nennt Pro die, die du einschalten musst, mit dem Knopf **Aktivieren** in den Einstellungen unter der Kachel **Batterien**. Bei Sigenergy darf die Integration nicht auf Nur-Lesen stehen.
+
+## Eine neue Marke: Pro prüft zuerst
+
+Kennt Pro eine Marke noch nicht lange, prüft es deine Batterie einmal, bevor es sie steuert. Das passiert, nachdem du bestätigt hast, dass Pro steuern darf. Pro lässt die Batterie kurz laden, kurz entladen und stoppen und schaut, ob sie das auch wirklich tut. Pro wartet auf einen ruhigen Moment: Das Haus braucht wenig, die Batterie ist zwischen 20 und 80 % geladen und dein Auto lädt nicht. Bis das Ergebnis gut ist, rechnet Pro nur mit; deine anderen Batterien steuert es ganz normal. Ist das Ergebnis nicht klar, versucht Pro es später noch einmal. Geht es nicht gut, stellt Pro die Batterie auf ihren eigenen Modus zurück, und du liest bei der Kachel **Batterien**, was schiefging. Dort findest du auch die Knöpfe **Erneut versuchen** und **Das melden**.
+
+## Die Leistung, die in deiner Batterie eingestellt ist
+
+Viele Batterien können mehr, als du in der App des Herstellers eingestellt hast, zum Beispiel 800 W statt 2.500 W. Nicht jede Batterie gibt diese Einstellung weiter. Dann misst Pro sie selbst. Bei einer neuen Batterie verlangt Pro nach der Prüfung kurz die höchste Leistung und schaut, was herauskommt. Das tut Pro nur, wenn du das Einspeisen erlaubst. Batterien, die Pro schon gesteuert hat, lernt es im normalen Betrieb kennen. Das Laden lernt Pro immer im normalen Betrieb. Hast du in Pro selbst eine niedrigere Leistung eingestellt, geht Pro nie darüber, auch nicht zum Messen. Öffne die Einstellungen, wähle die Kachel **Batterien** und schau bei **Wie Pro sie steuert**: Dort steht die gemessene Leistung. Änderst du sie in der App des Herstellers, merkt Pro das von selbst, meist innerhalb einer Woche.
 
 ## Warum steht Pro auf Schatten?
 

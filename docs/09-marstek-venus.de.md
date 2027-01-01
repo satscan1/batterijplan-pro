@@ -17,7 +17,7 @@ Hast du eine v1 oder v2? Die hat keinen eigenen Netzwerkanschluss für Modbus. D
 ## Schritt 1. Schließe die Batterie an dein Netzwerk an
 
 1. Stecke das Netzwerkkabel in die Batterie und in deinen Router oder Switch.
-2. Suche in deinem Router die IP-Adresse der Batterie, zum Beispiel 192.168.1.50. Steht die Batterie zweimal da, über WLAN und über das Kabel? Dann nimm die Adresse des Kabels. Ziehst du das Kabel kurz ab, siehst du, welche Adresse verschwindet.
+2. Suche in deinem Router die IP-Adresse der Batterie, zum Beispiel 192.168.x.x. Steht die Batterie zweimal da, über WLAN und über das Kabel? Dann nimm die Adresse des Kabels. Ziehst du das Kabel kurz ab, siehst du, welche Adresse verschwindet.
 3. Gib der Batterie in deinem Router eine feste Adresse (DHCP-Reservierung). Sonst kann sich die Adresse später ändern und die Verbindung bricht ab.
 
 ## Schritt 2. Stelle die Marstek-App richtig ein
