@@ -219,6 +219,10 @@ TXT: dict[str, dict[str, str]] = {
         "mist_t": "Pro: je zonnemeting mist een bron",
         "mist": "Je zonnemeting mist waarschijnlijk een omvormer of bron: je levert meer terug dan zon en ontladende batterijen kunnen geven. Pro leert je huisverbruik op die momenten niet.",
         "mist_ok_t": "Pro: je zonnemeting klopt weer",
+        "terug_t": "Pro: teruglevering ontbreekt waarschijnlijk",
+        "terug": "Je netmeter blijft op 0 terwijl zon en batterij meer geven dan je huis kan gebruiken. Kies bij Slimme meter de sensor voor teruglevering.",
+        "terug_ok_t": "Pro: de teruglevering is er weer",
+        "terug_ok": "Pro ziet weer wat je teruglevert.",
         "mist_ok": "De teruglevering past weer bij je zonnemeting.",
         "netmeter_t": "Pro: de netmeter ontbreekt, batterijen op stand-by",
         "netmeter": "Pro krijgt geen waarde meer van de netmeter. De batterijen blijven veilig op stand-by tot de meting terug is.",
@@ -280,6 +284,10 @@ TXT: dict[str, dict[str, str]] = {
         "mist_t": "Pro: your solar measurement misses a source",
         "mist": "Your solar measurement probably misses an inverter or source: you feed in more than solar and discharging batteries can give. At those moments Pro does not learn your house use.",
         "mist_ok_t": "Pro: your solar measurement fits again",
+        "terug_t": "Pro: feed-in is probably missing",
+        "terug": "Your grid meter stays at 0 while solar and battery give more than your house can use. Choose the sensor for feed-in at Smart meter.",
+        "terug_ok_t": "Pro: feed-in is there again",
+        "terug_ok": "Pro sees again what you feed in.",
         "mist_ok": "The feed-in fits your solar measurement again.",
         "netmeter_t": "Pro: the grid meter is missing, batteries on standby",
         "netmeter": "Pro no longer gets a value from the grid meter. The batteries stay safely on standby until the measurement is back.",
@@ -341,6 +349,10 @@ TXT: dict[str, dict[str, str]] = {
         "mist_t": "Pro: deiner Solarmessung fehlt eine Quelle",
         "mist": "Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle: du speist mehr ein, als Sonne und entladende Batterien liefern können. In diesen Momenten lernt Pro deinen Hausverbrauch nicht.",
         "mist_ok_t": "Pro: deine Solarmessung passt wieder",
+        "terug_t": "Pro: die Einspeisung fehlt wahrscheinlich",
+        "terug": "Dein Netzzähler bleibt bei 0, während Solar und Batterie mehr liefern, als dein Haus nutzen kann. Wähle bei Stromzähler den Sensor für die Einspeisung.",
+        "terug_ok_t": "Pro: die Einspeisung ist wieder da",
+        "terug_ok": "Pro sieht wieder, was du einspeist.",
         "mist_ok": "Die Einspeisung passt wieder zu deiner Solarmessung.",
         "netmeter_t": "Pro: Netzzähler fehlt, Batterien im Standby",
         "netmeter": "Pro bekommt keinen Wert mehr vom Netzzähler. Die Batterien bleiben sicher im Standby, bis die Messung zurück ist.",
@@ -400,30 +412,30 @@ def lang_of(lang: Any) -> str:
 
 
 NIET_GESTUURD = {
-    "nl": {"entiteiten_uit": "de besturingsentiteiten staan uit in de integratie", "entiteiten_ontbreken": "de besturingsentiteiten ontbreken", "instelpunt_ontbreekt": "het instelpunt van het apparaat ontbreekt",
+    "nl": {"niet_alleen": "er doet nog een andere batterij mee, en Pro stuurt deze alleen als hij de enige is", "entiteiten_uit": "de besturingsentiteiten staan uit in de integratie", "entiteiten_ontbreken": "de besturingsentiteiten ontbreken", "instelpunt_ontbreekt": "het instelpunt van het apparaat ontbreekt",
            "teken_onbekend": "het teken van het instelpunt is nog niet gekozen", "alleen_uitlezen": "Pro kan hem alleen uitlezen", "leverancier": "je leverancier stuurt deze batterij",
            "niet_bevestigd": "je hebt nog niet bevestigd dat Pro hem mag sturen (hij staat nog op Schaduw)", "schakelaar_uit": "de stuurschakelaar van deze batterij staat uit",
            "teken_verkeerd": "plus staat ingesteld als laden, maar bij deze batterij is plus ontladen", "teken_verkeerd_plus": "plus staat ingesteld als ontladen, maar bij deze batterij is plus laden",
            "vermogen_verkeerd": "bij het vermogen staat plus ingesteld als laden, maar bij deze batterij is plus ontladen",
            "vermogen_verkeerd_plus": "bij het vermogen staat plus ingesteld als ontladen, maar bij deze batterij is plus laden", "vermogen_ontbreekt": "Pro ziet het vermogen van deze batterij niet",
            "teken_twijfel": "het is niet zeker of plus bij deze batterij laden of ontladen is",
-           "stand_ontbreekt": "de integratie heeft geen stand om deze batterij te laden of te ontladen", "stuurgetal_dubbel": "een andere batterij gebruikt dezelfde besturing, en Pro stuurt die", "leverancier_nu": "Je leverancier stuurt deze batterij nu. Pro gaat vanzelf verder als die klaar is.", "onbekend": "reden onbekend"},
-    "en": {"entiteiten_uit": "the control entities are switched off in the integration", "entiteiten_ontbreken": "the control entities are missing", "instelpunt_ontbreekt": "the set point of the device is missing",
+           "stand_ontbreekt": "de integratie heeft geen stand om deze batterij te laden of te ontladen", "stuurgetal_dubbel": "een andere batterij gebruikt dezelfde besturing, en Pro stuurt die", "niet_alleen": "er doet nog een andere batterij mee, en Pro stuurt deze alleen als hij de enige is", "leverancier_nu": "Je leverancier stuurt deze batterij nu. Pro gaat vanzelf verder als die klaar is.", "zelfcontrole": "Pro controleert deze batterij eerst", "zelfcontrole_fout": "de controle van deze batterij ging niet goed", "onbekend": "reden onbekend"},
+    "en": {"niet_alleen": "another battery takes part, and Pro only steers this one when it is the only one", "entiteiten_uit": "the control entities are switched off in the integration", "entiteiten_ontbreken": "the control entities are missing", "instelpunt_ontbreekt": "the set point of the device is missing",
            "teken_onbekend": "the sign of the set point is not chosen yet", "alleen_uitlezen": "Pro can only read it", "leverancier": "your supplier steers this battery",
            "niet_bevestigd": "you have not confirmed yet that Pro may steer it (it is still on Shadow)", "schakelaar_uit": "the steer switch of this battery is off",
            "teken_verkeerd": "plus is set as charging, but on this battery plus is discharging", "teken_verkeerd_plus": "plus is set as discharging, but on this battery plus is charging",
            "vermogen_verkeerd": "for the power, plus is set as charging, but on this battery plus is discharging",
            "vermogen_verkeerd_plus": "for the power, plus is set as discharging, but on this battery plus is charging", "vermogen_ontbreekt": "Pro cannot see the power of this battery",
            "teken_twijfel": "it is not certain whether plus means charging or discharging on this battery",
-           "stand_ontbreekt": "the integration has no mode to charge or discharge this battery", "stuurgetal_dubbel": "another battery uses the same control, and Pro steers that one", "leverancier_nu": "Your supplier is steering this battery now. Pro goes on by itself when it is done.", "onbekend": "reason unknown"},
-    "de": {"entiteiten_uit": "die Steuer-Entitäten sind in der Integration ausgeschaltet", "entiteiten_ontbreken": "die Steuer-Entitäten fehlen", "instelpunt_ontbreekt": "der Sollwert des Geräts fehlt",
+           "stand_ontbreekt": "the integration has no mode to charge or discharge this battery", "stuurgetal_dubbel": "another battery uses the same control, and Pro steers that one", "niet_alleen": "another battery takes part, and Pro only steers this one when it is the only one", "leverancier_nu": "Your supplier is steering this battery now. Pro goes on by itself when it is done.", "zelfcontrole": "Pro checks this battery first", "zelfcontrole_fout": "the check of this battery failed", "onbekend": "reason unknown"},
+    "de": {"niet_alleen": "eine weitere Batterie macht mit, und Pro steuert diese nur, wenn sie die einzige ist", "entiteiten_uit": "die Steuer-Entitäten sind in der Integration ausgeschaltet", "entiteiten_ontbreken": "die Steuer-Entitäten fehlen", "instelpunt_ontbreekt": "der Sollwert des Geräts fehlt",
            "teken_onbekend": "das Vorzeichen des Sollwerts ist noch nicht gewählt", "alleen_uitlezen": "Pro kann sie nur lesen", "leverancier": "dein Anbieter steuert diese Batterie",
            "niet_bevestigd": "du hast noch nicht bestätigt, dass Pro sie steuern darf (sie steht noch auf Schatten)", "schakelaar_uit": "der Steuerschalter dieser Batterie ist aus",
            "teken_verkeerd": "Plus ist als Laden eingestellt, aber bei dieser Batterie bedeutet Plus Entladen", "teken_verkeerd_plus": "Plus ist als Entladen eingestellt, aber bei dieser Batterie bedeutet Plus Laden",
            "vermogen_verkeerd": "bei der Leistung ist Plus als Laden eingestellt, aber bei dieser Batterie bedeutet Plus Entladen",
            "vermogen_verkeerd_plus": "bei der Leistung ist Plus als Entladen eingestellt, aber bei dieser Batterie bedeutet Plus Laden", "vermogen_ontbreekt": "Pro sieht die Leistung dieser Batterie nicht",
            "teken_twijfel": "es ist nicht sicher, ob Plus bei dieser Batterie Laden oder Entladen bedeutet",
-           "stand_ontbreekt": "die Integration hat keinen Modus zum Laden oder Entladen dieser Batterie", "stuurgetal_dubbel": "eine andere Batterie verwendet dieselbe Steuerung, und Pro steuert diese", "leverancier_nu": "Dein Anbieter steuert diese Batterie gerade. Pro macht von selbst weiter, wenn er fertig ist.", "onbekend": "Grund unbekannt"},
+           "stand_ontbreekt": "die Integration hat keinen Modus zum Laden oder Entladen dieser Batterie", "stuurgetal_dubbel": "eine andere Batterie verwendet dieselbe Steuerung, und Pro steuert diese", "niet_alleen": "eine weitere Batterie macht mit, und Pro steuert diese nur, wenn sie die einzige ist", "leverancier_nu": "Dein Anbieter steuert diese Batterie gerade. Pro macht von selbst weiter, wenn er fertig ist.", "zelfcontrole": "Pro prüft diese Batterie zuerst", "zelfcontrole_fout": "die Prüfung dieser Batterie ist fehlgeschlagen", "onbekend": "Grund unbekannt"},
 }  # (21-12-2026) why a battery is not steered although Steer is on: the code of ``aansturing.not_steered_reason`` in plain words
 
 
@@ -538,8 +550,8 @@ def bericht(actie: str, key: str, info: dict[str, Any], lang: Any) -> dict[str, 
     if key == "bron:prijs":  # (1.0.9) no prices for today
         titel = {"nl": ("Pro: geen prijzen voor vandaag", "Pro: de prijzen zijn er weer"), "en": ("Pro: no prices for today", "Pro: the prices are back"), "de": ("Pro: keine Preise für heute", "Pro: die Preise sind wieder da")}[lg][ok]
         tekst = {"nl": "Pro heeft weer prijzen en maakt een plan.", "en": "Pro has prices again and makes a plan.", "de": "Pro hat wieder Preise und macht einen Plan."}[lg] if ok else str((info.get("tekst") or {}).get(lg) or "")
-    elif key == "bron:zon_mist":
-        pre = "mist_ok" if ok else "mist"
+    elif key in ("bron:zon_mist", "bron:net_terug"):
+        pre = ("mist" if key == "bron:zon_mist" else "terug") + ("_ok" if ok else "")
         titel, tekst = t[pre + "_t"], t[pre]
     elif soort == "bron":
         a = info.get("alert") or {}

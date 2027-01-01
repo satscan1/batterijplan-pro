@@ -133,7 +133,7 @@ REGELS: list[dict[str, Any]] = [
     r("c_eb", "contract", P, T("Energiebelasting", "Energy tax", "Energiesteuer"), [18], ["energiebelasting"]),
     r("c_land", "contract", P, T("Land", "Country", "Land"), [19], ["prijs_land"]),
     # ---- Batterijen
-    r("b_sturen", "batterijen", Z, T("Sturen aan of uit", "Steering on or off", "Steuern an oder aus"), [70], ["stuur_mtX", "bevestigd_mtX"], vorm="batterijen", acties=["A1", "A2", "A3", "A8", "A9"], waarden=["W1"]),
+    r("b_sturen", "batterijen", Z, T("Sturen aan of uit", "Steering on or off", "Steuern an oder aus"), [70], ["stuur_mtX", "bevestigd_mtX", "pauze_mtX"], vorm="batterijen", acties=["A1", "A2", "A3", "A8", "A9"], waarden=["W1"]),
     r("b_balk", "batterijen", Z, T("Laagste en hoogste lading", "Lowest and highest charge", "Niedrigster und höchster Ladestand"), [75, 76], ["mtX_soc_min", "mtX_soc_max"], vorm="in_batterijen",
       zoek=T("ondergrens bovengrens balk schuiven", "lower limit upper limit bar slide", "Untergrenze Obergrenze Balken schieben")),
     r("b_reserve", "batterijen", Z, T("Reserve voor alle batterijen samen", "Reserve for all batteries together", "Reserve für alle Batterien zusammen"), [82, 85], ["minimale_reserve_kwh", "reserve_modus"],
@@ -157,7 +157,7 @@ REGELS: list[dict[str, Any]] = [
       zoek=T("verlies laden ontladen", "loss charging discharging", "Verlust Laden Entladen")),
     r("b_w", "batterijen", P, T("Vermogen als een batterij het niet doorgeeft", "Power when a battery does not report it", "Leistung, wenn eine Batterie sie nicht meldet"), [89], ["standaard_vermogen_w"]),
     # ---- Meter en zon
-    r("m_net", "meter", Z, T("Slimme meter", "Smart meter", "Stromzähler"), [58], ["sensor_net"], vorm="meter", bron="net", acties=["A11", "A16"], zoek=T("netsensor p1 netmeter dsmr", "grid sensor p1 grid meter dsmr", "Netzsensor P1 Netzzähler DSMR")),
+    r("m_net", "meter", Z, T("Slimme meter", "Smart meter", "Stromzähler"), [58], ["sensor_net", "sensor_net_terug"], vorm="meter", bron="net", acties=["A11", "A16"], zoek=T("netsensor p1 netmeter dsmr", "grid sensor p1 grid meter dsmr", "Netzsensor P1 Netzzähler DSMR")),
     r("m_zon", "meter", Z, T("Zonnepanelen", "Solar panels", "Solaranlage"), [59, 52], ["sensor_zon", "zon_kwp"], vorm="zon", bron="zon", acties=["A11"],
       zoek=T("zonsensor omvormer piekvermogen kwp", "solar sensor inverter peak power kwp", "Solarsensor Wechselrichter Spitzenleistung kWp")),
     r("m_voorspel", "meter", Z, T("Zonvoorspelling, vandaag en morgen", "Solar forecast, today and tomorrow", "Solarprognose, heute und morgen"), [62, 63], ["sensor_zon_vandaag", "sensor_zon_morgen"], bron="zonvoorspelling", acties=["A11"],
@@ -351,7 +351,7 @@ KORT: dict[str, T] = {
     "minimale_reserve_kwh": T("Hoeveel", "How much", "Wie viel"), "reserve_modus": T("Vast of dynamisch", "Fixed or dynamic", "Fest oder dynamisch"),
     "slijtage_meerekenen": T("Meerekenen", "Include", "Einrechnen"), "slijtage_ct": T("Bedrag per kWh", "Amount per kWh", "Betrag je kWh"),
     "slijtage_wissel": T("Welke batterij voorgaat, wisselt", "Which battery leads, changes", "Welche Batterie vorangeht, wechselt"),
-    "sensor_zon_vandaag": T("Vandaag", "Today", "Heute"), "sensor_zon_morgen": T("Morgen", "Tomorrow", "Morgen"), "sensor_net_eigen": T("Meter", "Meter", "Zähler"), "sensor_zon_eigen": T("Zon", "Solar", "Solar"),
+    "sensor_zon_vandaag": T("Vandaag", "Today", "Heute"), "sensor_zon_morgen": T("Morgen", "Tomorrow", "Morgen"), "sensor_net_eigen": T("Meter", "Meter", "Zähler"), "sensor_net_terug": T("Sensor voor teruglevering", "Sensor for feed-in", "Sensor für Einspeisung"), "sensor_zon_eigen": T("Zon", "Solar", "Solar"),
     "sensor_ev": T("Vermogen van de laadpaal", "Power of the charger", "Leistung der Ladestation"), "sensor_ev_aan": T("Aan/uit-sensor of schakelaar", "On/off sensor or switch", "Ein/Aus-Sensor oder Schalter"), "ev_aan_gebruiken": T("Aan/uit-sensor gebruiken", "Use the on/off sensor", "Ein/Aus-Sensor verwenden"),
     "experiment_auto_thuisbatterij": T("Auto uit thuisbatterij", "Car from home battery", "Auto aus Heimspeicher"), "auto_nacht_van": T("Nachtvenster van", "Night window from", "Nachtfenster von"), "auto_nacht_tot": T("Nachtvenster tot", "Night window until", "Nachtfenster bis"),
     "auto_aan_w": T("Laadt vanaf", "Charges from", "Lädt ab"), "auto_aan_s": T("Als dat zo lang duurt", "When that lasts this long", "Wenn das so lange dauert"), "auto_uit_w": T("Klaar onder", "Finished below", "Fertig unter"),

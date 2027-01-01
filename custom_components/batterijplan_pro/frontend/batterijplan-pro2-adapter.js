@@ -39,7 +39,8 @@
     pts.forEach(function (q) {
       var r = refM[q[0]], lp = Math.max(q[7] - onder, 0), lr = r ? Math.max(r[2] - onder, 0) : lp;
       var echt = anders ? !!r && anders.indexOf(q[0]) >= 0 : !!r && r[1] !== q[6] && prevP !== null && prevR !== null && Math.abs((lp - prevP) - (lr - prevR)) >= 0.05;
-      rows.push([q[0], Math.round(q[1] * 1000) / 10, 0, echt ? r[1] : q[6], Math.round(lr * 1000) / 1000, q[6], Math.round(lp * 1000) / 1000, Math.round(q[4] * 400) / 100, Math.round(q[4] * 400) / 100]);
+      rows.push([q[0], Math.round(q[1] * 1000) / 10, 0, echt ? r[1] : q[6], Math.round(lr * 1000) / 1000, q[6], Math.round(lp * 1000) / 1000, Math.round(q[4] * 400) / 100, Math.round(q[4] * 400) / 100,
+        num(q[2]) === null ? null : Math.round(q[2] * 1000) / 10]);  // the feed-in price, shown in the quarters in which Pro feeds in: the purchase price says nothing about what that earns
       kw.push([r ? r[3] : q[10], q[10]]);
       prevP = lp; prevR = lr; minBuy = Math.min(minBuy, q[1]);
     });
@@ -70,7 +71,7 @@
     var dmy = b.length ? String(b[0][0]).split('-').reverse().join('-') : '', ta = ((S[ID.tot] || {}).attributes) || {}, ac = ta.acties || {};
     var sturen = ((S[ID.mode] || {}).state) === 'sturen', tr = Math.round(tot * 10000) / 10000;
     // 2.x splits what was earned into "live" and "shadow": Pro has one ledger of what its decisions earn against Nul op de Meter; while Pro does not steer that is "shadow" (would have earned)
-    return tst('sensor.batterijplan_meerwaarde', tr, { sinds: dmy, dag_datum: iso(new Date()), aantekeningen: (((S[ID.dag] || {}).attributes) || {}).aantekeningen || {},
+    return tst('sensor.batterijplan_meerwaarde', tr, { sinds: dmy, dag_datum: iso(new Date()), aantekeningen: (((S[ID.dag] || {}).attributes) || {}).aantekeningen || {}, niet_vergeleken: (((S[ID.dag] || {}).attributes) || {}).niet_vergeleken || 0,
       eur_live: sturen ? tr : 0, eur_schaduw: sturen ? 0 : tr, kwartieren_ontladen: Number(ac.O) || 0, kwartieren_vastgehouden: Number(ac.H) || 0, kwartieren_teruggeleverd: Number(ac.V) || 0 }, S[ID.tot]);
   }
   // the value of the contract year (from the day of the contract on): the days of the ledger with the value of the stored energy, like every other figure

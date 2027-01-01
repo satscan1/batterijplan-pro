@@ -36,29 +36,49 @@ def afwijkend(points: list[dict[str, Any]], referentie: list[dict[str, Any]], le
     return bijgestuurd(points, referentie, max(float(level0) - onder, 0.0), delta0, onder)
 
 
-def bereken(points: list[dict[str, Any]], round_trip: float, threshold_eur: float, anders: list[dict[str, Any]] | None = None, terugleveren: bool = False) -> dict[str, Any] | None:
-    """``points``: the quarters of the plan (``t``, ``buy`` EUR/kWh, ``action``, ``ac_out``), in time order. ``anders``: the quarters in which Pro really differs from Nul op de Meter (``afwijkend``;
-    [] = Pro does what Nul op de Meter does). None when there are fewer than two quarters."""
-    pts = [p for p in points if p.get("buy") is not None]
-    if len(pts) < 2:
-        return None
-    rt = min(max(float(round_trip), 0.05), 1.0)
-    def levert_op(p: dict[str, Any]) -> float:  # what a delivered kWh is worth in that quarter: the purchase it saves, or the feed-in price when that is higher and feeding in is allowed
-        v = float(p["buy"])
-        return max(v, float(p["sell"])) if terugleveren and p.get("sell") is not None else v
+def _paar(pts: list[dict[str, Any]], rt: float, veld: str) -> tuple[float, dict[str, Any], dict[str, Any]]:
+    """The cheap quarter and the later quarter that together leave most after the loss, with the later one valued at ``veld`` (``buy`` or ``sell``)."""
     laag = pts[0]
     best: tuple[float, dict[str, Any], dict[str, Any]] | None = None
     for p in pts[1:]:
-        rest = levert_op(p) - float(laag["buy"]) / rt  # what is left of this pair after the loss, per delivered kWh: the same sum as the planner makes
+        rest = float(p[veld]) - float(laag["buy"]) / rt  # what is left of this pair after the loss, per delivered kWh: the same sum as the planner makes
         if best is None or rest > best[0]:
             best = (rest, laag, p)
         if float(p["buy"]) < float(laag["buy"]):
             laag = p
     assert best is not None
-    rest, a, b = best
-    verschil = levert_op(b) - float(a["buy"])
-    verlies = max(float(a["buy"]), 0.0) * (1.0 / rt - 1.0)
-    nodig = float(threshold_eur) + verlies
+    return best
+
+
+def bereken(points: list[dict[str, Any]], round_trip: float, threshold_eur: float, anders: list[dict[str, Any]] | None = None, terugleveren: bool = False,
+            slijtage_eur: float = 0.0) -> dict[str, Any] | None:
+    """``points``: the quarters of the plan (``t``, ``buy`` and ``sell`` EUR/kWh, ``action``, ``ac_out``), in time order. ``anders``: the quarters in which Pro really differs from Nul op de Meter
+    (``afwijkend``; [] = Pro does what Nul op de Meter does). ``threshold_eur``: what has to be left per kWh, of which ``slijtage_eur`` is wear. None when there are fewer than two quarters.
+
+    Two separate sums, because without netting the purchase price is nearly always the higher one and one sum would never show feeding in: the top-level figures are for own use and count only the
+    purchase price; ``terug`` counts only the feed-in price and is there only when the plan really feeds in and that pays."""
+    pts = [p for p in points if p.get("buy") is not None]
+    if len(pts) < 2:
+        return None
+    rt = min(max(float(round_trip), 0.05), 1.0)
+    thr = float(threshold_eur)
+    ct = lambda v: round(float(v) * 100, 1)  # noqa: E731
+
+    def som(paar: tuple[float, dict[str, Any], dict[str, Any]], veld: str) -> dict[str, Any]:
+        _, a, b = paar
+        verlies = max(float(a["buy"]), 0.0) * (1.0 / rt - 1.0)
+        # the difference and the sum are worked out from the figures as they are shown, so the reader gets the same result; whether it pays is decided with the exact ones (``genoeg``)
+        laag, hoog = ct(a["buy"]), ct(b[veld])
+        return {"laag": {"t": a["t"], "ct": laag}, "hoog": {"t": b["t"], "ct": hoog}, "verschil_ct": round(hoog - laag, 1), "verlies_ct": ct(verlies), "nodig_ct": round(ct(verlies) + ct(thr), 1)}
+
+    eigen = _paar(pts, rt, "buy")
+    rest = eigen[0]
+    terugregel = None
+    verkoop = [p for p in pts if p.get("sell") is not None]
+    if terugleveren and len(verkoop) > 1 and any(p.get("action") == "V" for p in verkoop):
+        paar = _paar(verkoop, rt, "sell")
+        if paar[0] > thr + 1e-12:
+            terugregel = som(paar, "sell")
     anders = list(anders or [])
     eerste = lambda actie: next((p for p in anders if p.get("action") == actie), None)  # noqa: E731
     laden, vast, terug = eerste("L"), eerste("H"), eerste("V")
@@ -68,15 +88,15 @@ def bereken(points: list[dict[str, Any]], round_trip: float, threshold_eur: floa
         return max(uit, key=lambda p: float(p["buy"]))["t"] if uit else None
     levert = None
     if not anders:
-        soort = "te_klein" if rest <= float(threshold_eur) + 1e-12 else "wint_niets"
+        soort = "te_klein" if rest <= thr + 1e-12 else "wint_niets"
     elif laden is not None:
         soort, levert = "laadt", levering(laden["t"])
     elif terug is not None:
-        soort, levert = "terug", max((p for p in anders if p.get("action") == "V"), key=lambda p: float(p.get("buy") or 0.0))["t"]
+        opbrengst = lambda p: float(p.get("sell") or p.get("buy") or 0.0)  # noqa: E731
+        soort, levert = "terug", max((p for p in anders if p.get("action") == "V"), key=opbrengst)["t"]
     elif vast is not None:
         soort, levert = "houdt", levering(vast["t"])
     else:
         soort, levert = "anders", anders[0]["t"]
-    ct = lambda v: round(float(v) * 100, 1)  # noqa: E731
-    return {"laag": {"t": a["t"], "ct": ct(a["buy"])}, "hoog": {"t": b["t"], "ct": ct(levert_op(b))}, "verschil_ct": ct(verschil), "verlies_ct": ct(verlies), "drempel_ct": ct(threshold_eur),
-            "nodig_ct": ct(nodig), "rendement_pct": round(rt * 100, 1), "genoeg": rest > float(threshold_eur) + 1e-12, "soort": soort, "laadt": laden["t"] if soort == "laadt" else None, "levert": levert, "tot": pts[-1]["t"]}
+    return {**som(eigen, "buy"), "drempel_ct": ct(thr), "minimaal_ct": round(ct(thr) - ct(slijtage_eur), 1), "slijtage_ct": ct(slijtage_eur), "rendement_pct": round(rt * 100, 1),
+            "genoeg": rest > thr + 1e-12, "soort": soort, "laadt": laden["t"] if soort == "laadt" else None, "levert": levert, "terug": terugregel, "tot": pts[-1]["t"]}

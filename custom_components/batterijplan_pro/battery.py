@@ -45,6 +45,7 @@ class UnitExt:
     leverancier: bool = False  # steered by the supplier: read only
     extra: dict[str, str] = field(default_factory=dict)  # other entities that are read (status, ...)
     platform: str = ""  # the integration of its set point, for a device the user added too
+    power_richting: str | None = None  # sensor that says which way the power goes (charging, discharging, static), for a battery whose power has no sign
     blok: str = ""  # why Pro does not steer it although everything is there: ``teken_verkeerd``, ``teken_twijfel``, ``stand_ontbreekt`` and the codes (``batteries.keur``); reading goes on
 
 
@@ -67,6 +68,7 @@ class UnitSpec:
     ctl_discharge_w: str | None = None  # number: forcible discharge power (W)
     measured: str | None = None  # sensor of Battery Capacity Pro: the real (measured) capacity of this unit in kWh; shown (the plan uses the measured value of the EMS, see ``read_unit``; this own sensor is only shown)
     type_kwh: float | None = None  # the capacity the type (or the name) of the battery gives beforehand: used when the unit's own entity says nothing, before the default
+    type_uit_w: float | None = None  # the highest discharge power of the type when it is another one than the charge power (``type_w``)
     type_w: float | None = None  # the highest charge and discharge power of the type (batteries.TYPE_MAX_W): used when the power-limit entity has no ``max`` attribute, before the default
     power_sign: float = 1.0  # a Marstek found by the registry words with a ``combined_power`` entity: +1 = plus is charging (the standard), -1 = minus is charging (the user turned it round); the units of the strict names keep 1
     gevonden: bool = False  # found by Pro itself (batteries.py): steered only after the user confirmed it (const.CONFIRM_UNIT_KEYS); the two set-up units are always confirmed
@@ -108,6 +110,7 @@ class UnitReading:
     gemeten_kwh: float | None = None  # the measured usable capacity of Battery Capacity Pro via the EMS, when it is in use (``factor`` is not 1 by it); None = own value
     hoog_batt: float | None = None  # % the highest level that is set in the battery itself (read only, Pro never changes it); None = not known: 100 %
     hangt: bool = False  # a Venus E that stopped just above its lowest level (hangt.py): it counts as empty until it has been charged again
+    zonder_meting: dict[str, float] = field(default_factory=dict)  # "max_laden_w" / "max_ontladen_w" -> W it would be without a measured limit (eigengrens.py); absent = the integration itself says the highest power, so nothing is measured
     factor: float = 1.0  # capacity in use / nominal: 1.0 without Battery Capacity Pro (from the monitor's usable capacity)
 
     @property
@@ -196,6 +199,10 @@ def ext_power(u: "UnitSpec", state: StateGetter, attrs: "AttrGetter | None") -> 
         if c is None and d is None:
             return None
         return (c or 0.0) - (d or 0.0) if (c is not None and d is not None) else None  # one half missing: the net power is not known
+    if e.power_richting:
+        kant = {"charging": 1.0, "discharging": -1.0, "static": 0.0}.get(str(state(e.power_richting) or "").strip().lower())
+        v = _watts(state, u.power, attrs)
+        return None if v is None or kant is None else abs(v) * kant
     if not e.power_sign:
         return None
     v = _watts(state, u.power, attrs)
@@ -209,6 +216,8 @@ def power_ids(u: "UnitSpec") -> list[str]:
         return [u.power] if u.power else []
     if e.power_charge or e.power_discharge:
         return [e.power_charge, e.power_discharge] if e.power_charge and e.power_discharge else []
+    if e.power_richting:
+        return [u.power, e.power_richting] if u.power else []
     return [u.power] if u.power and e.power_sign else []
 
 
@@ -254,6 +263,7 @@ class MarstekAdapter:
         self.default_power_w = default_power_w  # when a unit has no power-limit entity and no setting
         self.default_cutoff = default_cutoff
         self.venus_e: frozenset[str] = frozenset()  # the units that are a Marstek Venus E, any version (set by the coordinator, which knows the models)
+        self.gemeten: dict[str, dict[str, float]] = {}  # per unit key the power that is set in the battery, as Pro measured it: {"laden_w": W, "ontladen_w": W} (set by the engine, eigengrens.py)
         self.marstek_onbekend: frozenset[str] = frozenset()  # the units that are a Marstek of which the model is not known
 
     def control_entities(self) -> dict[str, dict[str, str | None]]:
@@ -335,15 +345,24 @@ class MarstekAdapter:
         def own_limit(what: str, entity: str | None) -> "tuple[float | None, str]":
             """(the highest power, where it comes from): the integration first, else the factory value of the model."""
             v = released(entity)
-            if v is None and entity not in written:
+            if v is None and entity not in written and not profielen.stopknop(u.ext):  # the ``max`` of that number is the same for every Indevolt: it says nothing about this battery
                 v = top_of(entity)
             if v is None:
                 v = ceiling(what)
             if v is not None:
                 return v, "batterij"
-            return (u.type_w, "model") if u.type_w and u.type_w > 0 else (None, "onbekend")
+            lim = u.type_w if u.type_w and u.type_w > 0 else None
+            if u.type_uit_w and what == "max_ontladen_w":
+                lim = u.type_uit_w
+            eigen = own(what)
+            zonder[what] = min(eigen, lim or eigen) if eigen > 0 else lim or self.default_power_w
+            m = self.gemeten.get(u.key, {}).get(what[4:])  # nothing says it: what Pro measured, when that is lower
+            if m and m < (lim or self.default_power_w):
+                return m, "gemeten"
+            return (lim, "model") if lim is not None else (None, "onbekend")
 
         bron: dict[str, str] = {}
+        zonder: dict[str, float] = {}
 
         def pick(what: str, entity: str | None, default: float) -> float:
             v = own(what)
@@ -362,6 +381,9 @@ class MarstekAdapter:
             return default
 
         held = number(state, u.cutoff)  # the lowest level the battery itself keeps (read from the battery): the user's own value may be higher, never lower
+        reserve = number(state, u.ext.extra.get("reserve")) if u.ext is not None and u.ext.extra.get("reserve") else None  # a backup reserve the battery does not go below either: never planned on
+        if reserve is not None and 0.0 <= reserve <= 100.0:
+            held = reserve if held is None else max(held, reserve)
         laag = venus_e_laagste(held) if u.key in self.venus_e or (held is None and u.key in self.marstek_onbekend) else held  # what Pro takes as the lowest level of the battery itself; a Marstek of an unknown model only when it reports nothing
         van = "batterij" if laag == held else "model"
         grens = None if held is None else laag  # a battery that reports nothing sets no limit to the user's own value
@@ -395,7 +417,7 @@ class MarstekAdapter:
             key=u.key, soc=number(state, u.soc), power_w=filtered, power_raw_w=raw, standby_w=sb, cutoff=cut, cutoff_batt=grens,
             max_charge_w=pick("max_laden_w", u.max_charge, self.default_power_w), max_discharge_w=pick("max_ontladen_w", u.max_discharge, self.default_power_w),
             limit_charge_w=own_limit("max_laden_w", u.max_charge)[0], limit_discharge_w=own_limit("max_ontladen_w", u.max_discharge)[0], temp_c=number(state, u.temp), energy_in_kwh=number(state, u.energy_in), energy_out_kwh=number(state, u.energy_out), bron=bron,
-            capacity_kwh=nominal * fac, nominal_kwh=nominal, gemeten_kwh=float(m["gemeten"]) if m and m.get("gemeten") else None, factor=fac, soc_max=min(hi, 100.0) if hi > 0 else 100.0,
+            zonder_meting=zonder, capacity_kwh=nominal * fac, nominal_kwh=nominal, gemeten_kwh=float(m["gemeten"]) if m and m.get("gemeten") else None, factor=fac, soc_max=min(hi, 100.0) if hi > 0 else 100.0,
             hoog_batt=None if u.ext is None else hoogste_batterij(state, [u.ext.extra[r] for r in ("soc_max_batt", "soc_max") if u.ext.extra.get(r)]))
 
     def read(self, state: StateGetter, opts: "dict[str, object] | None" = None, attrs: "AttrGetter | None" = None, ems: "dict[str, dict[str, float]] | None" = None) -> BatteryReading:
@@ -489,12 +511,14 @@ def _spec_other(key: str, f: "Found", prof: Any, ov: "dict[str, str]") -> UnitSp
     ext = UnitExt(profiel=prof.key, soort=profielen.KIND_READONLY if lezen else prof.soort, schrijfwijze="geen" if lezen else prof.schrijfwijze, power_charge=e.get("power_charge"), power_discharge=e.get("power_discharge"),
                   power_sign={"+laden": 1.0, "-laden": -1.0}.get(sign, 0.0), ctl=ctl, opties=dict(prof.opties), diensten=dict(prof.diensten),
                   teken_instelpunt=ov.get("teken_instelpunt") or prof.teken_instelpunt, eenheid_besturing_w=prof.eenheid_besturing_w, leverancier=prof.leverancier,
-                  extra={**{r: v for r, v in e.items() if v and r in ("status", "huis_uit_w", "soc_max_batt", "soc_max")}, "device_id": f.device_id, **({"overname_vlag": f.overname_vlag} if getattr(f, "overname_vlag", "") else {})},
-                  platform=getattr(f, "platform", ""), blok=getattr(f, "blok", ""))
+                  extra={**{r: v for r, v in e.items() if v and r in ("status", "huis_uit_w", "soc_max_batt", "soc_max", "reserve", "max_in", "max_uit")},
+                         **({"vermogen": e.get("power") or "", "capaciteit": e.get("total") or ""} if prof.schrijfwijze == "ocean" else {}), "device_id": f.device_id, **({"overname_vlag": f.overname_vlag} if getattr(f, "overname_vlag", "") else {})},
+                  platform=getattr(f, "platform", ""), blok=getattr(f, "blok", ""), power_richting=e.get("richting"))
     if prof.merk == "sessy" and not e.get("max_discharge"):
         e = {**e, "max_discharge": e.get("max_charge")}  # one maximum for both directions
+    prof_in, prof_uit = (prof.max_charge_w, prof.max_discharge_w) if profielen.stopknop(ext) else (None, None)  # the first Indevolt charges faster than it discharges
     both = prof.max_charge_w if prof.max_charge_w and prof.max_charge_w == prof.max_discharge_w else None
-    return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", e.get("total"), e.get("max_charge"), e.get("max_discharge"), type_kwh=f.type_kwh or prof.capacity_kwh, type_w=both or f.type_w,
+    return UnitSpec(key, f.naam, e.get("soc") or "", e.get("power") or "", e.get("cutoff") or "", e.get("total"), e.get("max_charge"), e.get("max_discharge"), type_kwh=f.type_kwh or prof.capacity_kwh, type_w=both or f.type_w or prof_in, type_uit_w=prof_uit,
                     gevonden=True, device_id=f.device_id, temp=e.get("temp"), energy_in=e.get("energy_in"), energy_out=e.get("energy_out"), noodstroom=getattr(f, "noodstroom", ()), ext=ext)
 
 

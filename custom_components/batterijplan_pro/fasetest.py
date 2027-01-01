@@ -37,7 +37,7 @@ def past_in_kwartier(now: float) -> bool:
     return KWARTIER_S - now % KWARTIER_S >= DUUR_S + MARGE_S
 
 
-def beoordeel(metingen: list[tuple[int, dict[int, float], float]]) -> tuple[int | None, str]:
+def beoordeel(metingen: list[tuple[int, dict[int, float], float]], stap_w: float = STAP_W) -> tuple[int | None, str]:
     """``metingen``: (block, {phase: W}, battery W, + = charging) after the first seconds of each block. Returns (the phase, "") or (None, why not)."""
     per: list[list[tuple[dict[int, float], float]]] = [[] for _ in BLOKKEN]
     for i, fasen, bat in metingen:
@@ -47,7 +47,7 @@ def beoordeel(metingen: list[tuple[int, dict[int, float], float]]) -> tuple[int 
     fase = {p: [sum(f[p] for f, _b in rij) / len(rij) for rij in per] for p in (1, 2, 3)}
     bat = [sum(b for _f, b in rij) / len(rij) for rij in per]
     laad, ontlaad = bat[1] - (bat[0] + bat[2]) / 2, bat[3] - (bat[2] + bat[4]) / 2
-    if laad < GEVOLGD * STAP_W or ontlaad > -GEVOLGD * STAP_W:
+    if laad < GEVOLGD * stap_w or ontlaad > -GEVOLGD * stap_w:
         return None, "batterij_volgt_niet"
     if any(max(m[0], m[2], m[4]) - min(m[0], m[2], m[4]) > ONRUSTIG_W for m in fase.values()):
         return None, "onrustig"

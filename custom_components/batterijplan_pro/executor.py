@@ -17,8 +17,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import aansturing, nom
+    from . import aansturing, nom, powerocean
 except ImportError:  # pragma: no cover
+    import powerocean  # type: ignore[no-redef]
     import aansturing  # type: ignore[no-redef]
     import nom  # type: ignore[no-redef]
 
@@ -61,6 +62,7 @@ class UnitState:
     was_charge_w: float | None = None  # its last measured limit when charging, lapsed but not proven gone (``wear.Edges.was``); None = nothing in doubt
     was_discharge_w: float | None = None  # the same for discharging
     beurt: tuple[int, int] | None = None  # (25-12-2026) its place by charge level this half hour (charging, discharging; 0 = first), with the choice "per half hour" (``wear.soc_order``); None = the leader of the day or week
+    ocean: bool = False  # a PowerOcean: it takes a new power slowly and has its own Nul op de Meter (``eigen_of_vast``)
     kracht_w: float | None = None  # its set discharge power, before a limit of the moment (the phase guard) lowers ``max_discharge_w``: the order of discharging goes by this; None = ``max_discharge_w``
 
 
@@ -133,6 +135,7 @@ class ExecInput:
     ev_bat_w: float | None = None  # the car takes part of its energy from the home battery now (experiment on, Pro steers, quarter released): the most that may be discharged (house use now + the released power); None = the rule as before
     ronde: Ronde | None = None  # the battery that does the maintenance round while there are others; ``point`` and the levels are then those of the others, ``battery_w`` and ``grid_w`` still count all
     ontlast: dict[str, float] | None = None  # units that relieve their phase now (fasegrens.py): W asked (+ charge, - discharge, 0 stop); it goes before the plan and every rule
+    zelf: dict[str, float] | None = None  # units that are checked before Pro steers them (zelfcontrole.py): W asked (+ charge, - discharge, 0 stop); the others work without them
     overname: Overname | None = None  # the regulator just took over from an order of the plan
     buiten_w: float = 0.0  # W (+ charging) of batteries another party steers now: not part of the grid Pro regulates on
 
@@ -145,6 +148,7 @@ class UnitCmd:
     controlled: bool = True
     why: str = ""  # niet_gestuurd | offline | leeg | vol | rust | eerst_leeg | ruimte | doorgeschoven (a unit that takes over)
     idle: bool = False  # the unit has nothing to do and waits with its relay on (IDLE_W); it is switched off after IDLE_RELAIS_S
+    eigen: bool = False  # a PowerOcean left in (or handed back to) its own mode; ``action`` and ``power_w`` are then what it does
 
 
 @dataclass
@@ -212,6 +216,8 @@ def decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
     """What the batteries should do now; units that relieve a phase that threatens to overload stand outside the plan and the regulation as long as it lasts."""
     if inp.buiten_w:
         inp = _zonder_buiten(inp)
+    if inp.zelf:
+        return _decide_zelf(inp, reg, steering)
     if inp.ronde is not None:
         return _decide_ronde(inp, reg, steering)
     if not inp.ontlast:
@@ -248,6 +254,16 @@ def _zonder_buiten(inp: ExecInput) -> ExecInput:
         s = {**s, "exportgrens_w": max(float(s.get("exportgrens_w", 500)) + w, 0.0)}
     return dataclasses.replace(inp, buiten_w=0.0, s=s, grid_w=None if inp.grid_w is None else inp.grid_w - w,
                                allowed_import_w=None if inp.allowed_import_w is None else inp.allowed_import_w - w)
+
+
+def _decide_zelf(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
+    """A battery that is checked gets the step of the check and nothing of the plan; the others are regulated as if it were a load or a source in the house."""
+    mee = {u.key: float(inp.zelf[u.key]) for u in inp.units if u.key in inp.zelf}
+    eigen = sum(float(u.power_w or 0.0) for u in inp.units if u.key in mee)
+    rest = [dataclasses.replace(u, steer=False) if u.key in mee else u for u in inp.units]
+    intent = decide(dataclasses.replace(inp, units=rest, zelf=None, battery_w=None if inp.battery_w is None else inp.battery_w - eigen), reg, steering)
+    intent.units = [UnitCmd(uc.key, "charge" if (w := mee[uc.key]) >= 1 else "discharge" if w <= -1 else "stop", int(round(abs(w))), True, "zelfcontrole") if uc.key in mee else uc for uc in intent.units]
+    return intent
 
 
 def _watt(uc: UnitCmd) -> float:
@@ -521,7 +537,43 @@ def _decide(inp: ExecInput, reg: nom.NomRegulator, steering: bool) -> Intent:
         if any(uc.why == "proefstap" for uc in _units):
             reasons.append("proefstap")
     intent.units = _units
+    if any(x.ocean and x.steer and not x.ongeldig for x in inp.units):
+        eigen_of_vast(inp, intent, reg, steering)
     return intent
+
+
+ZON_AAN_W = 150.0  # a battery that must not discharge gets its own mode from this solar surplus on; while it charges it keeps it down to 0
+
+
+def eigen_of_vast(inp: ExecInput, intent: Intent, reg: nom.NomRegulator, steering: bool) -> None:
+    """A PowerOcean changes its power at most once a minute, too slow for Nul op de Meter by Pro (it is the only battery of Pro then, see ``Engine.niet_alleen``). So:
+    charging from the grid and selling are a fixed power; Nul op de Meter is its own mode; where it must not discharge (keeping, the car, the lowest level of the user)
+    it holds still at 1 W, and with a solar surplus it gets its own mode: 1 W would not store the sun, its own mode does and finds nothing to discharge into then."""
+    grid, bat, s = inp.grid_w, inp.battery_w, inp.s
+    for nr, uc in enumerate(intent.units):
+        x = next((u for u in inp.units if u.key == uc.key), None)
+        if x is None or not x.ocean or not uc.controlled or x.ongeldig or uc.why == "proefstap":
+            continue
+        niet_ontladen = (intent.mode in ("stand_by", "stop", "laden_zon", "verkopen", "laden_net") or not s.get("regel_ontladen", True) or inp.ev_charging or bool({"auto_laadt", "auto_huis", "auto_uit_batterij"} & set(intent.reasons))
+                         or x.soc is None or x.soc <= x.cutoff + STOP_PCT)
+        vast = (intent.mode == "laden_net" and uc.action == "charge") or (intent.mode == "verkopen" and uc.action == "discharge") or (
+            uc.action == "discharge" and bool({"auto_huis", "auto_uit_batterij"} & set(intent.reasons)))
+        if grid is not None and vast:
+            continue
+        if grid is not None and niet_ontladen:
+            zon = None if bat is None else float(bat) - float(grid)
+            terug = bool((inp.point or {}).get("terug"))  # the plan sells the morning surplus on purpose
+            if terug or zon is None or zon <= (0.0 if (x.power_w or 0.0) > powerocean.MIN_W else ZON_AAN_W):
+                intent.units[nr] = UnitCmd(uc.key, "stop", 0, True, uc.why)
+                intent.setpoint_w = 0.0
+                if steering:
+                    reg.reset(0.0)
+                continue
+        w = float(x.power_w or 0.0)  # its own mode: what it does now counts as what was asked, so nothing is learned from a difference
+        intent.units[nr] = UnitCmd(uc.key, "charge" if w >= MIN_W else "discharge" if w <= -MIN_W else "stop", int(round(abs(w))) if abs(w) >= MIN_W else 0, True, uc.why, eigen=True)
+        intent.setpoint_w = round(w, 1)
+        if steering:
+            reg.reset(w)
 
 
 def proefstap(units: list[UnitCmd], proef: tuple[str, float], states: list[UnitState]) -> list[UnitCmd]:
@@ -734,7 +786,7 @@ def commands(intent: Intent, control: dict[str, dict[str, str | None]], state: A
             continue  # a unit Pro may not steer is never written to
         if ext and uc.key in ext:
             memo = None if memos is None else memos.setdefault(uc.key, aansturing.Memo())
-            ws, nope = aansturing.writes_en_nope(uc.key, ext[uc.key], uc.action, uc.power_w, state, attrs, now, memo)
+            ws, nope = aansturing.writes_en_nope(uc.key, ext[uc.key], "eigen" if uc.eigen else uc.action, uc.power_w, state, attrs, now, memo)
             if nope is not None and kan_niet is not None:  # (1.1.2) what Pro wants does not fit the number: nothing is written; the caller tells it
                 kan_niet.append(nope)
             out += [Command(w.entity_id, w.domain, w.service, w.data, w.why, uc.key) for w in ws]

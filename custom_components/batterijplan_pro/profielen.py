@@ -89,6 +89,8 @@ class Profile:
     # the action, then the power; holding still is the action alone (``aansturing._stand_eerst``)
     overname_vlag: tuple[str, ...] = ()  # keys of the binary sensor of the integration that says another party steers the battery now (overgenomen.py); empty = the brand has none
     nul_bij_storing: bool = False  # the battery puts its set point on 0 by itself when it loses its network: that is nobody else
+    zelfcontrole: bool = False  # a make that is new to Pro: Pro checks once per battery whether it does what is asked before it steers it (``zelfcontrole.py``)
+    uitlezen_s: float = 0.0  # the integration reads this battery every so many seconds; 0 = its values come as they change
     min_step_w: float | None = None
     phases: str | None = None  # "1", "3" or "1/3" (a choice)
     teken_batterijvermogen: str = SIGN_CHARGE_PLUS
@@ -225,10 +227,11 @@ HUB_REG = Reg(("aecc_battery",), "", False, ("soc", "power"), {
 HUB_KEY = "hub_batterij"
 # Profiles round 1: recognised by the platform and the fixed keys of the entities (translation key, end of the unique id or original name), never by a name.
 # A battery with one of these entities is only read, whatever way it got into Pro and whatever the user chose before: (integration, keys that exist only there).
-NOOIT_STUREN = (("ha_ecoflow_official", ("reg_023a", "reg_0263")),)  # PowerOcean
+NOOIT_STUREN = (("ha_ecoflow_official", ("reg_023a", "reg_0263", "reg_0215", "reg_0217")),)  # PowerOcean; the one exception is the battery Pro finds itself (``batteries.powerocean_mag``)
 ECOFLOW_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "ctl_setpoint_w"), {  # the local Modbus integration of EcoFlow, PowerOcean: the key is the register (reg_023a and reg_0263 exist only there)
     "soc": _k("sensor", "reg_020e"), "power": _k("sensor", "reg_020c"), "energy_in": _k("sensor", "reg_08b0"), "energy_out": _k("sensor", "reg_08c0"),
-    "ctl_setpoint_w": _k("number", "reg_023a"), "ctl_work_mode": _k("select", "reg_0263"), "soc_max_batt": _k("number", "reg_2201"), "cutoff": _k("number", "reg_2200")})
+    "ctl_setpoint_w": _k("number", "reg_023a"), "ctl_opdracht": _k("number", "reg_0215"), "status": _k("sensor", "reg_0211"), "total": _k("sensor", "reg_0227"),
+    "max_in": _k("sensor", "reg_0223"), "max_uit": _k("sensor", "reg_0221"), "reserve": _k("number", "reg_0217"), "soc_max_batt": _k("number", "reg_2201"), "cutoff": _k("number", "reg_2200")})
 # STREAM through the same integration: other registers. Seen in the source of the integration (1.3.2) and measured on a STREAM AC 5000.
 STREAM_REG = Reg(("ha_ecoflow_official",), "", False, ("soc", "power"), {
     "soc": _k("sensor", "reg_020e"), "power": _k("sensor", "reg_020c"), "energy_in": _k("sensor", "reg_08b0"), "energy_out": _k("sensor", "reg_08c0"), "total": _k("sensor", "reg_0227"),
@@ -253,6 +256,16 @@ GOODWE_ECO, GOODWE_EMS = "goodwe_eco", "goodwe_ems"
 HOMEWIZARD_REG = Reg(("homewizard",), "", False, ("soc", "power"), {"soc": _k("sensor", "state_of_charge_pct"), "power": _k("sensor", "active_power_w")})
 # MS-A2 over MQTT discovery: the object ids soc and bat_p; the select ems_mode and the number power_ctrl are not read (no control roles: nothing to steer with).
 HOYMILES_MSA2_REG = Reg(("mqtt",), "", False, ("soc", "power"), {"soc": _k("sensor", "soc"), "power": _k("sensor", "bat_p")})
+# The integration of Home Assistant itself. The power is a size without a direction: which way it goes comes from ``battery_charge_discharge_state``. Two generations: the first
+# only shows its emergency reserve (a sensor), the second lets it be set (a number) and shows the power it may deliver.
+INDEVOLT_PLATFORM = "indevolt"
+_INDEVOLT = {"soc": _k("sensor", "battery_soc"), "power": _k("sensor", "battery_power"), "richting": _k("sensor", "battery_charge_discharge_state"), "total": _k("sensor", "rated_capacity"),
+             "energy_in": _k("sensor", "battery_total_charging_energy"), "energy_out": _k("sensor", "battery_total_discharging_energy"),
+             "ctl_work_mode": _k("select", "energy_mode"), "ctl_stop": _k("button", "stop")}
+_INDEVOLT_NODIG = ("soc", "power", "richting", "cutoff")  # without its mode or its button (switched off by the user) it is read, and the screens say what is missing
+INDEVOLT_G1_REG = Reg((INDEVOLT_PLATFORM,), "", False, _INDEVOLT_NODIG, {**_INDEVOLT, "cutoff": _k("sensor", "discharge_limit")}, nieuw=2)
+INDEVOLT_G2_REG = Reg((INDEVOLT_PLATFORM,), "", False, _INDEVOLT_NODIG, {**_INDEVOLT, "cutoff": _k("number", "discharge_limit"), "max_discharge": _k("number", "max_ac_output_power")}, nieuw=2)
+KNOP = "button.press"  # the stop of a battery whose integration has a button for it: only the button of its own role ``ctl_stop``, never another one
 # ---- the pace per model ------------------------------------------------------------------------------------------------------------------------------
 # The round of the regulation and of the writes = the slowest of: the meter, the measured reaction time, ``tempo_min_s``. The rule for ``tempo_min_s``: proof that faster is safe = that pace; proof of harm = the safe
 # limit; no proof = never more often than Pro wrote in practice until 1.2.0 (30 s for a set point, 60 s for a forced command), only slower when the battery turns out slower.
@@ -273,6 +286,7 @@ _T_SUNGROW = _tempo(60.0, 60.0, "Sungrow Modbus protocol V1.1.11", "the writable
 _T_SIGENERGY = _tempo(60.0, 60.0, "Sigenergy Modbus protocol V2.9 and V2.10", "only the shortest time between two requests is named (1000 ms, 100 ms), not how often a setting may be written: no proof, so not faster")
 _T_HOMEVOLT = _tempo(60.0, 60.0, "Homevolt: the library of the integration (sched_set)", "every command replaces the whole schedule on the device, a poll of 15 s: no proof, so not faster")
 _T_SOLIS = _tempo(60.0, 60.0, "Solis Modbus document; esphome-solis", "part of the registers is EEPROM ('too frequent operation will lead to irreversible hardware damage'), the forced power (43135, 43136) is not; the user picks the entities, so never faster than it was")
+_T_INDEVOLT = _tempo(60.0, 60.0, "the Indevolt integration of Home Assistant (coordinator.py)", "reads the battery every 30 s, so the answer to a command is only seen then; no source says how often may be written: no proof, so not faster")
 _T_GOODWE = _tempo(900.0, 900.0, "GoodWe: the select of the integration", "only a work mode can be chosen, no power: once a quarter of an hour, as it was")
 _T_GOODWE_EMS = _tempo(60.0, 60.0, "GoodWe: ems_mode and ems_power_limit of the integration", "an assumption: no source says how often these settings may be written or how the inverter keeps them, so the pace of the other inverters, and only in steps of 100 W; slower makes Nul op de Meter worse, also for another battery in the house (simulation 26-12-2026)")
 _T_MARSTEK_TCP = _tempo(10.0, 5.0, "simulation of the regulation", "comes to rest in about a minute; no source says how often may be written, so not under the pace of a usual meter")
@@ -322,9 +336,10 @@ PROFILES_OTHER: tuple[Profile, ...] = (
             opties={"sturen": "battery_point", "los": "none"}, opties_oud={"sturen": "1", "los": "0"},
             bijzonderheden="Through the local integration of EcoFlow: the select reg_1610 (control point: battery_point hands control to Pro, none gives it back; before 1.3.2 the options are 1 and 0), the number reg_1611 (battery target power, W, plus = "
                            "charging) and the numbers reg_1600 and reg_1602 (highest charge and discharge power). A target of 0 is no rest: rest is both maxima on 0. A negative target is the least it discharges, so the maximum is set to the wanted power too."),
-    Profile(key="ecoflow_powerocean", merk="ecoflow", merk_label="EcoFlow", model="PowerOcean", soort=KIND_READONLY, schrijfwijze="geen", match=r"power_?ocean", registry=ECOFLOW_REG, bron=_O,
-            teken_batterijvermogen=SIGN_CHARGE_PLUS,  # read only: ``NOOIT_STUREN``
-            bijzonderheden="Read only: Pro writes nothing to this battery. Through the local integration of EcoFlow: the number reg_023a (battery charge/discharge setpoint, W) and the select reg_0263 (battery control mode) are only used to recognise it; the set point does nothing until another register hands control over. The register list of EcoFlow: plus = charging, minus = discharging, for the set point (40571) and for the battery power (40525)."),
+    Profile(key="ecoflow_powerocean", merk="ecoflow", merk_label="EcoFlow", model="PowerOcean", soort=KIND_SETPOINT, schrijfwijze="ocean", match=r"power_?ocean", registry=ECOFLOW_REG, bron=_O,
+            teken_instelpunt=SIGN_CHARGE_PLUS, teken_batterijvermogen=SIGN_CHARGE_PLUS, zelfcontrole=True, uitlezen_s=30.0,  # steered only when ``batteries.powerocean_mag`` says so, else only read
+            bijzonderheden="Through the local integration of EcoFlow: the command word reg_0215 (write only: 0 = own mode, 48 = battery control), the set point reg_023a (W, plus = charging; 1 W holds the battery still) and the status reg_0211. "
+                           "The backup reserve reg_0217 is only read. The register list of EcoFlow: plus = charging, minus = discharging, for the set point (40571) and for the battery power (40525). Steered only as the only battery of Pro. Not tried on a real device."),
     Profile(key="mygrid_moduletwo", **_T_MYGRID, merk="mygrid", merk_label="MyGrid", model="ModuleTwo", soort=KIND_SETPOINT, schrijfwijze="instelpunt", naam_hint=r"mygrid|moduletwo", registry=MYGRID_REG, bron=_O, teken_instelpunt=SIGN_CHARGE_PLUS,
             teken_batterijvermogen=SIGN_CHARGE_PLUS, max_charge_w=1200.0, max_discharge_w=800.0, min_step_w=50.0,
             bijzonderheden="Local MQTT discovery. Power and Power Setpoint in W, plus = charging, minus = discharging, 0 = idle; 50 W steps, default -800 to +1200 W. The set point can only be written when the user chose Home Assistant control in the MyGrid app; "
@@ -352,6 +367,12 @@ PROFILES_OTHER: tuple[Profile, ...] = (
     Profile(key="hoymiles_msa2", merk="hoymiles", merk_label="Hoymiles", model="MS-A2", soort=KIND_READONLY, schrijfwijze="geen", naam_hint=r"hoymiles|ms-?a2", registry=HOYMILES_MSA2_REG, bron=_O,
             teken_batterijvermogen="onbekend", bijzonderheden="Read only until a practical test. Reads the level (soc) and the battery power (bat_p) over MQTT discovery. Only the master or a stand-alone device counts. "
             "The sign of bat_p is not given: unknown, the power is not used until the user chooses it. The select ems_mode (general, mqtt_ctrl) and the number power_ctrl (-1000 to 1000 W) are not used; the sign of power_ctrl is unknown."),
+    *(Profile(key=f"indevolt_gen{gen}", **_T_INDEVOLT, merk="indevolt", merk_label="Indevolt", model="Indevolt", variant=f"Gen {gen}", soort=KIND_FORCED, schrijfwijze="dienst", naam_hint=r"indevolt", registry=reg, bron=_O,
+              diensten={"charge": "indevolt.charge", "discharge": "indevolt.discharge", "stop": KNOP}, opties={"sturen": "real_time_control"}, teken_batterijvermogen="onbekend", zelfcontrole=True, uitlezen_s=30.0,
+              soc_min=5.0, max_charge_w=laden, max_discharge_w=ontladen,
+              bijzonderheden="Steered by the actions of the integration of Home Assistant: indevolt.charge and indevolt.discharge (device_id, power, target_soc) and the button Enable standby mode. A command does not end by itself, but the battery stops "
+                             "at target_soc: Pro always gives the lowest or highest level of the user. The actions switch the select Energy mode to real_time_control; what the user had is put back. The direction comes from the sensor Battery charge/discharge state.")
+      for gen, reg, laden, ontladen in ((1, INDEVOLT_G1_REG, 1200.0, 800.0), (2, INDEVOLT_G2_REG, None, None))),
     Profile(key="solis", **_T_SOLIS, merk="solis", merk_label="Solis", model="Solis", soort=KIND_FORCED, schrijfwijze="geforceerd", naam_hint=r"solis", ronde=2, bron={"soort": "opdracht", "schrijfwijze": "opdracht"},
             bijzonderheden="No entity keys are known: the user chooses the entities."),
 )
@@ -392,6 +413,23 @@ def tempo(ext: Any) -> Tempo | None:
         p = q
     a, b = (p.tempo_start_s, p.tempo_min_s) if p is not None and p.tempo_min_s is not None else (k["tempo_start_s"], k["tempo_min_s"])
     return None if b is None else Tempo(float(a), float(b), ext.soort != KIND_WORKMODE)
+
+
+def zelfcontrole(ext: Any) -> bool:
+    """Is this a battery of a make that is new to Pro, that is checked once before Pro steers it? Only by its own profile, so no battery that is steered without the check today ever gets one."""
+    p = by_key(ext.profiel) if ext is not None else None
+    return p is not None and p.zelfcontrole and p.can_write
+
+
+def stopknop(ext: Any) -> bool:
+    """Is this unit steered by two actions and stopped by a button (Indevolt)? Its command does not end by itself."""
+    return ext is not None and ext.schrijfwijze == "dienst" and ext.diensten.get("stop") == KNOP
+
+
+def uitlezen_s(ext: Any) -> float:
+    """How often the integration reads this battery (s); 0 = its values come as they change."""
+    p = by_key(ext.profiel) if ext is not None else None
+    return 0.0 if p is None else p.uitlezen_s
 
 
 def herhaal_s(ext: Any) -> float | None:

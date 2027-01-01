@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover
     import tijd  # type: ignore[no-redef]
 
 # keys whose change needs a reload (sources that are tracked, the battery adapter built at start); every other change is applied live
-RELOAD_KEYS = (C.CONF_SENSOR_NET, C.CONF_SENSOR_SOLAR, C.CONF_SENSOR_EV, C.CONF_SENSOR_EV_ON, C.CONF_SENSOR_NET_OWN, C.CONF_SENSOR_SOLAR_OWN, C.CONF_SENSOR_EV_OWN, C.CONF_SOLAR_TODAY, C.CONF_SOLAR_TOMORROW, C.CONF_PRICE_SENSOR, C.CONF_OWN_BUY, C.CONF_OWN_SELL,
+RELOAD_KEYS = (C.CONF_SENSOR_NET, C.CONF_SENSOR_NET_EXPORT, C.CONF_SENSOR_SOLAR, C.CONF_SENSOR_EV, C.CONF_SENSOR_EV_ON, C.CONF_SENSOR_NET_OWN, C.CONF_SENSOR_SOLAR_OWN, C.CONF_SENSOR_EV_OWN, C.CONF_SOLAR_TODAY, C.CONF_SOLAR_TOMORROW, C.CONF_PRICE_SENSOR, C.CONF_OWN_BUY, C.CONF_OWN_SELL,
                C.CONF_DEFAULT_POWER, C.CONF_COUNTRY, C.CONF_EMS_AANSLUITEN, C.CONF_FIRST_DONE)
 
 
@@ -56,9 +56,10 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     SettingDef(C.CONF_WEAR_ON, "switch", "mdi:battery-sync"), SettingDef(C.CONF_WEAR_COUNT, "switch", "mdi:battery-clock"), SettingDef(C.CONF_EXP_AUTO, "switch", "mdi:flask-outline"), SettingDef(C.CONF_EXP_WEAR, "switch", "mdi:flask-outline"), SettingDef(C.CONF_SPREAD_AUTO, "switch", "mdi:auto-fix"), SettingDef(C.CONF_BONUS_AUTO, "switch", "mdi:weather-sunset-up"), SettingDef(C.CONF_WEAR_ROTATION, "select", "mdi:calendar-sync"), SettingDef(C.CONF_SETUP_DONE, "switch", "mdi:flag-checkered"),
     *(SettingDef(C.PHASE_UNIT_KEYS[u], "select", "mdi:sine-wave") for u in C.UNIT_KEYS),
     *(SettingDef(C.STEER_UNIT_KEYS[u], "switch", "mdi:battery-check" if u == "MT1" else "mdi:battery-check-outline") for u in C.UNIT_KEYS),
+    *(SettingDef(C.PAUSE_UNIT_KEYS[u], "switch", "mdi:pause-circle-outline") for u in C.UNIT_KEYS),
     *(SettingDef(C.CONFIRM_UNIT_KEYS[u], "text", "mdi:shield-check" if u == "MT1" else "mdi:shield-check-outline", text_kind="vrij") for u in C.UNIT_KEYS),
     # texts: sources
-    SettingDef(C.CONF_SENSOR_NET, "text", "mdi:transmission-tower"), SettingDef(C.CONF_SENSOR_SOLAR, "text", "mdi:solar-power"),
+    SettingDef(C.CONF_SENSOR_NET, "text", "mdi:transmission-tower"), SettingDef(C.CONF_SENSOR_NET_EXPORT, "text", "mdi:transmission-tower-import"), SettingDef(C.CONF_SENSOR_SOLAR, "text", "mdi:solar-power"),
     SettingDef(C.CONF_SENSOR_HP, "text", "mdi:heat-pump"),
     SettingDef(C.CONF_SENSOR_EV, "text", "mdi:ev-station"), SettingDef(C.CONF_SENSOR_EV_ON, "text", "mdi:ev-plug-type2", domains=C.EV_ON_DOMAINS), SettingDef(C.CONF_EV_ON_USE, "switch", "mdi:ev-plug-type2"), SettingDef(C.CONF_SOLAR_TODAY, "text", "mdi:weather-sunny"),
     SettingDef(C.CONF_SOLAR_TOMORROW, "text", "mdi:weather-sunny-alert"), SettingDef(C.CONF_PRICE_SENSOR, "text", "mdi:currency-eur"),

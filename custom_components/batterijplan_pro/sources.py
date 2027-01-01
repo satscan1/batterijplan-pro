@@ -23,7 +23,7 @@ try:  # package import (Home Assistant) or flat import (offline tests)
     from . import ems_koppeling, suite, zonwacht
     from .battery import BAD, number
     from .const import (SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0)
-    from .const import (CONF_EMS_AANSLUITEN, CONF_EV_ON_USE, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP, SUITE_MAX_CADANS,
+    from .const import (CONF_EMS_AANSLUITEN, CONF_EV_ON_USE, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_EXPORT, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP, SUITE_MAX_CADANS,
                         SUITE_UNIT_MAP)
 except ImportError:  # pragma: no cover
     import ems_koppeling  # type: ignore[no-redef]
@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
     import zonwacht  # type: ignore[no-redef]
     from battery import BAD, number  # type: ignore[no-redef]
     from const import SUITE_EMS_NAMEN, SUITE_EMS_NAMEN_EENHEID, SUITE_MAP as _SM0, SUITE_UNIT_MAP as _SU0  # type: ignore[no-redef]
-    from const import (CONF_EMS_AANSLUITEN, CONF_EV_ON_USE, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP,  # type: ignore[no-redef]
+    from const import (CONF_EMS_AANSLUITEN, CONF_EV_ON_USE, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SENSOR_EV_OWN, CONF_SENSOR_NET, CONF_SENSOR_NET_EXPORT, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN, EMS_PREFIX, SUITE_MAP,  # type: ignore[no-redef]
                        SUITE_MAX_CADANS, SUITE_UNIT_MAP)
 
 EIGEN, EMS, BEREKEND = "eigen", "ems", "berekend"
@@ -40,6 +40,49 @@ STALE_NET_S = 600.0  # a grid meter that is not updated for this long is "veroud
 BAD_QUALITY = frozenset({"niet-actueel", "niet actueel", "ontbreekt", "onbekend"})  # CU quality values that mean "do not act on this value"
 POWER = {  # kind -> (setting of the chosen sensor, setting of the own measurement to fall back on)
     "net": (CONF_SENSOR_NET, CONF_SENSOR_NET_OWN), "zon": (CONF_SENSOR_SOLAR, CONF_SENSOR_SOLAR_OWN), "laadpaal": (CONF_SENSOR_EV, CONF_SENSOR_EV_OWN)}
+
+# Meters that give taking and feeding in as two sensors which never go below 0: per platform the fixed key of the one the user chose and of its partner, as (translation key, end of the unique id).
+# Only integrations of which these keys are certain; any other meter is left to the user.
+EXPORT_KEYS = {
+    "tibber": (("power", "_rt_power"), ("power_production", "_rt_powerProduction")),
+    "dsmr": (("current_electricity_usage", "_current_electricity_usage"), ("current_electricity_delivery", "_current_electricity_delivery")),
+    "p1_monitor": (("power_consumption", "_power_consumption"), ("power_production", "_power_production")),
+    "dsmr_reader": (("", "electricity_currently_delivered"), ("", "electricity_currently_returned")),
+}
+TERUG_NUL_W = 5.0  # a meter this close to 0 (or this far below) counts as "at 0" (or "goes below 0")
+TERUG_OVER_W = 500.0  # what sun and battery give above the base load of the house before a meter that stays at 0 is suspect
+TERUG_NA_S = 1800.0  # ... and for how long: a short moment of balance is normal
+
+
+def _sleutel(entry: tuple[str, str, str, str], key: tuple[str, str]) -> bool:
+    _eid, _platform, uid, tk = entry
+    return bool(key[0] and tk == key[0]) or (not tk and str(uid).endswith(key[1]))
+
+
+def zoek_teruglever(chosen: tuple[str, str, str, str], same_device: list[tuple[str, str, str, str]]) -> str:
+    """The sensor for what is fed in that belongs to the chosen meter sensor. Entries are (entity id, platform, unique id, translation key). "" in any doubt: an unknown meter,
+    another sensor chosen than the one for taking, or not exactly one partner."""
+    keys = EXPORT_KEYS.get(chosen[1])
+    if keys is None or not _sleutel(chosen, keys[0]):
+        return ""
+    found = [e[0] for e in same_device if e[1] == chosen[1] and e[0] != chosen[0] and _sleutel(e, keys[1])]
+    return found[0] if len(found) == 1 else ""
+
+
+class TerugWacht:
+    """Says that feeding in is probably missing: the meter stays at 0 while there is clearly more than the house can use. Only for a meter that never went below 0."""
+
+    def __init__(self) -> None:
+        self.sinds: float | None = None
+        self.gemeld = False
+
+    def stap(self, now: float, net: float | None, over_w: float, kan: bool) -> bool:
+        if not kan or net is None or abs(net) >= TERUG_NUL_W or over_w < TERUG_OVER_W:
+            self.sinds, self.gemeld = None, False
+            return False
+        self.sinds = now if self.sinds is None else self.sinds
+        self.gemeld = now - self.sinds >= TERUG_NA_S
+        return self.gemeld
 
 
 @dataclass
@@ -51,6 +94,7 @@ class Reading:
     terugval: bool = False  # a source that fell back on the own measurement (an EMS unit that failed, or a sensor that failed)
     waarde: float | None = None  # W for the power sources
     leeftijd_s: float | None = None  # seconds since the sensor was last updated (only known for what is judged on its age)
+    tweede: str = ""  # the sensor for what is fed in that is subtracted from ``entiteit`` ("" = one sensor)
 
 
 EMS_IDS: set[str] = set()  # units found by their ``ems_naam`` (with the priority of the coordination): they count as "via EMS" like a ``sensor.ems_*`` unit
@@ -65,6 +109,10 @@ class SourceLayer:
                  suite_map: dict[str, str] | None = None, unit_map: dict[str, str] | None = None, max_cadans: dict[str, int] | None = None,
                  age: "Callable[[str], float | None] | None" = None) -> None:
         self.eigen: frozenset[str] = frozenset()  # the entity ids of what Pro shares itself, also under another name (looked at once a minute by the coordinator); see ``is_eigen``
+        self.net_terug_gevonden = ""  # the partner of the chosen meter sensor (set by the coordinator from the registry)
+        self.net_negatief = ""  # the chosen meter sensor that has been below 0: it gives both directions itself
+        self.net_gekeken = ""  # the chosen meter sensor whose history was read and holds nothing below 0; without that, "not seen yet" is not "never"
+        self.terug = TerugWacht()
         self._state, self._attrs, self._pro = (lambda e: None if self.is_eigen(e) else state(e)), attrs, pro
         self._age = age or (lambda _e: None)  # entity id -> seconds since its last update (None = not known)
         self.suite_map = dict(SUITE_MAP if suite_map is None else suite_map)  # kind -> the fixed name of the shared unit (ARCHITECTUUR.md, "vaste namen")
@@ -74,6 +122,7 @@ class SourceLayer:
         self.price_id = ""  # the price sensor in use (set by the coordinator)
         self.forecast_ids: list[str] = []  # the solar forecast sensors in use (set by the coordinator)
         self.forecast_energie: list[str] = []  # (1.0.1) the integrations whose forecast comes from the energy platform of Home Assistant (used when no sensor has a forecast)
+        self.pv_map: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}  # power entity of a battery -> its own solar inputs (``batteries.pv_sensoren``)
         self.units: tuple[Any, ...] = ()  # the unit specs of the battery adapter (their soc and power entities can be served by shared units)
         self.ems_lees: "Callable[[str], tuple[float | None, str]] | None" = None  # koppeling v1.1 (21-11-2026): ems_naam -> (number, entity id) of another app; None = not connected: nothing is read from other apps
         self.ems_tekst: "Callable[[str], tuple[str | None, str, dict[str, Any]]] | None" = None  # ems_naam -> (text, entity id, attributes); None = not connected
@@ -169,6 +218,41 @@ class SourceLayer:
             return None, NIET_ACTUEEL, age
         return v, ACTUEEL, age
 
+    def zon_batterij(self) -> dict[str, tuple[float | None, bool]]:
+        """Solar panels on the battery itself, per unit: (W, does it count). W is None while one of the sensors is unknown or too old. It does not count when the user already chose one of
+        these sensors as the solar meter: that power is in the meter then."""
+        gekozen = set(self._entity("zon"))
+        uit: dict[str, tuple[float | None, bool]] = {}
+        for u in self.units:
+            tel, alle = self.pv_map.get(u.power) or ((), ())
+            if tel:
+                w = [self._usable(e, True)[0] for e in tel]
+                uit[u.key] = (None if any(x is None for x in w) else max(sum(w), 0.0), not gekozen & set(alle))
+        return uit
+
+    def net_terug(self) -> str:
+        """The sensor that is subtracted from the chosen meter sensor: the one the user chose, else the partner Pro found. "" for a meter that goes below 0 by itself."""
+        main = self._entity("net")[0]
+        if not main or self.net_negatief == main:
+            return ""
+        uit = str(self._pro().get(CONF_SENSOR_NET_EXPORT) or "") or self.net_terug_gevonden
+        return "" if uit == main else uit
+
+    def _net(self, main: str) -> tuple[float | None, str, float | None, str]:
+        """The grid at the chosen meter: (W, quality, age, second sensor). The one place where taking minus feeding in is made. Each sensor is turned into W by itself,
+        and when one of the two is unknown or too old the grid is unknown, never half."""
+        v, q, age = self._usable(main, True)
+        if v is not None and v <= -TERUG_NUL_W:
+            self.net_negatief = main
+        uit = self.net_terug()
+        if not uit or v is None:
+            return v, q, age, uit
+        e, q2, age2 = self._usable(uit, True)
+        if e is None:
+            return None, q2, age2, uit
+        ages = [a for a in (age, age2) if a is not None]
+        return v - e, q, max(ages) if ages else None, uit
+
     def ems_unit(self, kind: str) -> dict[str, Any] | None:
         """The shared unit named for this source (``suite_map``) with its state; see ``shared``. None when it does not exist or does not follow the contract."""
         return self.shared(self.suite_map.get(kind, ""), kind) if kind in POWER or kind == "huis" else None
@@ -251,7 +335,7 @@ class SourceLayer:
 
     def net_ids(self) -> set[str]:
         """The sensors of the grid meter now: the chosen one, its own measurement and the shared unit (found by ``ems_naam`` or the fixed name). A change of one of them starts a fast control step."""
-        return {e for e in (*self._entity("net"), self.suite_id("net")) if e}
+        return {e for e in (*self._entity("net"), self.suite_id("net"), self.net_terug()) if e}
 
     def monitor_battery(self, key: str) -> str:
         """The battery id of Battery Capacity Pro for a unit. A unit set up by hand (it names its own monitor sensors) always has its own name; a battery Pro found itself gets the one found by its
@@ -374,14 +458,18 @@ class SourceLayer:
             v, q, age = self._usable(own, chk)
             return Reading(kind, own, EIGEN, q, False, v, age)
         origin = EMS if is_ems(main) else EIGEN
-        v, q, age = self._usable(main, chk)
+        uit = ""
+        if chk:
+            v, q, age, uit = self._net(main)
+        else:
+            v, q, age = self._usable(main)
         if v is not None:
-            return Reading(kind, main, origin, q, False, v, age)
+            return Reading(kind, main, origin, q, False, v, age, uit)
         if own and own != main:  # the chosen sensor failed (EMS unit, or any sensor that has no value or is outdated): the own measurement, and it says so
             v2, q2, age2 = self._usable(own, chk)
             if v2 is not None:
                 return Reading(kind, own, origin, q2, True, v2, age2)
-        return Reading(kind, main, origin, q, False, None, age)
+        return Reading(kind, main, origin, q, False, None, age, uit)
 
     def power(self, kind: str) -> float | None:
         return self.read(kind).waarde
@@ -395,11 +483,14 @@ class SourceLayer:
         out: list[str] = []
         for k in POWER:
             out += [e for e in (*self._entity(k), self.suite_id(k)) if e and e not in out]
+        if self.net_terug() and self.net_terug() not in out:
+            out.append(self.net_terug())
         out += [e for e in (self.suite_id(k) for k in ("huis", "laadsessie", "prijs", "zonvoorspelling")) if e and e not in out]
         if self.ev_switch_chosen() and self.ev_switch_chosen() not in out:
             out.append(self.ev_switch_chosen())  # the on/off sensor of the car; also when it is kept but not in use: switching over then needs no reload
         for u in self.units if self.verbonden else ():
             out += [x for x in (self.unit_entity(w, u.key) for w in ("soc", "vermogen", "capaciteit_gemeten")) if x and x not in out]
+        out += [x for u in self.units for x in (self.pv_map.get(u.power) or ((), ()))[0] if x not in out]
         return out
 
     def alerts(self) -> list[dict[str, Any]]:
@@ -419,8 +510,11 @@ class SourceLayer:
             q, age = r.kwaliteit, r.leeftijd_s
             if r.terugval and main:  # a replacement is used: why was the chosen sensor not used
                 _v, q, age = self._usable(main, k == "net")
+            kapot = r.tweede if r.tweede and r.waarde is None and self._usable(main, True)[0] is not None else ""  # name the sensor of the two that fails
             out.append({"soort": k, "probleem": "verouderd" if q == NIET_ACTUEEL else "ontbreekt", "minuten": None if age is None or q != NIET_ACTUEEL else int(age // 60),
-                        "entiteit": main or r.entiteit, "terugval": r.terugval and r.waarde is not None, "veilig_standby": k == "net" and r.waarde is None})
+                        "entiteit": kapot or main or r.entiteit, "terugval": r.terugval and r.waarde is not None, "veilig_standby": k == "net" and r.waarde is None})
+        if self.terug.gemeld:
+            out.append({"soort": "net_terug", "probleem": "mist", "minuten": None, "entiteit": self._entity("net")[0], "terugval": False, "veilig_standby": False})
         if self.zon.mist_gemeld and self.has("zon"):
             out.append({"soort": "zon_mist", "probleem": "mist", "minuten": None, "entiteit": self._entity("zon")[0], "terugval": False, "veilig_standby": False})
         return out
@@ -533,12 +627,20 @@ _ZON_MIST = {
     "de": {"titel": "Batterijplan Pro: deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle", "tekst": "Du speist mehr ein, als dein Solarsensor und die entladenden Batterien zusammen liefern können. Deiner Solarmessung fehlt wahrscheinlich ein Wechselrichter oder eine Quelle. In diesen Momenten lernt Pro deinen Hausverbrauch nicht. Wähle in den Einstellungen unter der Kachel Zähler und Solar einen Sensor, der alle Wechselrichter zusammen misst."},
 }
 
+_TERUG_MIST = {
+    "nl": {"titel": "Batterijplan Pro: teruglevering ontbreekt waarschijnlijk", "tekst": "Je netmeter blijft op 0 terwijl zon en batterij meer geven dan je huis kan gebruiken. Kies bij Slimme meter de sensor voor teruglevering. Deze melding verdwijnt vanzelf."},
+    "en": {"titel": "Batterijplan Pro: feed-in is probably missing", "tekst": "Your grid meter stays at 0 while solar and battery give more than your house can use. Choose the sensor for feed-in at Smart meter. This message goes away by itself."},
+    "de": {"titel": "Batterijplan Pro: die Einspeisung fehlt wahrscheinlich", "tekst": "Dein Netzzähler bleibt bei 0, während Solar und Batterie mehr liefern, als dein Haus nutzen kann. Wähle bei Stromzähler den Sensor für die Einspeisung. Diese Meldung verschwindet von selbst."},
+}
+
 
 def melding_tekst(a: dict[str, Any], lang: str = "nl") -> dict[str, str]:
     """Title and text of the message for one failed source (alert of ``SourceLayer.alerts``). No technical words but the name of the sensor."""
     lg = lang if lang in _NAMES else "en"
     if a["soort"] == "zon_mist":
         return dict(_ZON_MIST[lg])
+    if a["soort"] == "net_terug":
+        return dict(_TERUG_MIST[lg])
     if a.get("uitval"):  # the grid meter is gone because the power is gone
         return dict(_UITVAL[lg])
     naam = _NAMES[lg].get(a["soort"], a["soort"])

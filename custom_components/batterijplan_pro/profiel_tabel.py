@@ -4,7 +4,7 @@ to that database, so the copy cannot drift unseen. No Home Assistant imports.
 
 A line says per profile of Pro (``profielen.py``): the id in the database, the connection and the variants it was copied from, ``meetbaar`` (``dc`` / ``alleen_ac`` / ``geen`` / ``onbekend``), the
 warranty (years, cycles, end-of-life % of the capacity; ``None`` = not known, or the variants of the database disagree) and the roles the connection of the database knows. A profile of Pro that is
-not here (EcoFlow, MyGrid, Homevolt, GoodWe, Solis, the supplier, an unknown Marstek) has no profile in the database: ``profiel`` is ``onbekend`` and so is ``meetbaar``.
+not here (EcoFlow, MyGrid, Homevolt, GoodWe, Indevolt, Solis, the supplier, an unknown Marstek) has no profile in the database: ``profiel`` is ``onbekend`` and so is ``meetbaar``.
 """
 from __future__ import annotations
 

@@ -12,7 +12,7 @@ CAPACITEIT = {
 }
 ADVIES = {
     "izSpreadNaam": ("Prijsverschil om te ontladen", "Price difference to discharge", "Preisunterschied zum Entladen"),
-    "izSpreadSub": ("vast: verlies van de batterij plus 2 ct", "fixed: loss of the battery plus 2 ct", "fest: Verlust der Batterie plus 2 ct"),
+    "izSpreadSub": ("vast: omzettingsverlies plus 2 ct minimaal voordeel", "fixed: conversion loss plus 2 ct minimum gain", "fest: Umwandlungsverlust plus 2 ct Mindestvorteil"),
     "izGeen7": ("Nog te weinig dagen om te vergelijken.", "Too few days yet to compare.", "Noch zu wenige Tage zum Vergleichen."),
     "izMargeNaam": ("Veiligheidsmarge", "Safety margin", "Sicherheitsmarge"),
     "izMargeWhy": ("De voorspelling van je verbruik is {p} % betrouwbaar.", "Your use forecast is {p} % reliable.", "Deine Verbrauchsprognose ist zu {p} % zuverlässig."),

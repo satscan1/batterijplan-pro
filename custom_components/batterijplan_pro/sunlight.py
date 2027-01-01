@@ -38,7 +38,8 @@ def day_times(d: date, lat: float | None, lon: float | None, tz: str) -> tuple[i
     return int(rise), int(sett)
 
 
-def is_day(ts: float, lat: float | None, lon: float | None, tz: str) -> bool | None:
-    """True between sunrise and sunset of the local date of ``ts``; None when the times are not known."""
+def is_day(ts: float, lat: float | None, lon: float | None, tz: str, sunrise_span: int = 0) -> bool | None:
+    """True between sunrise and sunset of the local date of ``ts``; None when the times are not known. ``sunrise_span``: the length in seconds of the period that starts at ``ts``; a sunrise
+    anywhere inside it makes the whole period daytime (some suppliers count the quarter in which the sun rises as a whole)."""
     t = day_times(datetime.fromtimestamp(ts, tijd.zone(tz)).date(), lat, lon, tz)
-    return None if t is None else t[0] <= ts < t[1]
+    return None if t is None else t[0] < ts + max(sunrise_span, 1) and ts < t[1]

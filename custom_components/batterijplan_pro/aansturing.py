@@ -19,14 +19,15 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import profielen
+    from . import powerocean, profielen
 except ImportError:  # pragma: no cover
+    import powerocean  # type: ignore[no-redef]
     import profielen  # type: ignore[no-redef]
 
 WRITE_DIFF_W = 20.0  # a power is only rewritten when it differs by more than this (as for Marstek, was 25)
 DURATION_MIN = 10  # minutes of a forced charge or discharge by an action: it ends by itself, so a lost connection hands the battery back
 REFRESH_FRACTION = 0.7  # an action with a duration is repeated after this part of the duration
-ACTION_SERVICES = frozenset({"huawei_solar.forcible_charge", "huawei_solar.forcible_discharge", "huawei_solar.forcible_charge_soc", "huawei_solar.forcible_discharge_soc", "huawei_solar.stop_forcible_charge", profielen.PASSIVE_SERVICE})  # the actions Pro may call
+ACTION_SERVICES = frozenset({"indevolt.charge", "indevolt.discharge", "huawei_solar.forcible_charge", "huawei_solar.forcible_discharge", "huawei_solar.forcible_charge_soc", "huawei_solar.forcible_discharge_soc", "huawei_solar.stop_forcible_charge", profielen.PASSIVE_SERVICE})  # the actions Pro may call
 PASSIVE_S = 300  # seconds of a forced power by the action of the Marstek integration: it ends by itself; sent again after ``PASSIVE_WEER_S``
 PASSIVE_WEER_S = 180  # three rounds of a minute: together with a step of the regulator, not in between (1.2.1; was 150)
 REGELPUNT_WACHT_S = 4.5  # a target sent before the control point stands is ignored (measured: 3 s is enough): the first control step after about one poll of the integration (5 s)
@@ -56,7 +57,13 @@ class Memo:
     tempo_s: float | None = None  # the control round of this moment, the pace of the writes too (set by the engine before each step; 0 = as fast as this battery may: a test step)
     grens: frozenset[int] = frozenset()  # the limits that were hit and are not answered by a write yet: -1 = less from the grid (peak, phase), 1 = less to the grid (feed-in, phase)
     haast: bool = False  # the write that is due now gives relief at such a limit: it never waits longer than in 1.2.0 (``grens_s``)
+    grens_w: tuple[float, float] | None = None  # PowerOcean: the charge and discharge limit of the user
+    po: dict[str, Any] = field(default_factory=dict)  # PowerOcean: where its sequence of writes stands (``powerocean.stap``)
     gezonden: dict[str, tuple[float, float]] = field(default_factory=dict)  # per set point that has to be repeated (``Profile.herhaal_s``): the last value and when it was sent
+
+    soc_laag: float | None = None  # only for a battery whose command does not end by itself: the lowest and the highest level of the user, set by the engine before each step. The battery
+    soc_hoog: float | None = None  # stops there by itself, also when Home Assistant is gone
+    soc_doel: int | None = None  # ... and the one that was sent last
 
     geschreven: dict[str, tuple[Any, float]] = field(default_factory=dict)  # only for a battery that rests by its maxima: per control the last value Pro sent and when
 
@@ -108,12 +115,16 @@ def kan_schrijven(ext: Any) -> bool:
     if ext is None or ext.leverancier or ext.soort == profielen.KIND_READONLY or ext.schrijfwijze == "geen":
         return False
     c = ext.ctl
+    if profielen.stopknop(ext):
+        return bool(c.get("ctl_stop") and c.get("ctl_work_mode") and ext_device(ext))  # without its button Pro could not stop it
     if ext.schrijfwijze == "dienst":
         return bool(ext.diensten.get("stop") and (ext.diensten.get("charge") or ext.diensten.get("discharge")))
     if profielen.rust_via_maxima(ext) and not all(c.get(r) for r in ("ctl_work_mode", "ctl_limit_charge_w", "ctl_limit_discharge_w")):
         return False  # without the maxima it cannot be put at rest
     if not c.get("ctl_work_mode") and _van_profiel(ext, "stand_nodig"):
         return False  # Sessy: the set point does nothing without its Power Strategy
+    if ext.schrijfwijze == "ocean":
+        return bool(c.get("ctl_opdracht") and c.get("ctl_setpoint_w"))
     if ext.schrijfwijze == "instelpunt":
         return bool(c.get("ctl_setpoint_w")) and (bool(c.get("ctl_direction")) or ext.teken_instelpunt in (profielen.SIGN_CHARGE_PLUS, profielen.SIGN_CHARGE_MINUS))
     if ext.schrijfwijze == "geforceerd":
@@ -143,10 +154,10 @@ def why_not(ext: Any) -> str:
 BESTURING_WEG = ("entiteiten_uit", "entiteiten_ontbreken", "instelpunt_ontbreekt")  # the codes that mean: the control itself is gone, nobody chose this
 
 
-def not_steered_reason(unit: Any, *, switch_on: bool, confirmed: bool, off: list[str] | None = None, dubbel: bool = False) -> str:
+def not_steered_reason(unit: Any, *, switch_on: bool, confirmed: bool, off: list[str] | None = None, dubbel: bool = False, alleen: bool = False) -> str:
     """(21-12-2026) Why Pro does not steer this unit although Steer is on, as a code the screens, the report and the messages put in plain words:
     ``entiteiten_uit`` (the control entities are switched off in the integration), ``entiteiten_ontbreken``, ``instelpunt_ontbreekt``, ``teken_onbekend``, ``alleen_uitlezen``, ``leverancier``,
-    ``teken_verkeerd``, ``teken_twijfel``, ``stand_ontbreekt`` (``UnitExt.blok``), ``teken_verkeerd_plus``, ``vermogen_verkeerd``, ``vermogen_verkeerd_plus``, ``vermogen_ontbreekt`` (the same), ``stuurgetal_dubbel`` (another battery hangs on the same control: Pro steers that one),
+    ``teken_verkeerd``, ``teken_twijfel``, ``stand_ontbreekt`` (``UnitExt.blok``), ``teken_verkeerd_plus``, ``vermogen_verkeerd``, ``vermogen_verkeerd_plus``, ``vermogen_ontbreekt`` (the same), ``stuurgetal_dubbel`` (another battery hangs on the same control: Pro steers that one), ``niet_alleen`` (a PowerOcean next to another battery: Pro steers it only when it is the only one),
     ``niet_bevestigd`` (a battery Pro found: not confirmed for this device yet, Shadow was kept) or ``schakelaar_uit`` (the steer switch of this unit is off). Empty when nothing is in the way."""
     ext = getattr(unit, "ext", None)
     if ext is not None:
@@ -161,6 +172,8 @@ def not_steered_reason(unit: Any, *, switch_on: bool, confirmed: bool, off: list
         return "niet_bevestigd"
     if dubbel:
         return "stuurgetal_dubbel"
+    if alleen:
+        return "niet_alleen"
     return "" if switch_on else "schakelaar_uit"
 
 
@@ -237,6 +250,12 @@ def pick_option(ext: Any, what: str, options: list[str] | tuple[str, ...]) -> st
 
 def mag_weg(ext: Any, state: StateGetter) -> set[str]:
     """The controls that may be unavailable while the battery is simply there: Homevolt has its action only in local mode and its power only while it charges or discharges."""
+    if ext is not None and ext.schrijfwijze == "ocean":  # the command word can only be written: its state is "unknown" while the battery is there
+        woord = ext.ctl.get("ctl_opdracht") or ""
+        return {woord} if woord and state(woord) not in (None, "unavailable") else set()
+    if profielen.stopknop(ext):  # the state of a button is the moment it was pressed: "unknown" until the first time, so only "unavailable" says it is gone
+        knop = ext.ctl.get("ctl_stop") or ""
+        return {knop} if knop and state(knop) not in (None, "unavailable") else set()
     if ext is None or not profielen.eigenschap(ext, "stand_eerst"):
         return set()
     stand, actie, getal = (ext.ctl.get(r) or "" for r in ("ctl_work_mode", "ctl_action", "ctl_power_w"))
@@ -319,13 +338,15 @@ def writes(key: str, ext: Any, action: str, power_w: float, state: StateGetter, 
 
 def writes_en_nope(key: str, ext: Any, action: str, power_w: float, state: StateGetter, attrs: AttrGetter | None = None, now: float = 0.0, memo: Memo | None = None) -> tuple[list[Write], dict[str, Any] | None]:
     """The writes that take one unit to (action, power). ``memo``: given only while Pro really steers (shadow shows what Pro would write, without the pace); it is only READ here: the caller notes what was written with ``Memo.commit`` once the writes were really sent. Empty when the unit cannot be steered."""
+    if ext.schrijfwijze == "ocean":  # its own sequence, one step per round (``powerocean.stap``); "eigen": hand it back to its own mode
+        return (_ocean(key, ext, action, power_w, state, now, memo) if can_steer(ext) and action in ("stop", "charge", "discharge", "eigen") else []), None
     if not can_steer(ext) or action not in ("stop", "charge", "discharge"):
         return [], None
     why = f"{key}: {action} {int(power_w)} W"
     p = 0.0 if action == "stop" else abs(float(power_w))
     ctx = _Ctx(ext, state, attrs, now, memo, key, why)
     if ext.schrijfwijze == "dienst":
-        out = _action_writes(key, ext, action, p, now, memo, why)
+        out = _action_writes(key, ext, action, p, now, memo, why, state)
     elif _too_soon(ext, memo, now, action) and not _mode_changes(ext, ctx, action):
         out = []
     elif ext.schrijfwijze == "instelpunt":
@@ -339,6 +360,15 @@ def writes_en_nope(key: str, ext: Any, action: str, power_w: float, state: State
     if ctx.nope is not None:  # something cannot be written: not a half step either (no mode change without the power)
         return [], {**ctx.nope, "actie": action}
     return out, None  # the memo is not changed here: Memo.commit is called after the writes were sent
+
+
+def _ocean(key: str, ext: Any, action: str, power_w: float, state: StateGetter, now: float, memo: Memo | None) -> list[Write]:
+    wil = None if action == "eigen" else abs(float(power_w)) * (1 if action == "charge" else -1 if action == "discharge" else 0)
+    po = {} if memo is None else memo.po  # shadow keeps nothing: it shows the first step
+    if memo is not None and wil and memo.grens_w is not None:
+        wil = min(wil, memo.grens_w[0]) if wil > 0 else max(wil, -memo.grens_w[1])
+    why = f"{key}: {action} {int(power_w)} W"
+    return [Write(ext.ctl[rol], "number", "set_value", {"value": w}, why) for rol, w in powerocean.stap(po, ext, wil, state, now)]
 
 
 def _mode_changes(ext: Any, ctx: _Ctx, action: str) -> bool:
@@ -501,9 +531,44 @@ def _workmode(ctx: _Ctx, action: str, p: float, memo: Memo | None, now: float) -
     return ctx.out
 
 
-def _action_writes(key: str, ext: Any, action: str, p: float, now: float, memo: Memo | None, why: str) -> list[Write]:
+SOC_BODEM, SOC_LAAG = 5, 10  # %: the integration refuses a level under the first; the second when nothing is known
+STIL_WEER_S = 120.0  # after this long a battery that still charges or discharges while Pro stopped it gets its stop again (two rounds, four polls)
+KNOP_MAX_W = 10800.0  # the highest power the actions take
+
+
+def soc_doel(action: str, memo: Memo | None) -> int:
+    """The level at which the battery stops by itself: discharging the lowest, charging the highest one of the user. Never under what the integration accepts."""
+    laag = max(SOC_BODEM, math.ceil(SOC_LAAG if memo is None or memo.soc_laag is None else memo.soc_laag))
+    if action == "discharge":
+        return min(laag, 100)
+    return min(100, max(laag, math.floor(100 if memo is None or memo.soc_hoog is None else memo.soc_hoog)))
+
+
+def _knop_writes(ext: Any, action: str, p: float, now: float, memo: Memo | None, state: StateGetter | None, why: str) -> list[Write]:
+    """Indevolt: charge and discharge are actions with a power and a level, stop is a button. A command does not end by itself, so it is only sent again when it changes, or when
+    the battery shows for a while that it does something else."""
+    kant = str((state(getattr(ext, "power_richting", None)) if state is not None and getattr(ext, "power_richting", None) else None) or "").strip().lower()
+    if action == "stop":
+        if memo is not None and memo.ts and memo.action == "stop" and not (kant in ("charging", "discharging") and now - memo.ts >= STIL_WEER_S):
+            return []
+        return [Write(ext.ctl["ctl_stop"], *profielen.KNOP.split(".", 1), {}, why)]
+    svc = ext.diensten.get(action)
+    if not svc or svc not in ACTION_SERVICES:
+        return []
+    doel = soc_doel(action, memo)
+    if memo is not None and memo.ts and memo.action == action:
+        oud = now - memo.ts
+        volgt = kant == {"charge": "charging", "discharge": "discharging"}[action]
+        if oud < (min_interval_s(ext, memo) or 0.0) or (abs(memo.power_w - p) <= WRITE_DIFF_W and memo.soc_doel == doel and (volgt or not kant or oud < DURATION_MIN * 60 * REFRESH_FRACTION)):
+            return []
+    return [Write(f"device:{ext_device(ext)}", *svc.split(".", 1), {"power": int(round(min(max(p, 0.0), KNOP_MAX_W))), "target_soc": doel}, why)]
+
+
+def _action_writes(key: str, ext: Any, action: str, p: float, now: float, memo: Memo | None, why: str, state: StateGetter | None = None) -> list[Write]:
     """An action of the integration with the device: forced charge or discharge for ``DURATION_MIN`` minutes with the power; stop is its own action. Repeated after part of the duration, and when the power changes."""
     dev = f"device:{ext_device(ext)}"
+    if profielen.stopknop(ext):
+        return _knop_writes(ext, action, p, now, memo, state, why)
     svc = ext.diensten.get(action)
     if not svc or svc not in ACTION_SERVICES:
         return []
@@ -535,6 +600,10 @@ def release_writes(key: str, ext: Any, state: StateGetter, attrs: AttrGetter | N
         return []
     why = f"{key}: release"
     ctx = _Ctx(ext, state, attrs, 0.0, None, key, why)
+    if ext.schrijfwijze == "ocean":  # the command word on its own mode; nothing else of this battery is ever put back
+        return [Write(ext.ctl["ctl_opdracht"], "number", "set_value", {"value": powerocean.EIGEN}, why)]
+    if profielen.stopknop(ext):  # always: its command would go on until the level is reached
+        return [Write(ext.ctl["ctl_stop"], *profielen.KNOP.split(".", 1), {}, why)]
     if ext.schrijfwijze == "dienst":
         svc = ext.diensten.get("stop")
         if svc == profielen.PASSIVE_SERVICE:  # no mode is chosen here: what the user had is put back from what was kept (``herstel.py``); without that the command ends by itself after PASSIVE_S

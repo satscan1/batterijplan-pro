@@ -52,9 +52,9 @@ CSS = (
 )
 
 ACTIONS = {
-    "nl": {"L": "Laden", "O": "Ontladen", "H": "Vasthouden", "V": "Terugleveren", "Z": "Zon"},
-    "en": {"L": "Charge", "O": "Discharge", "H": "Hold", "V": "Feed in", "Z": "Solar"},
-    "de": {"L": "Laden", "O": "Entladen", "H": "Halten", "V": "Einspeisen", "Z": "Sonne"},
+    "nl": {"L": "Laden", "O": "Eigen gebruik", "H": "Vasthouden", "V": "Terugleveren", "Z": "Zon"},
+    "en": {"L": "Charge", "O": "Own use", "H": "Hold", "V": "Feed in", "Z": "Solar"},
+    "de": {"L": "Laden", "O": "Eigenverbrauch", "H": "Halten", "V": "Einspeisen", "Z": "Sonne"},
 }
 
 
@@ -408,19 +408,19 @@ def explain(p: Page, key: str) -> str:
         "Per afgelopen uur, nieuwste eerst: hoe strak het net bij 0 W bleef (gemeten t.o.v. 0 W, alleen de tijd dat Pro regelde, niet de tijd dat Pro bewust liet afnemen). "
         "<b>Oordeel</b>: groen ≥ 75 % binnen ±50 W, oranje ≥ 50 %, rood < 50 %. "
         "<b>Gem. net</b>: gemiddeld netvermogen (negatief = teruglevering). <b>Pieken</b>: keer dat het net meer dan 300 W afweek. <b>Schomm.</b>: hoe vaak het setpoint heen en weer schoot. "
-        "<b>Plan</b>: de plan-acties dat uur (O = ontladen, Z = zelfverbruik, H = hold). <b>Auto</b>: of de auto dat uur laadde. "
+        "<b>Plan</b>: de plan-acties dat uur (O = eigen gebruik, Z = laden met zon, H = hold). <b>Auto</b>: of de auto dat uur laadde. "
         "<b>Toestand</b>: of Pro aan het leren was (lerend, afgesteld, opnieuw lerend). <b>Leerstap</b>: welke regelwaarde Pro aan het bijstellen was. "
         "De samenvatting bovenaan weegt elk uur naar de duur. Uitschakelen via Instellingen › Sturen en regels › Meer: Uurgeschiedenis bewaren. Bij herstart is het lopende uur kwijt.",
         "Per finished hour, newest first: how tight the grid stayed at 0 W (measured against 0 W, only while Pro regulated, not while Pro let the grid supply on purpose). "
         "<b>Rating</b>: green ≥ 75 % within ±50 W, orange ≥ 50 %, red < 50 %. "
         "<b>Avg grid</b>: average grid power (negative = feed-in). <b>Peaks</b>: times the grid strayed more than 300 W. <b>Swings</b>: how often the set-point swung back and forth. "
-        "<b>Plan</b>: plan actions that hour (O = discharge, Z = self-use, H = hold). <b>Car</b>: whether the car charged that hour. "
+        "<b>Plan</b>: plan actions that hour (O = own use, Z = charging with solar, H = hold). <b>Car</b>: whether the car charged that hour. "
         "<b>State</b>: whether Pro was learning (learning, tuned, re-learning). <b>Step</b>: which regulation value Pro was adjusting. "
         "The summary at the top weighs each hour by its duration. Disable via Settings › Control and rules › More: Keep the hourly history. The running hour is lost on a restart.",
         "Pro abgeschlossener Stunde, neueste zuerst: wie straff das Netz bei 0 W blieb (gemessen gegen 0 W, nur während Pro regelte, nicht während Pro das Netz absichtlich liefern ließ). "
         "<b>Bewertung</b>: grün ≥ 75 % innerhalb ±50 W, orange ≥ 50 %, rot < 50 %. "
         "<b>Ø Netz</b>: durchschnittliche Netzleistung (negativ = Einspeisung). <b>Spitzen</b>: Male, die das Netz mehr als 300 W abwich. <b>Schwank.</b>: wie oft der Sollwert hin und her schwang. "
-        "<b>Plan</b>: Planaktionen in der Stunde (O = Entladen, Z = Eigenverbrauch, H = Halten). <b>Auto</b>: ob das Auto in dieser Stunde geladen hat. "
+        "<b>Plan</b>: Planaktionen in der Stunde (O = Eigenverbrauch, Z = Laden mit Sonne, H = Halten). <b>Auto</b>: ob das Auto in dieser Stunde geladen hat. "
         "<b>Zustand</b>: ob Pro lernte (lernend, eingestellt, neu lernend). <b>Schritt</b>: welchen Regelwert Pro anpasste. "
         "Die Zusammenfassung oben gewichtet jede Stunde nach ihrer Dauer. Deaktivieren über Einstellungen › Steuern und Regeln › Mehr: Stundenhistorie aufbewahren. Die laufende Stunde geht bei einem Neustart verloren.")
     texts = {
@@ -500,9 +500,12 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
     note_txt = []
     if (notes.get("auto") or 0) > 0:
         note_txt.append(t(f"{notes['auto']} kwartieren met de auto aan de lader", f"{notes['auto']} quarters with the car on the charger", f"{notes['auto']} Viertelstunden mit dem Auto an der Ladestation"))
-    gaps = int(notes.get("gaten") or 0) + int(notes.get("bat_onbekend") or 0)
-    if gaps > 0:
-        note_txt.append(t(f"{gaps} kwartieren zonder volledige vergelijking (batterij of meting onbekend)", f"{gaps} quarters without a full comparison (battery or measurement unknown)", f"{gaps} Viertelstunden ohne vollständigen Vergleich (Batterie oder Messung unbekannt)"))
+    n_niet = int(shadow.get("niet_vergeleken") or 0)  # quarters of today that are not in the comparison, each counted once
+    een = n_niet == 1
+    regel_niet = n_niet > 0 and n_niet / (n_niet + int(shadow.get("vergeleken") or 0)) > 0.10 and not _dct(plan.get("geen_prijzen"))  # then the calm line under the summary says it
+    if n_niet > 0 and not regel_niet:  # said once: here or in that line
+        note_txt.append(t(f"{n_niet} {'kwartier telt' if een else 'kwartieren tellen'} vandaag niet mee", f"{n_niet} {'quarter-hour' if een else 'quarter-hours'} not included today",
+                          f"{n_niet} {'Viertelstunde zählt' if een else 'Viertelstunden zählen'} heute nicht mit"))
     first = pts[0] if pts else None
     rows = [
         (t("Modus", "Mode", "Modus"), f'<span class="{"ok" if steer else "mut"}">{t("Sturen", "Steer", "Steuern") if steer else t("Schaduw", "Shadow", "Schatten")}</span>'),
@@ -535,6 +538,12 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
     gp = _dct(plan.get("geen_prijzen"))
     if gp:  # why there is no plan and what to do
         rows.insert(0, (t("Geen plan", "No plan", "Kein Plan"), escape(str(gp.get(p.lang) or gp.get("en") or ""))))
+    for z in _lst(bron.get("pauze")):  # the batteries the user put on pause: named here, they count in nothing else
+        if not isinstance(z, dict):
+            continue
+        ts = _f(z.get("sinds"))
+        sinds = "" if ts is None else " " + t("sinds", "since", "seit") + " " + p.d(datetime.fromtimestamp(ts, p.tz).date().isoformat())
+        rows.insert(0, (escape(str(z.get("naam") or z.get("id"))), escape(t("op pauze", "paused", "pausiert") + sinds)))
     if vang is not None:  # which rows are shared: what Pro already shares as a value of its own, and what names a sensor, is left out
         ids = {t(*woorden): i for i, woorden in SAMEN_DELEN.items()}
         vang["samenvatting"] = [(ids[lbl], lbl, html) for lbl, html in rows if lbl in ids]
@@ -770,7 +779,7 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
     pr, bt = _dct(inst.get("prijzen")), _dct(inst.get("batterij"))
     rows = [(t("Contract", "Contract", "Vertrag"), escape(soort_contract)), (t("Land", "Country", "Land"), escape(str(inst.get("land") or "").upper())),
             (t("Ingangsdatum contract", "Contract start date", "Vertragsbeginn"), p.d(str(inst.get("contract_start"))) if inst.get("contract_start") else "–"),
-            (t("Rendement", "Efficiency", "Wirkungsgrad"), f"{p.n(inst.get('rendement'), 1)} %"), (t("Ondergrens na verlies door rendement", "Floor after efficiency loss", "Untergrenze nach Wirkungsgradverlust"), f"{p.n(inst.get('prijsverschil'), 0)} ct"),
+            (t("Rendement", "Efficiency", "Wirkungsgrad"), f"{p.n(inst.get('rendement'), 1)} %"), (t("Minimaal voordeel na omzettingsverlies", "Minimum gain after conversion loss", "Mindestvorteil nach Umwandlungsverlust"), f"{p.n(inst.get('prijsverschil'), 0)} ct"),
             (t("Veiligheidsmarge", "Safety margin", "Sicherheitsmarge"), f"{p.n(inst.get('marge'), 1)} kWh")]
     if inst.get("contract") == "vast":
         rows += [(t("Prijzen", "Prices", "Preise"), escape(json.dumps(pr, ensure_ascii=False).replace("{", "").replace("}", "").replace('"', ""))), (t("Terugleverprijs", "Feed-in price", "Einspeisepreis"), "€ " + p.n(inst.get("terugleverprijs"), 4))]
@@ -820,9 +829,9 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
         c0 = min(prices)
         later = c0 / rt + dr  # as the planner counts: the buying price divided by the round trip, plus the floor
         think.append((t("Wanneer laden loont", "When charging pays", "Wann Laden sich lohnt"), t(f"later minstens {p.n(later, 1)} ct", f"later at least {p.n(later, 1)} ct", f"später mindestens {p.n(later, 1)} ct")
-                      + mut(t(f"Laden van het net loont als de prijs later minstens zoveel is (rendement {p.n(inst.get('rendement'), 1)} %, ondergrens {p.n(dr, 0)} ct na verliezen) tegenover de goedkoopste prijs van nu ({p.n(c0, 1)} ct).",
-                              f"Charging from the grid pays when the price later is at least that high (efficiency {p.n(inst.get('rendement'), 1)} %, floor {p.n(dr, 0)} ct after losses) compared with the cheapest price now ({p.n(c0, 1)} ct).",
-                              f"Laden aus dem Netz lohnt sich, wenn der Preis später mindestens so hoch ist (Wirkungsgrad {p.n(inst.get('rendement'), 1)} %, Untergrenze {p.n(dr, 0)} ct nach Verlusten) gegenüber dem günstigsten Preis jetzt ({p.n(c0, 1)} ct)."))))
+                      + mut(t(f"Laden van het net loont als de prijs later minstens zoveel is (rendement {p.n(inst.get('rendement'), 1)} %, minimaal voordeel {p.n(dr, 0)} ct na omzettingsverlies) tegenover de goedkoopste prijs van nu ({p.n(c0, 1)} ct).",
+                              f"Charging from the grid pays when the price later is at least that high (efficiency {p.n(inst.get('rendement'), 1)} %, minimum gain {p.n(dr, 0)} ct after conversion loss) compared with the cheapest price now ({p.n(c0, 1)} ct).",
+                              f"Laden aus dem Netz lohnt sich, wenn der Preis später mindestens so hoch ist (Wirkungsgrad {p.n(inst.get('rendement'), 1)} %, Mindestvorteil {p.n(dr, 0)} ct nach Umwandlungsverlust) gegenüber dem günstigsten Preis jetzt ({p.n(c0, 1)} ct)."))))
     # the price difference to discharge, learned like the other settings: now / advice (an orange dot from 2 ct), the same wording as the Advice window
     ps = _dct(_dct(plan.get("advies")).get("prijsverschil"))
     ctf = lambda x: p.n(x, 0 if float(_f(x) or 0).is_integer() else 1)  # noqa: E731  2 ct, 2.4 ct
@@ -887,6 +896,7 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
         vang["titels"] = {sid: kop for sid, kop, _h in sections}
     # ---- status per section: none = in order, "wr" = look (orange), "bad" = a fault (red); one plain sentence per section, the technical parts folded away
     status: dict[str, tuple[str, str]] = {}
+    rustig: dict[str, str] = {}  # a plain line in a section: to know, not a warning
 
     def _st(k: str, niveau: str, zin: str) -> None:
         status[k] = (niveau, zin)
@@ -895,9 +905,10 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
         if gp:
             _st("summary", "bad", t("Er is geen plan: " + str(gp.get("nl") or ""), "There is no plan: " + str(gp.get("en") or ""), "Es gibt keinen Plan: " + str(gp.get("de") or gp.get("en") or "")))
         else:
-            vergeleken = int(shadow.get("vergeleken") or 0)
-            if gaps > 0 and gaps / max(gaps + vergeleken, 1) > 0.10:
-                _st("summary", "wr", t(f"{gaps} kwartieren zonder volledige vergelijking (meer dan 10 %)", f"{gaps} quarters without a full comparison (more than 10 %)", f"{gaps} Viertelstunden ohne vollständigen Vergleich (mehr als 10 %)"))
+            if regel_niet:
+                rustig["summary"] = t(f"Vandaag {'telt' if een else 'tellen'} {n_niet} {'kwartier' if een else 'kwartieren'} niet mee in de vergelijking, bijvoorbeeld door een herstart van Home Assistant. Je hoeft niets te doen.",
+                                      f"Today, {n_niet} {'quarter-hour is' if een else 'quarter-hours are'} not included in the comparison, for example because Home Assistant restarted. You don't need to do anything.",
+                                      f"Heute {'zählt' if een else 'zählen'} {n_niet} {'Viertelstunde' if een else 'Viertelstunden'} nicht zum Vergleich, zum Beispiel wegen eines Neustarts von Home Assistant. Du musst nichts tun.")
         if zb and zb.get("actief") and not 0.7 <= float(zb.get("factor") or 1.0) <= 1.3:
             _st("zonbijstelling", "wr", t(f"De zon valt veel anders uit dan voorspeld (×{p.n(zb.get('factor'), 2)})", f"The sun is very different from the forecast (×{p.n(zb.get('factor'), 2)})", f"Die Sonne weicht stark von der Prognose ab (×{p.n(zb.get('factor'), 2)})"))
         if tp.get("sensor") and tp.get("blijvend"):
@@ -907,9 +918,16 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
         zeven = sorted(days, key=lambda x: x["d"])[-7:]
         if len(zeven) >= 3 and sum(float(x["total"]) for x in zeven) < 0:
             _st("days", "wr", t(f"De laatste {len(zeven)} dagen leverde Pro {p.eur(-sum(float(x['total']) for x in zeven), False)} minder op dan Nul op de Meter", f"In the last {len(zeven)} days Pro earned {p.eur(-sum(float(x['total']) for x in zeven), False)} less than Zero Grid", f"In den letzten {len(zeven)} Tagen brachte Pro {p.eur(-sum(float(x['total']) for x in zeven), False)} weniger als Null am Zähler"))
-        meet = [float(x["p50"]) for x in sorted((d for d in _lst(uitv.get("nom_dagen")) if isinstance(d, dict) and _f(d.get("p50")) is not None), key=lambda d: str(d.get("dag"))) ]
+        gemeten = sorted((d for d in _lst(uitv.get("nom_dagen")) if isinstance(d, dict) and _f(d.get("p50")) is not None), key=lambda d: str(d.get("dag")))
+        meet = [float(x["p50"]) for x in gemeten]
         if len(meet) >= 4 and meet[-1] < sum(meet[-8:-1]) / len(meet[-8:-1]) - 10.0:
-            _st("core", "wr", t(f"Nul op de Meter hield gisteren minder strak ({p.n(meet[-1], 0)} % binnen ±50 W)", f"Zero Grid held less tightly lately ({p.n(meet[-1], 0)} % within ±50 W)", f"Null am Zähler hielt zuletzt weniger genau ({p.n(meet[-1], 0)} % innerhalb ±50 W)"))
+            dag = str(gemeten[-1].get("dag"))  # the newest measured day: usually the running one
+            try:
+                geleden = (date.fromisoformat(today) - date.fromisoformat(dag)).days
+            except ValueError:
+                geleden = None
+            wanneer = {0: ("vandaag", "today", "heute"), 1: ("gisteren", "yesterday", "gestern")}.get(geleden, (f"op {p.d(dag)}", f"on {p.d(dag)}", f"am {p.d(dag)}"))
+            _st("core", "wr", t(f"Nul op de Meter hield {wanneer[0]} minder strak ({p.n(meet[-1], 0)} % binnen ±50 W)", f"Zero Grid held less tightly {wanneer[1]} ({p.n(meet[-1], 0)} % within ±50 W)", f"Null am Zähler hielt {wanneer[2]} weniger genau ({p.n(meet[-1], 0)} % innerhalb ±50 W)"))
         if units:
             kapot = [str(u.get("naam") or u.get("id") or "–") for u in units if u.get("soc") is None or u.get("vermogen_w") is None]
             if kapot:
@@ -981,6 +999,8 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], vang: dict[str, Any]
             regel = f'<p class="st ok">{escape(t(*ok))}</p>'
         else:
             regel = ""
+        if k in rustig:
+            regel += f'<p class="st">{escape(rustig[k])}</p>'
         return f'<h2 id="{k}">{h}</h2><div class="box">{regel}{explain(p, k)}{html}</div>'
 
     body_html = overzicht_html + "".join(_blok(*x) for x in hoofd)

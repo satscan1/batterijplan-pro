@@ -35,24 +35,27 @@ WOORDEN = frozenset("""
 actueel niet_actueel niet-actueel ontbreekt onbekend geen eigen ems berekend automatisch model batterij integratie pro
 groen oranje rood grijs ok aan uit
 geen_sensor geen_meting geen_prijzen contract_onvolledig geen_voorspelling niet_ingesteld geen_batterij niet_leesbaar niet_stuurbaar zelf_toegevoegd fase_onbekend geen_toestel
-sturen schaduw start laden_net laden_zon zelfverbruik verkopen stand_by nom ontladen vasthouden rust laden stop charge discharge terugleveren leeg vol auto_laadt
+sturen schaduw start op_pauze laden_net laden_zon zelfverbruik verkopen stand_by nom ontladen vasthouden rust laden stop charge discharge terugleveren leeg vol auto_laadt
 eerst_leeg ruimte slijtage doorgeschoven bewaarniveau fase_ontlasten zeer_goed uitstekend weinig
 afnamegrens auto_huis auto_onbekend auto_uit_batterij exportgrens geen_eenheid leverancier_nu geen_netmeting geen_plan niet_gestuurd piek_reserve proefstap regel_laden regel_ontladen regel_terugleveren regel_vasthouden
 soc_boven soc_onbekend soc_onder terugleverprijs_negatief vasthouden_zon verkoop_soc voorrang_geen zon_terug bewaard offline ontlast stroomuitval
 ander_stuurt ander_stuurt_vast stapel geen_besturing
-lerend afgesteld meten goed redelijk rustig zon wolken avond koken p1_1 p1_5 p1_10 p1_30 traag snel
+lerend afgesteld gemeten meten goed redelijk rustig zon wolken avond koken p1_1 p1_5 p1_10 p1_30 traag snel
 gezond overgeslagen geblokkeerd fout plan
 regulier wijziging
 geen_laadplan geen_waarde gefaald ontwerp te_warm uitval niet_gevonden
 laadt terug houdt te_klein wint_niets anders
+straks wacht bezig opnieuw morgen laden_verkeerd ontladen_verkeerd laden_niets ontladen_niets stopt_niet geweigerd
 """.split()) | frozenset(k for t in meldingen.NIET_GESTUURD.values() for k in t)
 ONDERDELEN = frozenset(("p1", "prijs", "zon", "batterij", "fase", "meldingen", "ems"))
 BRONNEN = frozenset(("net", "zon", "laadpaal", "huis", "laadsessie", "voorrang", "prijs", "zonvoorspelling", *(f"batterij_mt{i}" for i in range(1, MAX_BATTERIJEN + 1))))
-SOORTEN = frozenset(("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf", "fasetest", "volgt_niet", "onderhoud"))
+SOORTEN = frozenset(("commando", "blokkade", "modus", "vrijgave", "wacht", "instelling", "auto_batterij", "afwezig_achteraf", "fasetest", "volgt_niet", "onderhoud", "zelfcontrole", "vermogen"))
 # the fixed sentences Pro itself writes in the log of actions (whole, never a part of one)
-ACTIE_TEKSTEN = frozenset(("sturen gestart", "sturen gestopt", "sturen gestopt, niets geschreven", "weer vanzelf na 30 rustige minuten", "mag Pro weer sturen: ja", "mag Pro weer sturen: nee", "iets anders stuurt", "batterij weg", "batterij terug", "leverancier stuurt", "leverancier klaar", "batterij ongeldig", "batterij weer geldig",
+ACTIE_TEKSTEN = frozenset(("batterij deed niet wat gevraagd was", "sturen gestart", "sturen gestopt", "sturen gestopt, niets geschreven", "weer vanzelf na 30 rustige minuten", "mag Pro weer sturen: ja", "mag Pro weer sturen: nee", "iets anders stuurt", "batterij weg", "batterij terug", "leverancier stuurt", "leverancier klaar", "batterij ongeldig", "batterij weer geldig",
                            "laden kan niet", "ontladen kan niet", "levert meer dan gevraagd", "volgt Pro niet", "opdracht opnieuw geschreven", "auto uit thuisbatterij", "afwezig achteraf", "reserve vannacht", "fasetest gestart", "fasetest afgebroken", "geen uitslag",
-                           "fase 1 gevonden", "fase 2 gevonden", "fase 3 gevonden", "onderhoudslading: batterij loopt leeg", "onderhoudslading: batterij gaat vol", "onderhoudslading: klaar"))
+                           "fase 1 gevonden", "fase 2 gevonden", "fase 3 gevonden", "onderhoudslading: batterij loopt leeg", "onderhoudslading: batterij gaat vol", "onderhoudslading: klaar",
+                           "zelfcontrole gestart", "zelfcontrole afgebroken", "zelfcontrole goed", "zelfcontrole niet goed", "zelfcontrole zonder uitslag",
+                           "ingesteld vermogen gemeten", "ingesteld vermogen niet gemeten"))
 DIENSTEN = frozenset(("number.set_value", "select.select_option", "switch.turn_on", "switch.turn_off")) | frozenset(str(d) for p in profielen.PROFILES for d in p.diensten.values())
 STANDEN = frozenset(("enable", "disable", "stop", "charge", "discharge", "on", "off")) | frozenset(str(o) for p in profielen.PROFILES for o in p.opties.values())
 NIVEAUS = frozenset(("WARNING", "ERROR", "CRITICAL"))
@@ -184,6 +187,8 @@ def _batterij(u: dict[str, Any], grens: dict[str, Any], prof: dict[str, Any], w:
         "waarden_uit": {k: uit(v, WOORDEN) for k, v in _d(grens.get("bron")).items() if k in ("soc_min", "soc_max", "standby_w", "capaciteit_kwh", "max_laden_w", "max_ontladen_w", "rendement")},
         "rendement_pct": getal(_d(grens.get("rendement")).get("waarde"), 0, 100, 1), "temperatuur_c": getal(u.get("temp_c"), -40, 100, 1), "temperatuursensor": janee(u.get("temp_sensor")),
         "gestuurd": janee(u.get("gestuurd")), "niet_gestuurd_reden": uit(niet or (prof.get("reden_niet") if u.get("gestuurd") is False else None), WOORDEN), "actie": uit(u.get("actie"), WOORDEN), "reden": uit(opdracht.get("reden"), WOORDEN),
+        **({"zelfcontrole": {"stand": uit(z.get("stand"), WOORDEN), "uitkomst": uit(z.get("code") or None, WOORDEN),
+                             "gevraagd_gemeten_w": [[getal(x, -1e5, 1e5) for x in b[:2]] for b in _l(z.get("blokken"))[:5] if isinstance(b, list)]}} if (z := _d(prof.get("zelfcontrole"))) else {}),
     }
 
 

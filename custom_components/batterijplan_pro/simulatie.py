@@ -85,6 +85,8 @@ class _Sim:
                 ctl["ctl_work_mode"] = e("mode")
         elif sw == "werkmodus":
             ctl["ctl_work_mode"], ctl["ctl_limit_charge_w"], ctl["ctl_limit_discharge_w"] = e("mode"), e("limit_c"), e("limit_d")
+        elif p.diensten.get("stop") == profielen.KNOP:  # two actions and a button
+            ctl["ctl_work_mode"], ctl["ctl_stop"] = e("mode"), e("stop")
         for role, eid in ctl.items():
             if role in ("ctl_work_mode", "ctl_direction", "ctl_action"):
                 self.attrs[eid] = {"options": opts}
@@ -100,7 +102,8 @@ def _make_ext(p: profielen.Profile, ctl: dict[str, str], sw: str, sid: str) -> A
         from . import battery
     except ImportError:  # pragma: no cover
         import battery  # type: ignore[no-redef]
-    return battery.UnitExt(profiel=p.key, soort=p.soort, schrijfwijze=sw, ctl=ctl, opties=dict(p.opties), diensten=dict(p.diensten),
+    soort = profielen.KIND_READONLY if sw == "ocean" else p.soort  # the write sequence of a PowerOcean is not imitated here: shown as read only
+    return battery.UnitExt(profiel=p.key, soort=soort, schrijfwijze=sw, ctl=ctl, opties=dict(p.opties), diensten=dict(p.diensten),
                            teken_instelpunt=p.teken_instelpunt or (profielen.SIGN_CHARGE_PLUS if sw == "instelpunt" else None), eenheid_besturing_w=p.eenheid_besturing_w, leverancier=p.leverancier,
                            extra={"device_id": f"{PREFIX}{sid}"})
 

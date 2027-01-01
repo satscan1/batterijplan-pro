@@ -6,7 +6,9 @@ entities anywhere in Pro.
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
+import math
 import re
 import time
 from datetime import date, datetime, timezone
@@ -27,21 +29,24 @@ from homeassistant.util import dt as dt_util
 from datetime import timedelta
 
 from .const import (CONF_WEAR_MELD,
+    CONF_BONUS_YEAR, CONF_FEED_START_KWH,
     AANZETTEN_WACHT_S, CONF_AWAY_FROM, CONF_AWAY_TO,
     CONF_OWN_BUY, CONF_OWN_SELL, CONF_FIRST_DONE as C_FIRST_DONE, CONF_LAYOUT as C_LAYOUT,
     CENTRAL_PRICE_SENSOR, CONF_ENERGY_TAX,
     SPREAD_LEARNING, CONF_SUPPLIER, CONF_EMS_AANSLUITEN, CONF_EMS_GEVRAAGD, CONF_PRICE_SENSOR, CONF_SENSOR_EV, CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, CARD_VERSIONS_KEY, DEFAULTS, DOMAIN,
     CONF_STEER_MODE, PROFILE_ENTITY_2X, SOLCAST_FALLBACK, STEER_ACTIVE,
-    STEER_SHADOW, STEER_UNIT_KEYS, STORAGE_VERSION, UNIT_KEYS, CONFIRM_UNIT_KEYS, VERSION, effective_country, unit_opt, units_present, CONF_VOORZICHTIG, VOORZICHTIG_W,
+    STEER_SHADOW, STEER_UNIT_KEYS, PAUSE_UNIT_KEYS, STORAGE_VERSION, UNIT_KEYS, CONFIRM_UNIT_KEYS, VERSION, effective_country, unit_opt, units_present, CONF_VOORZICHTIG, VOORZICHTIG_W,
 )
 
 ECHO_S = 60.0  # after Pro stepped back: a late report (no user, no automation) of a value Pro itself wrote is no command of someone else
 NUL_NA_WEG_S = 60.0  # a battery with a take-over flag but none to read: this long after its return a set point of 0 is still its own
 UITGESTELD_S = 2.0  # a change on a battery with such a flag is judged this much later at the earliest: the flag of the same reading is in by then
+ZELF_TERUG_S = 30.0  # between two tries to hand a battery back after its check
 BACK_GRACE_S = 60.0  # after a battery is back: for this long the values it restores itself are no conflict
-from .engine import Engine
-from . import celtemp, profiel_delen, profiel_tabel, actuator, aansturing, afwezig, ander, apparaten, backup, batteries, battery, capacity, contract, ems_delen, ems_deler, ems_koppeling, ems_poort, fasegrens, fasetest, forecast, pricefetch, prices, pricesrc, suite, takeover
-from . import ems_status, geschiedenis, herstel, installatiecheck, lab, meldgegevens, meldingen, nomhist, nomleer, nomopslag, nomregeling, offgrid, opslag, overgenomen, profielen, pushmelding, simulatie, terugprijs, vraag, weet
+from .engine import Engine, _f
+from . import celtemp, profiel_delen, profiel_tabel, actuator, aansturing, afwezig, ander, apparaten, backup, batteries, battery, capacity, contract, eigengrens, ems_delen, ems_deler, ems_koppeling, ems_poort, fasegrens, fasetest, feedin, forecast, pricefetch, prices, pricesrc, suite, takeover, zelfcontrole
+from . import ems_status, geschiedenis, herstel, installatiecheck, lab, meldgegevens, meldingen, nomhist, nomleer, nomopslag, nomregeling, offgrid, opslag, overgenomen, pauze, profielen, pushmelding, simulatie, terugprijs, vraag, weet
+from . import profielvraag
 from . import sources as shared_source
 from . import leveranciers, tijd
 from . import settings as pro_settings
@@ -124,6 +129,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._vstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.prijsverschil")
         self._ystore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.kostprijs")  # what the content of each battery cost
         self._kstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.teruglevering")  # the kWh fed in per day (limits in kWh of the contract model)
+        self._lstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.lopend")  # the running quarter, for after a restart
         self._bstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.backup")  # no entry id in the name: the back-up is still there when Pro is removed and added again
         self.backup_meta: dict[str, Any] = {}  # what the sensor shows about the latest back-up
         self._backup_items: dict[str, Any] | None = None  # the settings in it, for the question before Restore (what would change)
@@ -159,6 +165,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._dstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.apparaten")
         self.mld = meldingen.Meldingen()  # messages to the mobile app: the choices of the user and what was told; Pro's own storage
         self._mstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.meldingen")
+        self.pauze_boek: dict[str, dict[str, Any]] = {}  # the batteries on pause: since when, and what Pro knows of them (see pauze.py); Pro's own storage
+        self._pzstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.pauze")
         self._hstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.nomhist")  # hour history NOM quality (7 days, 1x/hour)
         self._demping = meldingen.Demping()
         self._meld_info: dict[str, dict[str, Any]] = {}  # per problem: what was known about it the last time it was seen (for the words of the message that it is over)
@@ -181,6 +189,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._herkenbaar: dict[str, dict[str, Any]] = {}  # a device the user added -> the same battery as Pro finds it itself, when that way can be steered (``_zoek_herkenbaar``)
         self._bf_at = 0.0
         self._ac: dict[str, str] = {}  # power entity of a battery -> its sensor at the grid side
+        self._pv: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}  # entity of a battery -> its own solar inputs
+        self._verbinding: dict[str, str] = {}  # entity of a battery -> the sensor with the quality of its connection
         self._bf_log: Any = None
         self._missing: list[str] = []
         self._confirm_migrated = False
@@ -214,6 +224,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._hbstore: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.herstel")
         self._ander_zaai = False  # the first run with this memory for an installation that was steering: what the batteries stand on now is Pro's own
         self._away: dict[str, float] = {}  # unit key -> when it dropped out (a battery that is away for a moment, e.g. an ESPHome update: Pro waits, it does not stop)
+        self._zelf_terug_t: dict[str, float] = {}  # unit key -> when Pro last tried to hand it back after its check
         self._back_until: dict[str, float] = {}  # unit key -> until when the values a returning battery restores are no conflict
         self._vlag: dict[str, overgenomen.Vlag] = {}  # unit key -> the flag of a battery that says another party steers it (overgenomen.py)
         self._uitgesteld: dict[str, tuple[float, str, str, Any]] = {}  # entity -> (when, unit, value before, context): a change on such a battery, judged after its flag has been read
@@ -313,8 +324,49 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.note_settings()
         if self.engine is not None:
             self.engine.pro = self.settings
+            self._pauze_bij()
         self._push()
         self.request_recalculate()
+
+    def _pauze_bij(self) -> None:
+        """Keep what Pro stores of the paused batteries in step with the switches: since when, and what is needed to show them while they are away."""
+        eng = self.engine
+        if eng is None:
+            return
+        units = {u.key: u for u in getattr(eng.adapter, "units", ())}
+        changed = False
+        for key, opt in PAUSE_UNIT_KEYS.items():
+            if not self.settings.get(opt):
+                changed = self.pauze_boek.pop(key, None) is not None or changed
+            elif key in units and key not in self.pauze_boek:
+                u = units[key]
+                self.pauze_boek[key] = {"sinds": int(time.time()), "device_id": u.device_id, "naam": u.name, "spec": pauze.bewaar(u)}
+                self._pauze_stil(key)
+                changed = True
+        if changed:
+            self._pzstore.async_delay_save(lambda: {"batterijen": self.pauze_boek}, 1)
+
+    def _pauze_stil(self, key: str) -> None:
+        """A battery goes on pause: what was wrong with it is not told as "it works again", and nothing of it stays open."""
+        for k in [k for k in self._demping.told if k.endswith(f":{key}") or k == "geen_sturing"]:
+            self._demping.told.discard(k)
+            self._demping.last.pop(k, None)
+        for d in (self._away, self._sturing_fail, self._een_niet, self._back_until):
+            d.pop(key, None)
+        self._meld_save()
+
+    def _pauze_view(self, eng: Any) -> list[dict[str, Any]]:
+        """The paused batteries for the screens and the report. ``vast``: Pro still holds a value on it and gives it back as soon as it can."""
+        rows = {u.key: u for u in (eng.reading_alle.units if eng.reading_alle is not None else [])}
+        out = []
+        for u in getattr(eng.adapter, "units", ()):
+            if u.key not in eng.pauze:
+                continue
+            rd = rows.get(u.key)
+            bereikbaar = self._state(u.soc) not in (None, "unavailable", "unknown", "")
+            out.append({"id": u.key, "naam": u.name, "sinds": (self.pauze_boek.get(u.key) or {}).get("sinds"), "capaciteit_kwh": round(u.nominal if not rd else rd.nominal, 2),
+                        "soc": None if rd is None else rd.soc, "vermogen_w": None if rd is None else rd.power_w, "bereikbaar": bereikbaar, "vast": u.key in set(self.herstel.saved) | self._written_units})
+        return out
 
     def note_settings(self, fallback: str = "onbekend") -> None:
         """Every change of the contract or a rule as a row in the action log: old, new, time and who (noted by the writer; else ``fallback``).
@@ -676,24 +728,33 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         eng.opnieuw = self._poging(eng, now)
         if self._steering:
             eng.opnieuw |= self._weer - set(self._away)  # just back from the other party
+        eng.zelf_weg = set(self._away)
         _intent, cmds = eng.control_step(now, self._steering)
         if eng.maint_vies:
             eng.maint_vies = False
             self._save_now()  # the step of the maintenance round: a restart in the middle goes on from there
+        if eng.zelf.vies or eng.eigengrens.vies:
+            eng.zelf.vies = eng.eigengrens.vies = False
+            self._save_now()  # the result of a check
         away = set(self._away) if self._steering else set()
         cmds = [c for c in cmds if c.unit not in eng.wacht]  # another party has this battery: nothing is written to it
         cmds = [c for c in cmds if c.unit not in away  # a battery that is away gets nothing written (it is not there; it is written again as soon as it is back) ...
                 or (c.unit in eng.uit and self._state(c.entity_id) not in (None, "unavailable", "unknown"))]  # ... except (29-11-2026) the stop of a battery that is left out and whose controls still answer
+        if self._steering and cmds and self._pending:  # each command of an Indevolt switches its mode by itself: while it is not clear who changed that mode, no new charge or discharge (a stop may)
+            wacht = {k for k, x in eng.exts().items() if profielen.stopknop(x) and x.ctl.get("ctl_work_mode") in self._pending}
+            cmds = [c for c in cmds if c.unit not in wacht or c.domain == "button"]
         if self._steering and cmds:
             ctx = Context()
             self._own(ctx.id)
             had = {c.entity_id: self._intended.get(c.entity_id) for c in cmds}
             for c in cmds:  # what Pro expects to find afterwards: a different value from someone else is a conflict
                 value = c.data.get("value", c.data.get("option", {"turn_on": "on", "turn_off": "off"}.get(c.service)))
+                if c.domain == "button":
+                    continue  # the state of a button is a moment, not a value to keep an eye on
                 self._intended[c.entity_id] = value
                 self._echoes.wrote(time.time(), c.entity_id, value, self._state(c.entity_id) if had[c.entity_id] is None else None)
             self._richting_volgt(eng, cmds)
-            if self.herstel.capture({c.unit for c in cmds if c.unit}, eng.control_map(), eng.exts(), self._state, self._attrs, self.ander.eigen, self.ander.geerfd):
+            if self.herstel.capture({c.unit for c in cmds if c.unit}, eng.control_map(), eng.exts(), self._state, self._attrs, self.ander.eigen, self.ander.geerfd) or self.herstel.proef_nieuw():
                 await self._hbstore.async_save(self.herstel.to_dict())  # before the first write: a crash right after it still has what the user had
             self._own_actions(eng, cmds)
             sent: list[Any] = []
@@ -701,7 +762,10 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             eng.vraag_noteren(gevraagd, now)
             n_sent = await actuator.async_send(self.hass, cmds, self._allowed_control(), steering=True, context=ctx, done=sent)
             self._note_failed(cmds, sent, now)
+            if eng.zelf.unit in gevraagd:
+                eng.zelf.verzonden(eng.zelf.unit, all(c in sent for c in cmds if c.unit == eng.zelf.unit), now)
             self._note_standen(sent, had, now)
+            self._stand_volgt(eng, sent)
             for key in gevraagd - {c.unit for c in sent}:
                 if eng.nr.tempos.get(key) is not None:
                     eng.nr.vraag_terug(key)
@@ -746,16 +810,18 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _sturing_view(self, eng: Engine) -> dict[str, Any]:
         """(21-12-2026) How many of Pro's batteries are steered now, and for each one that is not, why (code, see ``aansturing.not_steered_reason``). Shown only: the knoppenbalk, the report and the message "geen_sturing"."""
-        units = list(getattr(eng.adapter, "units", ()))
+        units = [u for u in getattr(eng.adapter, "units", ()) if u.key not in eng.pauze]  # a paused battery is no battery that "is not steered"
         niet: list[dict[str, Any]] = []
         for u in units:
             if self._steered_unit(u.key):
                 if u.key in eng.wacht:
                     niet.append({"id": u.key, "naam": str(getattr(u, "name", "") or u.key), "reden": "leverancier_nu"})
+                elif eng.zelf_nodig(u.key):  # Pro checks this battery first, or the check was not good: not steered yet
+                    niet.append({"id": u.key, "naam": str(getattr(u, "name", "") or u.key), "reden": "zelfcontrole_fout" if (eng.zelf_view(u.key) or {}).get("stand") == "fout" else "zelfcontrole"})
                 continue
             opt = STEER_UNIT_KEYS.get(u.key)
             code = aansturing.not_steered_reason(u, switch_on=bool(self.settings.get(opt, True)) if opt else True, confirmed=eng.confirmed(u.key),
-                                                 off=self._besturing_uit(u.device_id) if getattr(u, "device_id", "") else None, dubbel=eng.dubbel_van(u.key) is not None) or "onbekend"
+                                                 off=self._besturing_uit(u.device_id) if getattr(u, "device_id", "") else None, dubbel=eng.dubbel_van(u.key) is not None, alleen=eng.niet_alleen(u.key)) or "onbekend"
             niet.append({"id": u.key, "naam": str(getattr(u, "name", "") or u.key), "reden": code})
         return {"totaal": len(units), "gestuurd": len(units) - len(niet), "niet": niet}
 
@@ -798,6 +864,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             why = f"niet geschreven naar {', '.join(sorted(others))}: daar stuurt iets anders" if others else ""
             self._log_note(lambda: (eng.actions.add(time.time(), "vrijgave", "sturen gestopt" if self._commanded else "sturen gestopt, niets geschreven", why=why), eng.actions.forget_values()))
         if eng is not None:
+            others -= self._zelf_eigen(eng, others)
+            eng.zelf.los(others)
             self.herstel.drop(others)  # the other controller owns that unit now: what was kept is not written over its values
             units = (self._written_units | set(self.herstel.saved)) - others
             if self._mode_saved != STEER_SHADOW:  # not the user's own choice: nothing is written to a battery another party has now, also not what was kept
@@ -817,6 +885,12 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._echoes.clear()
         self._pending.clear()
 
+    def _zelf_eigen(self, eng: Engine, others: set[str]) -> set[str]:
+        """Something else changed a battery that Pro is checking, but only a power: the order to charge or discharge is still Pro's own, so Pro stops it and hands the battery back."""
+        wat = self.ander.wat or {}
+        rol = {e: r for r, e in (eng.terug_map().get(wat.get("eenheid") or "") or {}).items() if e}.get(wat.get("entiteit"))
+        return {k for k in others if k in eng.zelf.open and k == wat.get("eenheid") and rol in {"charge_w", "discharge_w", "ctl_charge_w", "ctl_discharge_w", "ctl_power_w"}}
+
     async def _give_back(self, eng: Engine, units: set[str], reset: bool = True) -> None:
         """Hand ``units`` back: what the user had before Pro's first write (``herstel``), else only the stop of Pro's own command. What could not be written stays kept."""
         control = eng.terug_map()
@@ -835,17 +909,23 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._put_back[c.entity_id] = c.data.get("value", c.data.get("option"))
             await actuator.async_send(self.hass, cmds, {e for ctl in control.values() for e in ctl.values() if e}, steering=False, release=True, context=ctx, done=sent)
             for c in sent:
+                if c.unit in eng.memos:
+                    eng.memos[c.unit].po.clear()  # handed back: a sequence starts at the beginning again
+            for c in sent:
                 taal = self._taal(eng, c.unit)
                 if c.why.endswith("restore") and (taal["woord"](c.data.get("option")) if taal else str(c.data.get("option")).lower()) in ander.WORKING:
                     self.ander.eigen[c.unit] = None  # a forced action the user had is back: not Pro's
             self._own_actions(eng, [c for c in sent if not c.why.endswith("restore")])  # what was put back is the user's, not a command of Pro
         self.herstel.done(units, cmds, sent, self._state)
+        for u in {u for u in units & eng.zelf.open if all(c in sent for c in cmds if c.unit == u)}:  # what Pro did for its check is gone
+            eng.zelf.los([u])
+            eng.memos.pop(u, None)
         self._written_units -= units
         await self._hbstore.async_save(self.herstel.to_dict())
 
     async def _give_back_pending(self, eng: Engine) -> None:
         """A battery that is switched to "do not steer", and, while the choice is Shadow, whatever is still kept (after a crash or a battery that was away): handed back now."""
-        units = {k for k in set(self.herstel.saved) | self._written_units if (k in STEER_UNIT_KEYS and not self.settings.get(STEER_UNIT_KEYS[k], True)) or eng.geblokkeerd(k)}  # and one that is held back since
+        units = {k for k in set(self.herstel.saved) | self._written_units if (k in STEER_UNIT_KEYS and not self.settings.get(STEER_UNIT_KEYS[k], True)) or eng.geblokkeerd(k) or eng.vrij_te_geven(k) or eng.wijkt(k)}  # and one that is held back since
         if not self._steering and self._mode_saved == STEER_SHADOW:
             units |= set(self.herstel.saved)
         if self._steering:
@@ -855,6 +935,11 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             units |= nu
             self._later_terug -= nu
         control = eng.terug_map()
+        for u in [u for u in eng.zelf.open if eng.zelf_terug(u) and u in control and u not in eng.wacht and time.time() - self._zelf_terug_t.get(u, 0.0) >= ZELF_TERUG_S]:  # a check that is over, also after a crash
+            if any(self._state(e) not in (None, "unavailable", "unknown") for e in self._unit_entities(eng).get(u, [])):
+                self._zelf_terug_t[u] = time.time()
+                self._written_units.add(u)
+                units.add(u)
         units = {u for u in units & set(control) if u in self._written_units or any(self._state(e) not in (None, "unavailable", "unknown") for e in self.herstel.saved.get(u, {}))}
         if not units:
             return
@@ -989,6 +1074,13 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             stand, punt = ext.ctl.get("ctl_work_mode"), ext.ctl.get("ctl_setpoint_w")
             if stand and profielen.eigenschap(ext, "stand_nodig") and any(c.entity_id == punt for c in cmds) and stand not in self._intended \
                     and self._state(stand) == aansturing.pick_option(ext, "sturen", list((self._attrs(stand) or {}).get("options") or [])):
+                self._intended[stand] = self._state(stand)
+
+    def _stand_volgt(self, eng: Engine, sent: list[Any]) -> None:
+        """Indevolt: the command of Pro switches the mode by itself. Once the battery shows that mode, someone else who changes it is seen, and Pro steps out."""
+        for key, ext in eng.exts().items():
+            stand = ext.ctl.get("ctl_work_mode")
+            if stand and profielen.stopknop(ext) and any(c.unit == key for c in sent) and self._state(stand) == aansturing.pick_option(ext, "sturen", list((self._attrs(stand) or {}).get("options") or [])):
                 self._intended[stand] = self._state(stand)
 
     def _nul_vanzelf(self, eng: Engine, unit: str | None, eid: str, waarde: Any, context: Any) -> bool:
@@ -1159,6 +1251,16 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return []
         return await self._take_away(api, str(f.naam or ""), ook_sturend=True)
 
+    def _zelf_opnieuw(self, dev: str) -> list[str]:
+        eng = self.engine
+        u = next((u for u in getattr(getattr(eng, "adapter", None), "units", ()) if dev and u.device_id == dev), None)
+        if u is None or eng.zelf_view(u.key) is None or eng.zelf.unit == u.key:
+            return ["apparaat"]
+        eng.zelf.opnieuw(u.key)
+        self._save_now(urgent=True)
+        self._push()
+        return []
+
     async def _laat_herkennen(self, dev: str) -> list[str]:
         """Only after the button and the question (administrators): the device the user added goes and Pro finds that battery itself, in the same place. Its settings, its own maxima and what Pro
         learned of it stay. The permission to steer does not: the user gives it again for the battery Pro found. Nothing is written to a battery."""
@@ -1254,6 +1356,15 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif action == "versie":
             problems = b.set_versie(str(data.get("apparaat") or ""), str(data.get("versie") or ""))
             reload_needed = False
+        elif action == "controle_opnieuw":  # "Opnieuw proberen": the check of this battery starts again as soon as it can
+            return self._zelf_opnieuw(str(data.get("apparaat") or ""))
+        elif action in ("profiel_later", "profiel_nooit"):  # the answer to "share the profile of your battery"
+            wat = str(data.get("soort") or "")[:100]
+            if wat.startswith(("geen:", "weinig:")):
+                b.vragen[wat] = {"nooit": True} if action == "profiel_nooit" or b.vragen.get(wat, {}).get("nooit") else {"tot": time.time() + profielvraag.LATER_S}
+                reload_needed = False
+            else:
+                problems = ["soort"]
         elif action == "simulatie":
             problems = b.set_simulatie(data.get("aan"), data.get("lijst"), data.get("scenario"))
             reload_needed = False
@@ -1367,7 +1478,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for unit in eng.wacht:  # another party has it: nothing is wrong with it
             for soort in ("sturing", "volgt_niet"):
                 out.get(unit, {}).pop(soort, None)
-        return {u: v for u, v in out.items() if v}
+        return {u: v for u, v in out.items() if v and u not in eng.pauze}
 
     def _geen_sturing(self, eng: Engine, now: float) -> dict[str, Any] | None:
         """(always, whatever the reason) Steer is chosen and Pro steers no battery at all: the reason, or None. Not when another message says it already: the grid meter that is gone, a battery
@@ -1375,6 +1486,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         v = self.ander.vraag
         if self._mode_saved != STEER_ACTIVE or eng.uitval_nu or (self.ander.conflict is not None and v is not None and v.stand in ("open", "nee")):
             return None
+        if eng.alles_op_pauze():
+            return None  # the user's own choice: nothing is wrong
         st = self._sturing_view(eng)
         if self._start_pending():
             return {"waarom": "start"}
@@ -1386,7 +1499,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if st["totaal"] == 0:
             return {"waarom": "geen_batterij"}
         if st["gestuurd"] == 0:
-            return None if self._away or eng.wacht else {"niet": st["niet"]}
+            return None if self._away or eng.wacht or any(x["reden"] == "zelfcontrole" for x in st["niet"]) else {"niet": st["niet"]}  # nothing is wrong while Pro checks a battery
         it = eng.intent
         if it is not None and "geen_netmeting" in it.reasons and not eng.sources.has("net") and all(u.action == "stop" for u in it.units):
             return {"waarom": "geen_netmeter"}
@@ -1607,9 +1720,9 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return self._bf
         try:
             reg, devs = er.async_get(self.hass), dr.async_get(self.hass)
-            ents = [{"entity_id": e.entity_id, "device_id": e.device_id, "platform": e.platform, "translation_key": getattr(e, "translation_key", None), "unique_id": getattr(e, "unique_id", None),
+            ents = [{"entity_id": e.entity_id, "device_id": e.device_id, "platform": e.platform, "translation_key": getattr(e, "translation_key", None), "unique_id": getattr(e, "unique_id", None), "config_entry_id": getattr(e, "config_entry_id", None),
                      "original_name": getattr(e, "original_name", None), "options": (getattr(e, "capabilities", None) or {}).get("options")} for e in reg.entities.values()
-                    if e.domain in ("sensor", "number", "select", "switch") and not getattr(e, "disabled_by", None)  # entities without a device too: a package of template entities has none
+                    if e.domain in ("sensor", "number", "select", "switch", "button") and not getattr(e, "disabled_by", None)  # entities without a device too: a package of template entities has none
                     and (self.ems_aan or e.platform not in ems_koppeling.APPS)]  # not connected to the EMS: nothing of another app is looked at
             info = {}
             for d in {e["device_id"] for e in ents if e["device_id"]}:
@@ -1627,6 +1740,10 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             overgenomen.koppel(auto, vlaggen)
             self._marstek_onthouden(auto, ents)
             self._ac = batteries.ac_sensoren(ents)
+            self._pv, self._verbinding = batteries.pv_sensoren(ents), batteries.verbinding_sensoren(ents)
+            lees = getattr(getattr(self.hass, "config_entries", None), "async_get_entry", None)
+            if lees is not None:
+                batteries.model_keuze([*auto, *own], ents, lambda i: (getattr(lees(i), "data", None) or {}).get("device_version"))
             taken = {f.entities.get(r) for f in own for r in ("soc", "power")} - {None}  # what the user added wins over a newer way of finding the same battery
             vrij = [f for f in auto if not f.nieuw or not taken & {f.entities.get("soc"), f.entities.get("power")}]
             per_dev, plaats = {f.device_id: f for f in vrij}, {a for _n, a in self.book.plek if a}  # a battery Pro recognised in the place of a device the user added keeps that place
@@ -1652,6 +1769,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._keur(self._bf, [], {})
             eigen = {f.device_id: f for f in self._bf}
             self._bf_rij = [None if isinstance(x, tuple) else eigen[f"eigen:{x}"] for x in self.book.rij() if isinstance(x, tuple) or f"eigen:{x}" in eigen]
+        self._bf_rij = pauze.plaatsen(self._bf_rij, self.pauze_boek, UNIT_KEYS)  # a paused battery keeps its key, also when it is not there
         self._bf_at = now
         return self._bf
 
@@ -1678,7 +1796,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return f.merk != "marstek" and aansturing.kan_schrijven(battery.spec_from_found("MT1", f, None, self.book.overrides(f.device_id)).ext)
 
         for f in found:
-            f.alleen_lezen = self._alleen_lezen(f)
+            f.alleen_lezen = self._alleen_lezen(f) and not batteries.powerocean_mag(f, (info.get(f.device_id) or {}).get("serial"))
         batteries.keur(found, {e["entity_id"]: e for e in ents}, teken, lambda f: self.book.richting_ok(f.device_id), info, vermogen, stuurt)
 
     def _alleen_lezen(self, f: batteries.Found) -> bool:
@@ -1776,6 +1894,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass.async_create_task(self.hass.config_entries.async_reload(self.config_entry.entry_id))
         missing = []
         for u in units:
+            if self.settings.get(PAUSE_UNIT_KEYS.get(u.key, "")):
+                continue
             try:
                 if 0 <= float(self._state(u.soc)) <= 100:
                     continue
@@ -1801,7 +1921,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _bronnen_data(self, eng: Any) -> dict[str, Any]:
         """The attributes of the sources sensor: the sources, what Pro found, the messages, the EMS and (1.1.2) the check of the installation."""
-        view = {**eng.bronnen_view(), "gevonden": self.found_view(), "meldingen": self.meldingen_view(), "ems": self.ems_view()}
+        view = {**eng.bronnen_view(), "gevonden": self.found_view(), "meldingen": self.meldingen_view(), "ems": self.ems_view(), "pauze": self._pauze_view(eng)}
         try:
             view["check"] = self.check_view(eng, view)
         except Exception:  # noqa: BLE001 - the check only shows: a fault in it never stops Pro
@@ -1820,9 +1940,12 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         bats = []
         for u in getattr(eng.adapter, "units", ()):
             rd, row = readings.get(u.key), rows.get(u.key, {})
+            if u.key in eng.pauze:
+                bats.append({"naam": u.name, "apparaat": row.get("apparaat") or "", "pauze": (self.pauze_boek.get(u.key) or {}).get("sinds") or True})
+                continue
             bats.append({"naam": u.name, "apparaat": row.get("apparaat") or "", "lezen": rd is not None and rd.soc is not None and rd.power_w is not None,
                          "sturen": bool(row.get("kan_sturen")) if row else bool(u.ctl_mode and u.ctl_action and u.ctl_charge_w and u.ctl_discharge_w),
-                         "aanzetten": bool(row.get("aanzetten")), "bezig": bool(row.get("aanzetten_bezig")), "herken": "" if row.get("reden_niet") == "stuurgetal_dubbel" else row.get("herken") or "", "fase": eng.fase.herkomst(u.key)[0] is not None if fase_nodig else None})
+                         "aanzetten": bool(row.get("aanzetten")), "bezig": bool(row.get("aanzetten_bezig")), "herken": "" if row.get("reden_niet") == "stuurgetal_dubbel" else row.get("herken") or "", "zelf": (eng.zelf_view(u.key) or {}).get("stand") or "", "fase": eng.fase.herkomst(u.key)[0] is not None if fase_nodig else None})
         return installatiecheck.controle(net=net, prijzen=eng.plan_meta.get("reden") != "geen prijzen", zon=bool(eng.pv_kw_ruw), zon_meter=any(r.get("soort") == "zon" for r in view.get("bronnen", [])),
                                          prijs_mist=bool(ems_koppeling.prijs_ontbreekt(m.contract, eng.basis_van_bron(m), m.storage_fee, m.energy_tax, m.vat, m.price_fixed, m.price_day, m.price_night)),
                                          batterijen=bats, meldingen=bool(self.mld.toestellen), ems_aan=bool(self.ems_aan))
@@ -1975,6 +2098,9 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 prof = profielen.with_overrides(prof, soort=weg_.soort, schrijfwijze=weg_.schrijfwijze, gecontroleerd=False)
             row: dict[str, Any] = {"apparaat": f.device_id, "naam": f.naam, "profiel_info": prof.as_dict() if prof is not None else None, "herkend": herkend, "merk_label": "" if f.merk == "onbekend" else f.merk_label}
             wegen[f.device_id] = self._marstek_weg(f)
+            sensor = next((self._verbinding[x] for x in (f.entities.get("power"), f.entities.get("soc"), getattr(u, "power", None)) if x in self._verbinding), "")
+            if sensor and (stand := batteries.verbinding(self._state(sensor))):
+                row["verbinding"] = stand  # shown only: nothing in the control or the messages reads it
             if wegen[f.device_id] == "api":
                 row["via_api"] = True  # the screens advise against it; how Pro reads and steers it does not change
             if batteries.versie_vragen(f, self.book.versie.get(f.device_id, "")):
@@ -1985,6 +2111,10 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if u is not None:
                 row["unit"] = u.key
                 row["handmatig"] = not u.gevonden
+                if (zc := self.engine.zelf_view(u.key)) is not None:
+                    row["zelfcontrole"] = zc  # what the check of a battery of a new make says
+                if gm := self.engine.gemeten_view(u.key):
+                    row["gemeten"] = {k_: round(v_) for k_, v_ in gm.items()}  # the power that is set in the battery, as Pro measured it
                 row["bevestigd"] = self.engine.confirmed(u.key)  # (the screens: known without a reading of the battery too)
                 row["stuurschakelaar"] = f"switch.{DOMAIN}_{STEER_UNIT_KEYS[u.key]}" if u.key in STEER_UNIT_KEYS else ""  # a unit is steered only when its own switch is on too
                 if u.key in UNIT_KEYS:  # "vul in": the numbers of this unit's own settings (0 = automatic), the same ones as in the settings per battery
@@ -2004,6 +2134,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     row["vermogen_teken"] = "-laden" if u.power_sign < 0 else "+laden"
             if u is not None and (ander_ := self.engine.dubbel_van(u.key)) is not None and row.get("kan_sturen"):  # on the same control as another battery: Pro steers that one
                 row.update({"kan_sturen": False, "reden_niet": "stuurgetal_dubbel", "dubbel_met": self._unit_namen(self.engine).get(ander_, ander_)})
+            if u is not None and row.get("kan_sturen") and self.engine.niet_alleen(u.key):
+                row.update({"kan_sturen": False, "reden_niet": "niet_alleen"})
             if row.get("tempo") and not row.get("kan_sturen"):
                 row["tempo"]["elke_s"] = None  # Pro cannot steer it: no pace to show
             if row.get("reden_niet") == "instelpunt_ontbreekt" and f.via and f.profiel == profielen.HUB_KEY:
@@ -2048,10 +2180,15 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         row["voorstel"] = {**voorstel, "entiteiten": {**{r: str(e) for r, e in f.entities.items() if e and r in ("soc", "power")}, **voorstel["entiteiten"]}, "merk": _short(dev.get("manufacturer")), "model": _short(dev.get("model"))}  # no name of the user: the proposal holds entity ids that stay on this screen; "soc" and "power" are what Pro found
                 except Exception:  # noqa: BLE001 - what is added to the message and the proposal may never break the sensor
                     _LOGGER.debug("Batterijplan Pro: the entities of a device could not be read", exc_info=True)
+            try:
+                if (v_ := self._profiel_vraag(f, prof, u)) is not None:
+                    row["profielvraag"] = v_
+            except Exception:  # noqa: BLE001 - the question may never break the sensor
+                _LOGGER.debug("Batterijplan Pro: the question about the profile could not be made", exc_info=True)
             read = next((x for x in getattr(getattr(self.engine, "reading", None), "units", ()) if u is not None and x.key == u.key), None)
             if read is not None:  # (13-12-2026) what Pro really reads from the integration (or takes from the model), for the screen
                 row["waarden"] = {k_: round(v_, 3) if k_ == "capacity_kwh" else round(v_) for k_, b_, v_ in (("capacity_kwh", "capaciteit_kwh", read.nominal_kwh), ("max_charge_w", "max_laden_w", read.max_charge_w), ("max_discharge_w", "max_ontladen_w", read.max_discharge_w))
-                                  if read.bron.get(b_) in ("batterij", "model", "ems")}
+                                  if read.bron.get(b_) in ("batterij", "model", "ems", "gemeten")}
             per.append(row)
         self._dubbel_vragen(per, wegen)
         sim = self.book.sim
@@ -2146,6 +2283,59 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         from homeassistant import const as ha_const
 
         return profielen.share_details(roles, device, str(getattr(ha_const, "__version__", "")))
+
+    def _eigen_woorden(self, device_ids: list[str]) -> frozenset[str]:
+        """The words of every name the user gave: home, areas, people and the names of the devices and their entities. None of them goes into the message."""
+        names: list[Any] = [getattr(self.hass.config, "location_name", "")]
+        for device_id in device_ids:
+            d = dr.async_get(self.hass).async_get(device_id)
+            names.append(getattr(d, "name_by_user", ""))
+            for e in er.async_entries_for_device(er.async_get(self.hass), device_id, include_disabled_entities=True):
+                names.append(getattr(e, "name", ""))
+        try:
+            from homeassistant.helpers import area_registry as ar  # noqa: PLC0415
+
+            names.extend(a.name for a in ar.async_get(self.hass).async_list_areas())
+        except ImportError:  # offline tests
+            pass
+        names.extend((s.attributes or {}).get("friendly_name") for s in self.hass.states.async_all("person"))
+        return profielvraag.own_words(names)
+
+    def _profiel_vraag(self, f: batteries.Found, prof: Any, u: Any) -> dict[str, Any] | None:
+        """(the question "share the profile of your battery") None = this battery is tried well enough, else what the screen needs: which text, whether it may pop up and the filled-in form."""
+        own = getattr(f, "profiel_obj", None) is not None
+        st = profielvraag.stand(prof, f.merk, own)
+        if not st:
+            return None
+        ids = [str(f.device_id)] if re.fullmatch(r"[0-9a-f]{20,}", str(f.device_id)) else []
+        if not ids:  # a battery the user added: the devices behind the sensors of the battery
+            reg = er.async_get(self.hass)
+            for role in ("soc", "power", "power_charge", "ctl_setpoint_w"):
+                ent = reg.async_get(str(f.entities.get(role) or ""))
+                if ent is not None and ent.device_id and ent.device_id not in ids:
+                    ids.append(ent.device_id)
+        if not ids and not own:
+            return None
+        items: list[dict[str, Any]] = []
+        dev: dict[str, Any] = {}
+        for device_id in ids[:2]:
+            more, d = self._device_items(device_id)
+            items.extend(x for x in more if all(x["entity_id"] != y["entity_id"] for y in items))
+            dev = dev or d
+        known = st == "weinig"
+        eigen = self._eigen_woorden(ids[:2])
+        merk = str(prof.merk_label) if known else ""
+        model = " ".join(x for x in (prof.model, prof.variant) if x and not x.startswith("via ")) if known else ""  # "via ..." names the route, not the type
+        vorm = profielvraag.formulier(items, dev, merk, model, eigen)
+        if own and prof is not None:  # what the user typed as make and model, only where the integration says nothing
+            vorm["brand"] = vorm["brand"] or profielvraag.schoon(prof.merk_label, eigen, 40)
+            vorm["model"] = vorm["model"] or profielvraag.schoon(prof.model, eigen, 40)
+        if not known:
+            merk, model = (x.replace("…", "").strip() for x in (vorm["brand"], vorm["model"].split(" (firmware", 1)[0]))
+        naam = model if model.lower().startswith(merk.lower()) else " ".join(x for x in (merk, model) if x)
+        wat = profielvraag.soort(st, prof, merk, model, f.device_id)
+        paused = u is not None and u.key in self.engine.pauze
+        return {"stand": st, "soort": wat, "naam": naam, "vraag": not paused and profielvraag.mag(self.book.vragen.get(wat), time.time()), "formulier": vorm}
 
     def _sim_result(self, sim: dict[str, Any]) -> dict[str, Any] | None:
         """The result of the simulation, calculated once per list and scenario (it is deterministic; it would otherwise run on every refresh)."""
@@ -2374,12 +2564,16 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.book = apparaten.DeviceBook.from_dict(await self._dstore.async_load())
         self.mld = meldingen.Meldingen.from_dict(await self._mstore.async_load())
         self._demping = meldingen.Demping(self.mld.told, self.mld.last)
+        kept_pauze = (await self._pzstore.async_load()) or {}
+        self.pauze_boek = {str(k): v for k, v in (kept_pauze.get("batterijen") or {}).items() if isinstance(v, dict) and self.settings.get(PAUSE_UNIT_KEYS.get(str(k), "")) and v.get("device_id") not in self.book.weg}
         found_now = self.found_batteries(force=True)
         units = battery.resolve_units(self._state, self._bf_rij if found_now is self._bf else found_now, UNIT_KEYS, self._registered, self.book.overrides, battery.units_from_book(self.book.eenheden) or None)
         units = tuple(u for u in units if not (u.gevonden and u.device_id in self.book.weg))  # taken away by the user: its place stays empty; nothing at all when there is neither
+        units = pauze.vul_aan(units, self.pauze_boek)  # a paused battery that is not there keeps its place
         self.engine = await self.hass.async_add_executor_job(lambda: Engine(*args, self._state, self._attrs, units=units, age=self._age))
         eng = self.engine
         eng.gehouden = lambda: set(self.herstel.saved) | self._written_units
+        self._pauze_bij()
         self._venus_e_zetten()
         eng.fase = fasegrens.Fasegrens.from_dict(await self._fstore.async_load(), await self._fase_sensoren())
         lat, lon = getattr(self.hass.config, "latitude", None), getattr(self.hass.config, "longitude", None)
@@ -2393,6 +2587,8 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             eng.reserve_dyn = dict(data.get("reserve_dyn") or {}) if isinstance(data.get("reserve_dyn"), dict) else {}
             eng.fase.test = fasetest.uit_opslag(data.get("fasetest"))
             eng.fasetest.pogingen = {str(k): int(v) for k, v in (data.get("fasetest_pogingen") or {}).items()}
+            eng.zelf.uitslag = zelfcontrole.uit_opslag(data.get("zelfcontrole"))
+            eng.eigengrens.rijen = eigengrens.uit_opslag(data.get("gemeten"))
             if afwezig.wis_testdag(data, eng.weg_dagen):
                 eng.weg_profiel = eng.consumption.Profile()
             eng.sources.zon.herstel(data.get("zonwacht"))
@@ -2417,6 +2613,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         eng.actions = type(eng.actions).from_dict(await self._astore.async_load())
         self.note_settings("buiten Pro om (gezien bij de opstart)")  # a difference with the known values was made while Pro was not running, or by the start itself (noted by _migrate)
         eng.export = type(eng.export).from_dict(await self._kstore.async_load())
+        eng.laad_lopend(await self._lstore.async_load(), time.time())
         eng.content = type(eng.content).from_dict(await self._ystore.async_load())
         cdata = (await self._cstore.async_load()) or {}
         eng.capacity = {str(k): v for k, v in cdata.get("dagen", {}).items() if isinstance(v, dict) and v.get("n")}
@@ -2437,6 +2634,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._mode_saved = stored_mode if stored_mode in (STEER_SHADOW, STEER_ACTIVE) else STEER_SHADOW
         kept = await self._hbstore.async_load()
         self.herstel = herstel.Book.from_dict(kept)
+        eng.zelf.open = self.herstel.proef
         if kept is None:  # no file yet. Saved without the marker "herstel" = by an earlier version: an installation that was steering has Pro's own values on the battery now, so nothing is read until it was handed back once
             self.herstel.skip = set(UNIT_KEYS) if self._mode_saved == STEER_ACTIVE and "herstel" not in (data or {}) else set()
             if self.herstel.skip:
@@ -2477,6 +2675,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._cu[k]["succes"] = datetime.fromtimestamp(end, dt_util.DEFAULT_TIME_ZONE).isoformat() if end else None
         hass = self.hass
         s = self.settings
+        self._teruglever_zoeken()  # before the listeners: the second meter sensor is followed too
         sources = eng.sources.entity_ids() + eng.adapter.entity_ids()
         self._unsub.append(async_track_state_change_event(hass, sources, self._source_changed))
         self._sync_control_listener()
@@ -2672,7 +2871,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if getattr(eng, "_nom_hist_dirty", False):
                 sv.submit(self._hstore.key, self._hstore, eng.nomhist.to_dict(), 60)
                 eng._nom_hist_dirty = False
-        sv.submit(self._store.key, self._store, {"wissel_gemeld": self._wissel_gemeld, "profile": self._profile_snap, "profiel_weg": self._weg_snap, "weg_dagen": sorted(eng.weg_dagen), "netkant": dict(eng.netkant), "reserve_dyn": dict(eng.reserve_dyn), "weg_gewist": True, "fasetest": dict(eng.fase.test), "fasetest_pogingen": dict(eng.fasetest.pogingen), "raw": {str(k): v for k, v in eng.raw.items()}, "raw_v": 2, "versie": VERSION,
+        sv.submit(self._store.key, self._store, {"wissel_gemeld": self._wissel_gemeld, "profile": self._profile_snap, "profiel_weg": self._weg_snap, "weg_dagen": sorted(eng.weg_dagen), "netkant": dict(eng.netkant), "reserve_dyn": dict(eng.reserve_dyn), "weg_gewist": True, "zelfcontrole": dict(eng.zelf.uitslag), "gemeten": copy.deepcopy(eng.eigengrens.rijen), "fasetest": dict(eng.fase.test), "fasetest_pogingen": dict(eng.fasetest.pogingen), "raw": {str(k): v for k, v in eng.raw.items()}, "raw_v": 2, "versie": VERSION,
                                                  "onderhoud": eng.ronde_bewaren(), "zonwacht": eng.sources.zon.to_dict(), "overname": self.takeover, "gestart": self.started_on, "heeft_auto": eng.heeft_auto, MIGRATED_KEY: self._confirm_migrated, STEER_NEW_KEY: True, LEGE_PLAATSEN_KEY: True,
                                                  "stuurmodus": STEER_SHADOW if self.ander.conflict and self.ander.conflict["vast"] else self._mode_saved, "herstel": 1}, 1)  # "herstel": saved by a version that keeps what the user had; a take-over that waits for the switch: a restart starts in shadow
         state, slots = nomopslag.split(eng.shadow.to_dict())  # the shadow comparison and NOM: a file per day; only the file of a day that changed is written (usually today)
@@ -2687,6 +2886,12 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         sv.submit(self._astore.key, self._astore, eng.actions.to_dict(), 30)
         sv.submit(self._ystore.key, self._ystore, eng.content.to_dict(), 60, skip_empty=not eng.content.eenheden)
         sv.submit(self._kstore.key, self._kstore, eng.export.to_dict(), 60)  # the kWh fed in per day count against the limits of the contract: settled per quarter, so written per quarter (when it changed)
+        if urgent:
+            self._save_lopend()
+
+    def _save_lopend(self) -> None:
+        """The running quarter: written after every settled quarter and when Pro stops, not every few seconds."""
+        self._saver.submit(self._lstore.key, self._lstore, self.engine.bewaar_lopend(), 1)
 
     # ---- sampling
     def _sample(self) -> None:
@@ -2694,7 +2899,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         t0 = time.monotonic()
         self.found_batteries()  # looked at once a minute: it also finds the AC sensor of a battery
-        self.engine.ac_map = self._ac
+        self.engine.ac_map, self.engine.sources.pv_map = self._ac, self._pv
         rows = self.engine.sample(time.time())
         now = time.time()
         if self.engine.netkant_nieuw:  # the stored house use was corrected, once
@@ -2705,6 +2910,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for k in ("verschil_vandaag", "verschil_totaal"):
                 self._cu_done(k, time.monotonic() - t0, True, "")
             self._save_now()
+            self._save_lopend()
         if rows or now - self._last_push >= PUSH_EVERY_S:
             self._push()
 
@@ -2726,6 +2932,36 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.hass.async_create_task(self._fast_control())
 
     # ---- the regulation on the meter only: readings with their own time, the control round, the meter and the firmware
+    def _teruglever_zoeken(self) -> None:
+        """A meter with a sensor apart for feeding in: look in the registry for the partner of the chosen meter sensor (same device and integration, fixed key)."""
+        eng = self.engine
+        if eng is None:
+            return
+        found = ""
+        try:
+            reg = er.async_get(self.hass)
+            e = reg.async_get(str(self.settings.get(CONF_SENSOR_NET) or ""))
+            if e is not None and e.device_id:
+                rij = lambda x: (x.entity_id, x.platform, str(x.unique_id or ""), str(getattr(x, "translation_key", None) or ""))  # noqa: E731
+                found = shared_source.zoek_teruglever(rij(e), [rij(x) for x in er.async_entries_for_device(reg, e.device_id) if x.domain == "sensor" and not x.disabled_by])
+        except Exception:  # noqa: BLE001 - without a registry there is nothing to find
+            _LOGGER.debug("looking for the feed-in sensor failed", exc_info=True)
+        eng.sources.net_terug_gevonden = found
+
+    def _teruglever_later(self) -> None:
+        """The partner sensor may appear after the start of Pro: look again and follow it then."""
+        eng = self.engine
+        if eng is None:
+            return
+        voor = eng.sources.net_terug_gevonden
+        self._teruglever_zoeken()
+        nieuw = eng.sources.net_terug_gevonden
+        if nieuw and nieuw != voor:
+            self._unsub.append(async_track_state_change_event(self.hass, [nieuw], self._source_changed))
+            rep = getattr(ha_event, "async_track_state_report_event", None)
+            if rep is not None:
+                self._unsub.append(rep(self.hass, [nieuw], self._nom_reported))
+
     def _nom_reading(self, event: Event) -> None:
         """Hand the grid meter and the battery powers to the regulation, with the time of the reading itself (the pace of the meter, the reaction time per battery)."""
         eng = self.engine
@@ -2744,6 +2980,11 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         ts = _ts(new)
         if eid in eng.sources.net_ids():
+            r = eng.sources.read("net")
+            if r.tweede and eid in (r.entiteit, r.tweede):  # two sensors: the regulation gets the grid, never one half of it
+                if r.waarde is not None:
+                    eng.nr.meter(ts, r.waarde)
+                return
             eng.nr.meter(ts, w)
             return
         for u in getattr(eng.adapter, "units", ()):
@@ -3092,7 +3333,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _geschiedenis_vullen(self, poging: int = 0) -> None:
         """After the start: fill what Pro did not see (grid, solar, charge level and power per battery) from the history of Home Assistant, as far as it is there; what can
-        be found stays empty. Only for the lines of the charts: nothing is settled or valued, and a fault here never touches the rest. It waits for the recorder, and it tries again (the entities of the
+        be found stays empty. The points and lines are only drawn; the quarters that fell in the restart are also settled (``Engine.vul_gemist``). A fault here never touches the rest. It waits for the recorder, and it tries again (the entities of the
         batteries and the recorder are not always ready at the first moment): at once, after 1, 3, 10 and 25 minutes, and also earlier again when it did not work."""
         eng = self.engine
         if eng is None:
@@ -3108,22 +3349,35 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except asyncio.TimeoutError:
                 raise RuntimeError("the recorder is not ready yet") from None
             self.found_batteries()
-            eng.ac_map = self._ac
-            ids = eng.geschiedenis_ids()
-            wil = {x for x in (ids["net"], ids["zon"], *(e[k] for e in ids["eenheden"] for k in ("soc", "power", "ac"))) if x}
+            eng.ac_map, eng.sources.pv_map = self._ac, self._pv
+            ids = eng.gemist_ids()
+            wil = {x for x in (ids["net"], ids.get("net_terug"), ids["zon"], ids["ev"], *(e.get(k) for e in ids["eenheden"] for k in ("soc", "power", "ac", "laad", "ontlaad")), *(x for e in ids["eenheden"] for x in e.get("pv", ()))) if x}
+            meter = str(self.settings.get(CONF_SENSOR_NET) or "")
             if not wil:
                 raise RuntimeError("the sources are not known yet")
+            wil |= {meter} - {""}  # also when another measurement stands in for it now: its own history says whether it goes below 0
             now = time.time()
-            van = dt_util.utc_from_timestamp(now - 24 * 3600 - 1800)
+            van = dt_util.utc_from_timestamp(min(now - 24 * 3600, eng.gemist["van"] if eng.gemist else now) - 1800)
             eind = dt_util.utc_from_timestamp(now)
             raw = await inst.async_add_executor_job(
                 lambda: history.get_significant_states(self.hass, van, eind, sorted(wil), include_start_time_state=True, significant_changes_only=False, minimal_response=False, no_attributes=False))
             reeksen = {k: geschiedenis.reeks(v) for k, v in (raw or {}).items()}
+            await self._meter_bekijken(inst, meter, reeksen.get(meter, []), now)
             for e in ids["eenheden"]:  # a state of charge is a percentage: never times 1000
                 if e["soc"] in raw:
                     reeksen[e["soc"]] = geschiedenis.reeks(raw[e["soc"]], factor_kw=False)
             res = eng.geschiedenis_toepassen(now, reeksen)
             gelukt = True
+            if eng.gemist is not None:
+                heel = {k: geschiedenis.reeks(v, gaten=True) for k, v in (raw or {}).items()}  # where a value was not known, that stays visible
+                for e in ids["eenheden"]:
+                    if e["soc"] in heel:
+                        heel[e["soc"]] = reeksen.get(e["soc"], [])
+                rows = eng.vul_gemist(now, heel)
+                if rows:
+                    _LOGGER.info("Batterijplan Pro: %s quarters of the gap after the start added from the history", len(rows))
+                    self._save_now(urgent=True)
+                    self._push()
             _LOGGER.info("Batterijplan Pro: the gap after the start filled from the history (try %s): %s points, %s quarters", poging + 1, res["live"], res["kwartieren"])
         except Exception as err:  # noqa: BLE001 - only a drawing aid
             _LOGGER.warning("Batterijplan Pro: the history could not be read yet (try %s): %s", poging + 1, err)
@@ -3135,6 +3389,29 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self._geschiedenis_vullen(poging + 1)
 
             self._unsub.append(async_call_later(self.hass, wacht, _opnieuw))
+
+    async def _meter_bekijken(self, inst: Any, meter: str, etmaal: list, now: float) -> None:
+        """Does the chosen meter sensor go below 0? A day is short in winter: the lowest value per hour of the last 30 days from the long-term statistics, else the day of
+        history that was read anyway. Once per start (another meter reloads Pro). A meter without any history stays unjudged."""
+        eng = self.engine
+        if eng is None or not meter or meter in (eng.sources.net_negatief, eng.sources.net_gekeken) or eng.sources.net_terug_gevonden:
+            return
+        laagste = []
+        try:
+            from homeassistant.components.recorder import statistics  # noqa: PLC0415
+            van = dt_util.utc_from_timestamp(now - 30 * 86400)
+            uren = await inst.async_add_executor_job(lambda: statistics.statistics_during_period(self.hass, van, None, {meter}, "hour", {"power": "W"}, {"min"}))
+            laagste = [r["min"] for r in (uren or {}).get(meter, []) if r.get("min") is not None]
+        except Exception:  # noqa: BLE001 - without statistics the day of history is what there is
+            _LOGGER.debug("the statistics of the meter could not be read", exc_info=True)
+        waarden = laagste + [v for _t, v in etmaal if v is not None]  # the day as well: the statistics run up to an hour behind
+        if not waarden:
+            return
+        if min(waarden) <= -shared_source.TERUG_NUL_W:
+            eng.sources.net_negatief = meter
+        else:
+            eng.sources.net_gekeken = meter
+        self._push()
 
     async def _lab_lezen(self) -> dict[str, bool]:
         """The hidden options from the file next to the configuration; no file, or a file that cannot be read, gives none."""
@@ -3168,6 +3445,43 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if res["blijvend"] and getattr(self, "_tp_gemeld", "") != dt_util.now().date().isoformat():
             self._tp_gemeld = dt_util.now().date().isoformat()
             _LOGGER.warning("Batterijplan Pro: the feed-in price of the supplier (%s ct) differs %s ct from Pro's own calculation; check the contract settings", res["leverancier_ct"], res["gem_verschil_ct"])
+
+    def _beginstand_scan(self, now: float) -> None:
+        """Once per five minutes, until done: fill "fed in this year before Pro" from the sensor of Zonneplan. Never a fault for the rest."""
+        try:
+            self._beginstand_scan_stap(now)
+        except Exception:  # noqa: BLE001 - only a convenience: the user can always type the number
+            _LOGGER.debug("Batterijplan Pro: filling the start value of the feed-in failed", exc_info=True)
+
+    def _beginstand_scan_stap(self, now: float) -> None:
+        eng = self.engine
+        if eng is None or eng.export.start_done or now - getattr(self, "_beginstand_at", 0.0) < 300:
+            return
+        self._beginstand_at = now
+        pro = self.settings
+        today = datetime.fromtimestamp(time.time(), tijd.zone(eng.tz)).date()
+        if _f(pro.get(CONF_FEED_START_KWH), 0.0) > 0:
+            eng.export.start_done = today.isoformat()  # an own number: Pro never touches the setting again
+            return
+        # the sensor counts per calendar year: nothing to take over for a limit that runs per contract year
+        if str(pro.get(CONF_SUPPLIER) or "").strip().casefold() != "zonneplan" or str(pro.get(CONF_BONUS_YEAR) or "kalender") != "kalender":
+            return
+        reg = er.async_get(self.hass)
+        eid = feedin.jaarsensor([(e.entity_id, e.platform, e.unique_id or "", e.translation_key or "") for e in reg.entities.values() if e.domain == "sensor" and not e.disabled_by])
+        st = self.hass.states.get(eid) if eid else None
+        if st is None or st.last_updated.astimezone(tijd.zone(eng.tz)).year != today.year:  # a value from the old year is not taken along
+            return
+        factor = {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0}.get(str(st.attributes.get("unit_of_measurement") or "").lower())
+        try:
+            kwh = float(st.state) * factor
+        except (TypeError, ValueError):  # unknown, unavailable or a unit Pro does not know
+            return
+        value = feedin.beginstand(eng.export, kwh if math.isfinite(kwh) else None, today, None)
+        if value is None:
+            return
+        eng.export.start_done = today.isoformat()
+        _LOGGER.info("Batterijplan Pro: %s kWh fed in this year before Pro, filled in from %s (it counts day and night, so it can be somewhat high)", value, eid)
+        self.hass.async_create_task(pro_settings.async_set_settings(self.hass, self.config_entry, {CONF_FEED_START_KWH: value}, "Pro zelf", couple=False))
 
     def _suite_scan(self, now: float) -> None:
         """Rule 6: is the EMS service there? Seen from the contract attributes of the ``sensor.ems_*`` outputs; looked at once a minute."""
@@ -3470,7 +3784,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _profiel_compute(self, eng: Any, u: Any) -> tuple[str, dict[str, Any], list[dict[str, Any]]] | str:
         """(state, own extensions, bronnen) of the profile datum of one unit, or the reason (text) why it cannot be made now."""
-        rd = eng.reading
+        rd = eng.reading_alle
         ru = next((x for x in (rd.units if rd is not None and rd.ok else []) if x.key == u.key), None)
         if ru is None:
             return "batterij onbekend"
@@ -3492,6 +3806,7 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                           nominaal_kwh=ru.nominal, bruikbaar_kwh=ru.usable_kwh, gestuurd=self._steered_unit(u.key), kan_sturen=kan,
                                           leverancier=bool(u.ext is not None and u.ext.leverancier), profiel_schrijfwijze=(u.ext.schrijfwijze if u.ext is not None else getattr(prof, "schrijfwijze", None)),
                                           entiteiten=ents, sturing=str(getattr(f, "sturing", "") or ""))
+        extra = {**extra, "op_pauze": u.key in eng.pauze}
         bron = contract.bronnen([(x, "hardware", True) for x in (u.soc, u.power) if x and self.hass.states.get(x) is not None])
         return state, extra, bron
 
@@ -3730,7 +4045,9 @@ class ProCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         plan["versie"] = VERSION
         now = time.time()
         self._suite_scan(now)
+        self._teruglever_later()
         self._terugprijs_scan(now)
+        self._beginstand_scan(now)
         self._ems_scan(now)
         secs = {"plan": plan, "shadow": eng.shadow_view(today), "total": eng.total_view()}
         health: dict[str, Any] = {}
