@@ -137,7 +137,7 @@ def quarter_start(now_ts: float) -> int:
 def _daytime(m: PriceModel, t: int, local: datetime) -> bool:
     """Is quarter start ``t`` in the daytime of the bonus: sunrise to sunset (automatic, when the place is known), else the fixed hours."""
     if m.bonus_auto and m.location is not None:
-        day = sunlight.is_day(t, m.location[0], m.location[1], m.time_zone)
+        day = sunlight.is_day(t, m.location[0], m.location[1], m.time_zone, QUARTER if m.fee_in_bonus else 0)  # Zonneplan counts the whole quarter of sunrise as daytime
         if day is not None:
             return day
     return m.bonus_from <= local.hour < m.bonus_to

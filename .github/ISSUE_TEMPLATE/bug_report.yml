@@ -1,0 +1,39 @@
+---
+name: Something does not work
+description: Report a problem with Batterijplan Pro
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. Easiest is the button **Report something** in the app: it adds anonymous details for you. **Do not paste private data** (addresses, names, passwords, tokens).
+  - type: input
+    id: version
+    attributes:
+      label: Batterijplan Pro version
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+    validations:
+      required: true
+  - type: textarea
+    id: battery
+    attributes:
+      label: Which battery do you use, and which integration controls it in Home Assistant?
+      description: Brand, model and number of batteries.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: What the screen shows
+      description: The text of a notification, or a screenshot. Also say whether you use a tablet, computer or phone.

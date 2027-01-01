@@ -263,7 +263,7 @@ def _register_services(hass: HomeAssistant) -> None:
         async_register_admin_service(hass, DOMAIN, "afwezig", _handle_afwezig, schema=vol.Schema({vol.Required("van"): str, vol.Optional("tot"): str}))
         async_register_admin_service(hass, DOMAIN, "afwezig_stop", _handle_afwezig_stop, schema=vol.Schema({}))
     if not hass.services.has_service(DOMAIN, "apparaten"):
-        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie", "aanzetten", "laten_herkennen", "zelfde_batterij", "andere_batterij"]
+        acts = ["weghalen", "terugzetten", "eigen_toevoegen", "eigen_verwijderen", "teken", "versie", "simulatie", "aanzetten", "laten_herkennen", "zelfde_batterij", "andere_batterij", "controle_opnieuw", "profiel_later", "profiel_nooit"]
 
         async def _handle(call: Any) -> None:
             coord = _runtime()

@@ -32,6 +32,7 @@ STAPPEN: dict[str, tuple[dict[str, str], ...]] = {
     "bron:zon_mist": (_t("Controleer of je zonnesensor alle omvormers meetelt.", "Check that your solar sensor counts every inverter.", "Prüfe, ob dein Solarsensor alle Wechselrichter mitzählt."),
                       _t("Kies in Instellingen, bij de tegel Meter en zon, een sensor met de hele opbrengst.", "In Settings, under the Meter and solar tile, choose a sensor with the full output.",
                          "Wähle in den Einstellungen unter der Kachel Zähler und Solar einen Sensor mit dem gesamten Ertrag.")),
+    "bron:net_terug": (_t("Kies bij Slimme meter de sensor voor teruglevering.", "Choose the sensor for feed-in at Smart meter.", "Wähle bei Stromzähler den Sensor für die Einspeisung."),),
     "bron:prijs": (_t("Controleer de prijsintegratie in Home Assistant.", "Check the price integration in Home Assistant.", "Prüfe die Preisintegration in Home Assistant."),
                    _t("Of kies een andere prijsbron: open Instellingen, kies de tegel Contract en prijzen en open daar Doet Pro zelf.", "Or choose another price source: open Settings, choose the Contract and prices tile and open Pro does this itself there.",
                       "Oder wähle eine andere Preisquelle: Öffne die Einstellungen, wähle die Kachel Vertrag und Preise und öffne dort Macht Pro selbst.")),
@@ -105,6 +106,8 @@ def _titel(lg: str, key: str, soort: str, info: dict[str, Any]) -> str:
         ruw = vraag.TXT[lg]["stop_t"]
     elif key == "bron:zon_mist":
         ruw = t["mist_t"]
+    elif key == "bron:net_terug":
+        ruw = t["terug_t"]
     elif soort == "bron":
         ruw = t["bron_t"].format(naam=meldingen.NAMEN[lg].get(key.split(":", 1)[1], "sensor"))
     elif soort == "geen_sturing" and key != soort:
@@ -124,6 +127,8 @@ def _gevolg(lg: str, key: str, soort: str, info: dict[str, Any]) -> str:
     t = meldingen.TXT[lg]
     if key == "bron:zon_mist":
         return t["mist"]
+    if key == "bron:net_terug":
+        return t["terug"]
     if soort == "bron" and key != "bron:prijs":
         return t["bron_terug" if (info.get("alert") or {}).get("terugval") else "bron_rest"].strip()
     if soort == "netmeter":

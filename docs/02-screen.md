@@ -21,7 +21,7 @@ The amounts and values in the pictures are sample figures.
 11. **Chart**: left of the Now line the past 24 hours (measured charge solid, expected charge dotted, the measured sun in orange, the expected sun in purple), right of it the plan. Point or tap for details.
 12. **Bar per quarter**: coloured where Pro does something other than Zero Grid in that quarter.
 
-The colours of the actions: blue = charge from the grid, purple = charging with solar, green = discharge, orange = hold for later, pink = feed in, grey = no charge and no discharge. The chart only colours the moments when Pro does something other than Zero Grid. Green then means extra discharging for your house. No colour means that Pro follows Zero Grid.
+The colours of the actions: blue = charge from the grid, purple = charging with solar, green = own use, orange = hold for later, pink = feed in, grey = no charge and no discharge. The chart only colours the moments when Pro does something other than Zero Grid. Green then means extra discharging for your house. No colour means that Pro follows Zero Grid.
 
 ## The status card
 
@@ -131,6 +131,8 @@ Used to the previous layout with three tabs? All your settings are still there. 
 - **Lowest and highest charge.** One bar per battery, with the lowest level, the reserve, the margin and what is free to use. Move the lowest and the highest charge and you see at once what that does. The lowest charge is only the value of the battery itself. What you set is what you see. A reserve and a safety margin come on top of it once. If you have one of them or both, a line below the bar says how much that is now, for example “On top of that, Pro keeps 0.5 kWh reserve and 0.1 kWh safety margin for all batteries together.” With a dynamic reserve it is the reserve of this moment. The level where Pro stops discharging exactly is under All numbers. A Marstek Venus E reports 12 % as its lowest charge from the factory. Pro counts with 11 % as its lowest charge instead of 12 %, also when it reports nothing. A safety margin or reserve comes on top of that. When the battery reports more than 12 %, that counts. If you fill in a value yourself, it stays; for a Venus E that reports 12 % it may also be 11 %, not lower. If the battery stays at 12 % after all, that is fine: Pro counts it as empty until it has been charged again, and another battery takes over. Pro changes nothing in the battery itself.
 - **Reserve for all batteries together.** Fixed or dynamic, see below.
 
+**Pausing a battery.** If you do not use a battery for a while, or want to unplug it, pause it at the bottom of its card with **Pause**. Pro then no longer steers it, leaves it out of the plan and sends no messages about it, not even when it cannot be reached. Your settings and figures are kept. The battery then follows its own mode; if you want it switched off completely, switch it off yourself once it says "paused". Unplugging is usually not needed: as long as a battery stays connected it can often keep itself in condition. See the manual of your battery for what applies. With **Resume** it takes part again, without asking for your permission again. When all batteries are paused Pro makes no plan; learning your use goes on.
+
 <p align="center"><img src="screenshots/en/17-reserve.webp" width="60%" alt="Reserve for all batteries together"></p>
 
 **The reserve: fixed or dynamic.** Fixed (the standard) keeps the number you fill in, every day. Dynamic: every evening at the start of the off-peak hours Pro sets the reserve for that night and the next day from the sun expected tomorrow. Enough sun to fill the battery completely: 0.3 times your number. Almost no sun: 1.2 times your number. In between it follows. Never above 80 % of the battery and never below its own lowest level. When your reserve is 0 kWh, Dynamic does nothing. The window Batteries and the report say "Reserve tonight x % (tomorrow y kWh of sun expected)". Without the peak rule Pro does not go under the reserve. With the peak rule (Flanders) peak shaving always goes first and may use the reserve: the reserve is then there for the peak and for nothing else (not for the house, Zero Grid, feeding in or the car).
@@ -158,7 +160,7 @@ What is not known shows as "unknown, fill in"; such a line moves to the top of t
 
 <p align="center"><img src="screenshots/en/03-standaard.webp" width="95%" alt="Settings, Contract and prices"></p>
 
-Pro only asks what it cannot know. Everything about contracts is in [06](06-contracts.md).
+Pro only asks what it cannot know. Everything about contracts is in [08](08-contracts.md).
 
 - **Three questions.** Your supplier (choose from the list or type a name yourself), the kind of contract with three buttons (**Dynamic**, **Variable** or **Fixed**) and the start date. When Pro does not know for certain which kind you have, it asks and fills in nothing.
 - **What Pro knows.** Below that is a box with what you pay and get back per kWh now, and what it consists of. When you have a bonus or something changes on 1 January, that is there too. A green tick means that everything is filled in. When something is missing, it says what. When you changed values of your supplier, the box names them.
@@ -189,7 +191,7 @@ Pro only asks what it cannot know. Everything about contracts is in [06](06-cont
 
 **Pro does this itself.**
 
-- **Price difference to discharge**: how much price difference is needed before charging or discharging on price pays. That is the measured loss of your battery plus 2 cents per kWh, plus the amount for wear when you let that count. Pro works this out itself; you can only read it. See [03](03-how-it-works.md#the-price-difference-to-discharge).
+- **Price difference to discharge**: how much price difference is needed before charging or discharging on price pays. That is the measured conversion loss of your battery plus a minimum gain of 2 cents per kWh, plus the amount for wear when you let that count. Pro works this out itself; you can only read it. See [03](03-how-it-works.md#the-price-difference-to-discharge).
 - **Fine tuning of Zero Grid**: the seven values of the regulation, with what Pro has learned. Pro tunes them itself.
 
 ### EV and large consumers

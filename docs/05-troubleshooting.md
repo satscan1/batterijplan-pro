@@ -2,7 +2,7 @@
 
 *[Back to the README](../README.md) · Nederlands: [05-troubleshooting.nl.md](05-troubleshooting.nl.md) · Deutsch: [05-troubleshooting.de.md](05-troubleshooting.de.md)*
 
-General questions about how Pro works are in [08 · Frequently asked questions](08-faq.md).
+General questions about how Pro works are in [06 · Frequently asked questions](06-faq.md).
 
 ## Steer is on but the battery does nothing
 
@@ -101,6 +101,10 @@ Pro looks for the batteries when it starts. Restart Home Assistant first.
 
 Pro sends it when a battery does something other than Pro asks for 5 minutes: the wrong direction, power while Pro asks it to rest, much more than asked, or standing still while it can work. By then Pro has tried again three times. If a battery is full, empty or too cold, you do not get this message. Usually something else is steering the battery: a CT of the battery itself, the app of the maker (do not set it to manual) or another controller. Switch that off, and Pro tells you when the battery follows again. The report shows the moment under Actions. To switch this message off, open Settings, choose the **Notifications** tile and open **More** there.
 
+## What happens if Home Assistant suddenly fails?
+
+If you shut down or restart Home Assistant in the normal way, Pro first stops your battery and puts the old mode back. If Home Assistant suddenly fails, for example because of a fault, Pro can no longer do that. An Indevolt then carries on with the last command. If it was charging, it keeps charging up to your highest level; that can be with power from the grid. If it was discharging, it keeps discharging down to your lowest level; what your house does not use then goes to the grid. It does not go beyond your lowest and highest level. When Home Assistant starts again, Pro takes over. If it takes long, set the battery back to its own mode in the maker's app.
+
 ## Reporting
 
 Still stuck? Report it from Pro itself: **Report**, **Report something**. Pro then adds the details that make a problem quick to find.
@@ -122,4 +126,4 @@ Only an administrator of Home Assistant can add the details. The report itself (
 
 Questions or want to talk? Join the [SatScan Discord](https://discord.gg/eASY4eu7rF).
 
-Next: [06 · Contracts](06-contracts.md)
+Next: [06 · Frequently asked questions](06-faq.md)

@@ -5,14 +5,14 @@
 //                     plus het verschil in batterij-inhoud op 24:00 (plan - NOM) maal de laagste inkoopprijs (pmin_b).
 (function () {
   var TXT = {
-    nl: { vWaarde: 'Waarde vandaag', vWaardeSub: 'van 00:00 tot nu, tegen jouw prijzen', vHuis: 'Batterij naar huis', vHuisSub: 'zelfverbruik via de batterij', vLaad: 'Geladen', vLaadSub: 'met zon · van het net', vZon: 'zon', vNet: 'net', vNoot: 'Bij een vast contract maakt Batterijplan geen plan. De waarde is wat de batterij vandaag opleverde tegen jouw prijzen: ontladen voor het huis telt tegen de prijs, laden van het net kost de prijs, laden met zon kost de terugleververgoeding.', titel: 'Vandaag', bespaard: 'Al bespaard', nog: 'Nog te verwachten', totaal: 'Dagtotaal', subB: 'van 00:00 tot nu', subN: 'tot 24:00', subT: 'bespaard + verwacht', wacht: 'Nog geen kosten per kwartier in het plan (na herstart van Home Assistant)', loc: 'nl-NL' },
-    en: { vWaarde: 'Value today', vWaardeSub: 'from 00:00 until now, at your prices', vHuis: 'Battery to the house', vHuisSub: 'self-consumption via the battery', vLaad: 'Charged', vLaadSub: 'with solar · from the grid', vZon: 'solar', vNet: 'grid', vNoot: 'With a fixed contract Batterijplan makes no plan. The value is what the battery earned today at your prices: discharging for the house counts at the price, charging from the grid costs the price, charging with solar costs the feed-in price.', titel: 'Today', bespaard: 'Saved so far', nog: 'Still expected', totaal: 'Day total', subB: 'from 00:00 until now', subN: 'until 24:00', subT: 'saved + expected', wacht: 'No per-quarter costs in the plan yet (after restarting Home Assistant)', loc: 'en-GB' },
+    nl: { vWaarde: 'Waarde vandaag', vWaardeSub: 'van 00:00 tot nu, tegen jouw prijzen', vHuis: 'Batterij naar huis', vHuisSub: 'eigen gebruik via de batterij', vLaad: 'Geladen', vLaadSub: 'met zon · van het net', vZon: 'zon', vNet: 'net', vNoot: 'Bij een vast contract maakt Batterijplan geen plan. De waarde is wat de batterij vandaag opleverde tegen jouw prijzen: ontladen voor het huis telt tegen de prijs, laden van het net kost de prijs, laden met zon kost de terugleververgoeding.', titel: 'Vandaag', bespaard: 'Al bespaard', nog: 'Nog te verwachten', totaal: 'Dagtotaal', subB: 'van 00:00 tot nu', subN: 'tot 24:00', subT: 'bespaard + verwacht', wacht: 'Nog geen kosten per kwartier in het plan (na herstart van Home Assistant)', loc: 'nl-NL' },
+    en: { vWaarde: 'Value today', vWaardeSub: 'from 00:00 until now, at your prices', vHuis: 'Battery to the house', vHuisSub: 'own use via the battery', vLaad: 'Charged', vLaadSub: 'with solar · from the grid', vZon: 'solar', vNet: 'grid', vNoot: 'With a fixed contract Batterijplan makes no plan. The value is what the battery earned today at your prices: discharging for the house counts at the price, charging from the grid costs the price, charging with solar costs the feed-in price.', titel: 'Today', bespaard: 'Saved so far', nog: 'Still expected', totaal: 'Day total', subB: 'from 00:00 until now', subN: 'until 24:00', subT: 'saved + expected', wacht: 'No per-quarter costs in the plan yet (after restarting Home Assistant)', loc: 'en-GB' },
     de: { vWaarde: 'Wert heute', vWaardeSub: 'von 00:00 bis jetzt, zu deinen Preisen', vHuis: 'Batterie ins Haus', vHuisSub: 'Eigenverbrauch über die Batterie', vLaad: 'Geladen', vLaadSub: 'mit Sonne · aus dem Netz', vZon: 'Sonne', vNet: 'Netz', vNoot: 'Bei einem Festvertrag macht Batterijplan keinen Plan. Der Wert ist, was die Batterie heute zu deinen Preisen eingebracht hat: Entladen fürs Haus zählt zum Preis, Laden aus dem Netz kostet den Preis, Laden mit Sonne kostet die Einspeisevergütung.', titel: 'Heute', bespaard: 'Bisher gespart', nog: 'Noch erwartet', totaal: 'Tagessumme', subB: 'von 00:00 bis jetzt', subN: 'bis 24:00', subT: 'gespart + erwartet', wacht: 'Noch keine Viertelstundenkosten im Plan (nach Neustart von Home Assistant)', loc: 'de-DE' }
   };
   // PRO: notes where reality departs from what Nul op de Meter assumes
-  TXT.nl.nKop = 'Aantekening'; TXT.nl.nAuto = 'kwartieren met de auto aan de lader (Nul op de Meter ontlaadt daar niet voor de auto)'; TXT.nl.nGat = 'kwartieren zonder volledige vergelijking (batterij of meting onbekend)';
-  TXT.en.nKop = 'Note'; TXT.en.nAuto = 'quarters with the car on the charger (Zero Grid does not discharge for the car)'; TXT.en.nGat = 'quarters without a full comparison (battery or measurement unknown)';
-  TXT.de.nKop = 'Hinweis'; TXT.de.nAuto = 'Viertelstunden mit dem Auto an der Ladestation (Null am Zähler entlädt dafür nicht)'; TXT.de.nGat = 'Viertelstunden ohne vollständigen Vergleich (Batterie oder Messung unbekannt)';
+  TXT.nl.nKop = 'Aantekening'; TXT.nl.nAuto = 'kwartieren met de auto aan de lader (Nul op de Meter ontlaadt daar niet voor de auto)'; TXT.nl.nNiet = ['kwartier telt vandaag niet mee', 'kwartieren tellen vandaag niet mee'];
+  TXT.en.nKop = 'Note'; TXT.en.nAuto = 'quarters with the car on the charger (Zero Grid does not discharge for the car)'; TXT.en.nNiet = ['quarter-hour not included today', 'quarter-hours not included today'];
+  TXT.de.nKop = 'Hinweis'; TXT.de.nAuto = 'Viertelstunden mit dem Auto an der Ladestation (Null am Zähler entlädt dafür nicht)'; TXT.de.nNiet = ['Viertelstunde zählt heute nicht mit', 'Viertelstunden zählen heute nicht mit'];
   var GROEN = 'var(--bp-groen,#66bb6a)', ORANJE = 'var(--bp-oranje,#ff9800)';  // PRO: Huisstijl: a plus is green, a minus orange
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   class BatterijplanDagCard extends HTMLElement {
@@ -29,7 +29,7 @@
       var s = h.states[id];
       var mw = h.states['sensor.batterijplan_meerwaarde_2'] || h.states['sensor.batterijplan_meerwaarde'];
       this._laadBasis();
-      var sig = (s ? s.last_updated : '') + '|' + (mw ? mw.state + JSON.stringify(mw.attributes.aantekeningen || {}) : '') + '|' + this._basis + '|' + (h.themes && h.themes.darkMode);
+      var sig = (s ? s.last_updated : '') + '|' + (mw ? mw.state + JSON.stringify(mw.attributes.aantekeningen || {}) + mw.attributes.niet_vergeleken : '') + '|' + this._basis + '|' + (h.themes && h.themes.darkMode);
       this._s = s; this._mw = mw;
       if (sig === this._sig) return;
       this._sig = sig;
@@ -86,11 +86,11 @@
         blok(g.tx, g.kl, t.vWaarde, t.vWaardeSub) + blok(kw(huis), 'var(--bpp-tekst,var(--primary-text-color))', t.vHuis, t.vHuisSub) +
         blok(kw(zon) + ' · ' + kw(net), 'var(--bpp-tekst,var(--primary-text-color))', t.vLaad, t.vLaadSub) + '</div><div class="w">' + esc(t.vNoot) + '</div></ha-card>';
     }
-    // PRO: where reality departs from what Nul op de Meter assumes, the card says so (the car charges, battery or measurement unknown, quarters missing)
+    // PRO: where reality departs from what Nul op de Meter assumes, the card says so (the car charges, quarters that are not in the comparison: counted once, the same number as in the report)
     _aant(t) {
-      var n = (this._mw && this._mw.attributes && this._mw.attributes.aantekeningen) || {}, r = [];
+      var a = (this._mw && this._mw.attributes) || {}, n = a.aantekeningen || {}, niet = Number(a.niet_vergeleken), r = [];
       if (Number(n.auto) > 0) r.push(Number(n.auto) + ' ' + t.nAuto);
-      if (Number(n.bat_onbekend) > 0 || Number(n.gaten) > 0) r.push((Number(n.bat_onbekend) + Number(n.gaten)) + ' ' + t.nGat);
+      if (niet > 0) r.push(niet + ' ' + t.nNiet[niet === 1 ? 0 : 1]);
       return r.length ? '<div class="w">' + esc(t.nKop + ': ' + r.join(' · ')) + '</div>' : '';
     }
     _render() {

@@ -37,7 +37,7 @@ OUD_MT_RIJEN: list[dict[str, Any]] = [{'type': 'section', 'name': 'Batterij 1'},
 TYPE_TEGELS = "custom:batterijplan-pro-proef-tegels"  # het element van het voorbeeldbord; het echte scherm gebruikt "custom:batterijplanpro-tegels" (zie ECHT_TEGELS)
 ECHT_TEGELS = "custom:batterijplanpro-tegels"
 KORT = {  # korte naam voor de samenvattingsregel en de waarschuwing (alleen waar de volledige naam te lang is)
-    "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor", "text.batterijplan_pro_sensor_warmtepomp": "Warmtepompsensor",
+    "text.batterijplan_pro_sensor_net": "Netsensor", "text.batterijplan_pro_sensor_net_terug": "Terugleversensor", "text.batterijplan_pro_sensor_zon": "Zonsensor", "text.batterijplan_pro_sensor_ev": "Laadpaalsensor", "text.batterijplan_pro_sensor_warmtepomp": "Warmtepompsensor",
     "text.batterijplan_pro_sensor_ev_aan": "Aan/uit-sensor of schakelaar", "text.batterijplan_pro_sensor_zon_vandaag": "Zonvoorspelling vandaag", "text.batterijplan_pro_sensor_zon_morgen": "Zonvoorspelling morgen",
     "text.batterijplan_pro_prijs_sensor": "Prijssensor", "text.batterijplan_pro_sensor_net_eigen": "Eigen netsensor", "text.batterijplan_pro_sensor_zon_eigen": "Eigen zonsensor",
     "text.batterijplan_pro_sensor_ev_eigen": "Eigen laadpaalsensor", "text.batterijplan_pro_sensor_maandpiek": "Maandpiek-sensor", "text.batterijplan_pro_eigen_prijs_inkoop": "Eigen sensor inkoopprijs", "text.batterijplan_pro_eigen_prijs_teruglever": "Eigen sensor terugleverprijs",
@@ -370,7 +370,7 @@ def contractmodel_tegel(oude_rijen, tr=None, t=None, basis_rijen=None):
             rij("bonus_alleen_positief", "bonus", bonus_aan, info="Aan: geen bonus als de prijs onder nul is. Uit: de bonus telt altijd."),
             rij("bonus_max_kwh", "bonus", bonus_aan, info="Na zoveel kWh in een jaar stopt de bonus. 0 is geen grens."),
             rij("bonus_jaar", "bonus", met_plafond, info="Kalenderjaar telt vanaf 1 januari, contractjaar vanaf de dag dat je contract begon."),
-            rij("teruglever_beginstand_kwh", "teruglever", met_plafond, info="Pro telt zelf wat je teruglevert, vanaf de dag dat je met Pro begon. Leverde je dit jaar daarvoor al terug, vul dat dan hier in. Voorbeeld: staat er op je eerste dag al 1.200 kWh voor dit jaar op de teller, dan is dat 1200."),
+            rij("teruglever_beginstand_kwh", "teruglever", met_plafond, info="Pro telt zelf wat je teruglevert, vanaf de dag dat je met Pro begon. Leverde je dit jaar daarvoor al terug, vul dat dan hier in. Voorbeeld: staat er op je eerste dag al 1.200 kWh voor dit jaar op de teller, dan is dat 1200.[[zonneplan: Bij Zonneplan vult Pro dit zelf in met de sensor Teruggeleverd dit jaar. Die telt ook wat je in het donker teruglevert, dus het getal kan iets te hoog zijn. Je kunt het aanpassen.]]"),
             rij("bonus_max_basis", "bonus", bonus_aan, info="Is de prijs hoger dan dit bedrag, dan krijg je de bonus alleen over dit bedrag. 0 is geen maximum."),
             rij("bonus_ook_batterij", "bonus", bonus_aan, info="Aan (standaard): ook stroom uit je batterij krijgt de bonus, want de meter ziet het verschil niet. Uit: alleen zonnestroom die je over hebt."),
             kop("Teruglevering bij vast contract", "vasteterug", "r"), rij("teruglever_volgt_beurs", "vasteterug", info=TXT_VOLGT),

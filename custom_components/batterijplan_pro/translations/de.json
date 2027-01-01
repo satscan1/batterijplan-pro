@@ -811,6 +811,33 @@
       "stuur_mt9": {
         "name": "Batterie 9 steuern"
       },
+      "pauze_mt1": {
+        "name": "Batterie 1 pausiert"
+      },
+      "pauze_mt2": {
+        "name": "Batterie 2 pausiert"
+      },
+      "pauze_mt3": {
+        "name": "Batterie 3 pausiert"
+      },
+      "pauze_mt4": {
+        "name": "Batterie 4 pausiert"
+      },
+      "pauze_mt5": {
+        "name": "Batterie 5 pausiert"
+      },
+      "pauze_mt6": {
+        "name": "Batterie 6 pausiert"
+      },
+      "pauze_mt7": {
+        "name": "Batterie 7 pausiert"
+      },
+      "pauze_mt8": {
+        "name": "Batterie 8 pausiert"
+      },
+      "pauze_mt9": {
+        "name": "Batterie 9 pausiert"
+      },
       "ev_aan_gebruiken": {
         "name": "Auto lädt: Ein/Aus-Sensor verwenden"
       },
@@ -908,6 +935,9 @@
       },
       "sensor_net": {
         "name": "Sensor Netzleistung (+ = Bezug)"
+      },
+      "sensor_net_terug": {
+        "name": "Sensor für Einspeisung"
       },
       "sensor_zon": {
         "name": "Sensor Solarleistung (optional)"

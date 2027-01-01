@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
 
 try:  # package import (Home Assistant) or flat import (offline tests)
-    from . import celtemp, profielen, warranty
+    from . import celtemp, powerocean, profielen, warranty
 except ImportError:  # pragma: no cover
     import celtemp  # type: ignore[no-redef]
+    import powerocean  # type: ignore[no-redef]
     import profielen  # type: ignore[no-redef]
     import warranty  # type: ignore[no-redef]
 
@@ -127,6 +128,7 @@ class Found:
     via: str | None = None  # the device this one hangs under (a child device in a stack of batteries): only the master of a stack has the control entities
     code: str = ""  # a Marstek whose name says no model: what its model code says ("VNSE3", "VNSD", "VNSA"; "" = nothing), see ``marstek_gegevens``
     gemeld_kwh: float | None = None  # and the capacity the battery reports itself (never the own or the measured one)
+    keuze: str = ""  # the model the user chose when setting up the Marstek integration over Modbus (``model_keuze``)
 
     @property
     def type_w(self) -> float | None:
@@ -273,6 +275,60 @@ def ac_sensoren(entities: list[dict[str, Any]]) -> dict[str, str]:
     return uit
 
 
+def _modbus(entities: list[dict[str, Any]]) -> dict[str, list[tuple[str, str]]]:
+    """(entity id, key) of every entity of the Marstek integration over Modbus, per device. The key is the fixed part of the unique id ``{entry id}_{key}``: a name can be changed by the user."""
+    per: dict[str, list[tuple[str, str]]] = {}
+    for e in entities:
+        if e.get("platform") == "marstek_modbus" and e.get("device_id"):
+            per.setdefault(str(e["device_id"]), []).append((str(e["entity_id"]), str(e.get("unique_id") or "").partition("_")[2]))
+    return per
+
+
+def verbinding_sensoren(entities: list[dict[str, Any]]) -> dict[str, str]:
+    """Entity of a battery -> the sensor that says how good the connection with that battery is."""
+    return {eid: h for ents in _modbus(entities).values() for h, k in ents if k == "health_status" for eid, _k in ents}
+
+
+def verbinding(waarde: Any) -> str:
+    """The state of that sensor as Pro names it; "" = not known (nothing is shown)."""
+    return {"ok": "goed", "degraded": "matig", "link_lost": "weg"}.get(str(waarde), "")
+
+
+PV_TOTAAL, PV_INGANGEN = "solar_power_total", tuple(f"mppt{i}_power" for i in range(1, 5))
+
+
+def pv_sensoren(entities: list[dict[str, Any]]) -> dict[str, tuple[tuple[str, ...], tuple[str, ...]]]:
+    """Entity of a battery with its own solar inputs -> (the sensors to add up, every sensor of those inputs). The total, and only without it the four inputs: never both."""
+    uit: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
+    for ents in _modbus(entities).values():
+        per_key = {k: eid for eid, k in ents}
+        vier = tuple(per_key[k] for k in PV_INGANGEN if k in per_key)
+        tel = (per_key[PV_TOTAAL],) if PV_TOTAAL in per_key else vier if len(vier) == len(PV_INGANGEN) else ()
+        if tel:
+            alle = tuple(dict.fromkeys((*tel, *vier)))
+            uit.update({eid: (tel, alle) for eid, _k in ents})
+    return uit
+
+
+def model_keuze(found: list[Found], entities: list[dict[str, Any]], lees: Callable[[str], Any]) -> None:
+    """Put on every Marstek over Modbus the model chosen in the setup of the integration; ``lees(config entry id)`` gives it."""
+    entry = {str(e["entity_id"]): e.get("config_entry_id") for e in entities if e.get("platform") == "marstek_modbus"}
+    for f in found:
+        eid = next((str(x) for x in (f.entities.get("power"), f.entities.get("soc")) if x and entry.get(str(x))), None)
+        f.keuze = str(lees(entry[eid]) or "") if eid else ""
+
+
+_KEUZES = {"ev1/v2": "marstek_venus_e", "v1/v2": "marstek_venus_e", "ev3": "marstek_venus_e_v3", "v3": "marstek_venus_e_v3", "emax": "marstek_venus_e_max", "d": "marstek_venus_d",
+           "a": "marstek_venus_a"}
+
+
+def _keuze_geldt(f: Found) -> str:
+    """The profile key of the model chosen in the integration, when nothing that goes before it says otherwise (the name, the model code)."""
+    key = _KEUZES.get(f.keuze.replace(" ", "").lower(), "") if f.merk == "marstek" and not f.type and not _code_geldt(f) else ""
+    p = profielen.by_key(key) if key else None
+    return "" if p is not None and f.type_kwh and p.capacity_kwh and abs(float(f.type_kwh) - p.capacity_kwh) >= 0.02 else key
+
+
 def unit_for(f: Found, all_units: Any, by_device: dict[str, Any]) -> Any:
     """The unit of Pro that is this found battery, or None: by device id; else by an entity they share (a battery set up by hand has no device id); else by the place in the name of the unit
     (``MT1 <place>``): the entities of a unit set up by hand are not always the ones found, but the place is in the name of both (21-11-2026). Display only."""
@@ -364,10 +420,13 @@ def display_profile(f: Found, versie: str = "") -> tuple[Any, str]:
             base = profielen.by_key("marstek_venus_e_v3" if versie == "v3" else "marstek_venus_e")
             return replace(base, variant=versie), "eigen"
         code = _code_geldt(f) if p is None else ""
-        if code == "VNSA":  # Pro does not know this model yet: its name, no capacity or power made up, no rule of the Venus E
+        keuze = _keuze_geldt(f) if p is None and not code else ""
+        if code == "VNSA" or keuze == "marstek_venus_a":  # Pro does not know this model yet: its name, no capacity or power made up, no rule of the Venus E
             return replace(profielen.MARSTEK_MODELS[-1], key="marstek_venus_a", model="Venus A", variant="", capacity_kwh=None, match=""), "automatisch"
         if code:
             p = profielen.by_key("marstek_venus_e_v3" if code == "VNSE3" else "marstek_venus_d")
+        if keuze:
+            p = profielen.by_key(keuze)
         kwh = _naam_kwh(f)
         if p is None and kwh:
             fit = [m for m in profielen.MARSTEK_MODELS if m.capacity_kwh and abs(m.capacity_kwh - float(kwh)) < 0.02]
@@ -413,7 +472,7 @@ def versie_kiesbaar(f: Found) -> bool:
 
 def versie_vragen(f: Found, versie: str = "") -> bool:
     """Show the choice of the version: it may be named, and the model code does not tell it already (a choice made before stays visible)."""
-    return versie_kiesbaar(f) and (versie in VERSIES or _code_geldt(f) != "VNSE3")
+    return versie_kiesbaar(f) and (versie in VERSIES or _code_geldt(f) != "VNSE3" and not _keuze_geldt(f))
 
 
 def nominal_of(found: Found, nominal_entity_kwh: float | None) -> float | None:
@@ -543,6 +602,11 @@ def _goodwe_weg(got: dict[str, str | None], items: list[tuple[str, dict[str, Any
     got["ctl_action"] = got["ctl_power_w"] = None
     werk = keuzes("ctl_work_mode")
     return profielen.GOODWE_ECO, "" if werk is None or {"eco_charge", "eco_discharge"} <= set(werk) else "stand_ontbreekt"
+
+
+def powerocean_mag(f: "Found", serie: Any) -> bool:
+    """The one PowerOcean Pro may steer: found by Pro itself, with every entity the sequence needs, and of a serial number of which the model is known (``powerocean.SERIE_BEKEND``)."""
+    return f.profiel == powerocean.PROFIEL and all(f.entities.get(r) for r in powerocean.ROLLEN) and powerocean.serie_bekend(serie)
 
 
 def nooit_sturen(e: dict[str, Any]) -> bool:

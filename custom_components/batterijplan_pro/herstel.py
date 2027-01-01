@@ -34,6 +34,11 @@ def _timed(ext: Any) -> bool:
     return ext is not None and ext.schrijfwijze == "dienst" and ext.diensten.get("stop") == profielen.PASSIVE_SERVICE
 
 
+def _stand(ext: Any) -> bool:
+    """Only the work mode is kept, and it is always written back, whatever it shows now: the command of Pro changes it by itself."""
+    return _timed(ext) or _hub(ext) or profielen.stopknop(ext)  # Indevolt: its stop puts the battery in the mode of Pro too
+
+
 def _hub(ext: Any) -> bool:
     """(1.0.9) A battery whose every power command switches the work mode by itself: only the work mode is kept (never a set point), and it is always written after the 0 W."""
     return ext is not None and ext.profiel == profielen.HUB_KEY
@@ -45,7 +50,7 @@ TIMED_MODE = "passive"
 
 def controls(ctl: dict[str, Any], ext: Any) -> dict[str, str]:
     """entity id -> role of every control of this unit Pro may overwrite (``ext``: a battery of another brand than Marstek, else ``ctl`` of the control map)."""
-    src, roles = (ext.ctl, ("ctl_work_mode",) if _timed(ext) or _hub(ext) else ROLES_MAXIMA if profielen.rust_via_maxima(ext) else ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
+    src, roles = (ext.ctl, ("ctl_work_mode",) if _stand(ext) else ROLES_MAXIMA if profielen.rust_via_maxima(ext) else ROLES.get(ext.schrijfwijze, ())) if ext is not None else (ctl, MARSTEK_ROLES)
     return {str(src[r]): r for r in roles if src.get(r) and str(src[r]).split(".", 1)[0] in ("number", "select", "switch")}
 
 
@@ -117,6 +122,8 @@ class Book:
     def __init__(self) -> None:
         self.saved: dict[str, dict[str, str]] = {}
         self.skip: set[str] = set()
+        self.proef: set[str] = set()  # units Pro wrote to for its check (zelfcontrole.py) and that are not handed back yet: also after a crash they are
+        self._proef_vast: set[str] = set()  # ... as it is stored
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> "Book":
@@ -124,10 +131,17 @@ class Book:
         d = data or {}
         b.saved = {str(u): {str(e): str(v) for e, v in vals.items()} for u, vals in (d.get("bewaard") or {}).items() if isinstance(vals, dict) and vals}
         b.skip = {str(u) for u in d.get("overslaan") or ()}
+        b.proef = {str(u) for u in d.get("proef") or ()}
+        b._proef_vast = set(b.proef)
         return b
 
     def to_dict(self) -> dict[str, Any]:
-        return {"bewaard": {u: dict(v) for u, v in self.saved.items()}, "overslaan": sorted(self.skip)}
+        self._proef_vast = set(self.proef)
+        return {"bewaard": {u: dict(v) for u, v in self.saved.items()}, "overslaan": sorted(self.skip), **({"proef": sorted(self.proef)} if self.proef else {})}
+
+    def proef_nieuw(self) -> bool:
+        """Is there something about a check that is not stored yet?"""
+        return self.proef != self._proef_vast
 
     def capture(self, units: set[str], control: dict[str, dict[str, Any]], ext: dict[str, Any], state: StateGetter, attrs: Any, eigen: dict[str, Any], geerfd: Any = ()) -> bool:
         """Keep the values of the units Pro is about to write to for the first time. True when something was added."""
@@ -163,7 +177,7 @@ class Book:
                 volgt = role == "ctl_power_w" and bool(profielen.eigenschap(ext[u], "stand_eerst")) if ext.get(u) is not None else False  # this power only exists once the action runs again: after it
                 if role is None or (state(eid) in BAD and not volgt):
                     continue
-                if not _differs(eid, state(eid), kept) and not _timed(ext.get(u)) and not _hub(ext.get(u)):  # a timed command: the integration reads the mode only every 5th poll (about 5 minutes), so the mode shown can still be the old one: always written
+                if not _differs(eid, state(eid), kept) and not _stand(ext.get(u)):  # a timed command: the integration reads the mode only every 5th poll (about 5 minutes), so the mode shown can still be the old one: always written
                     covered.add(eid)
                     continue
                 a = (attrs(eid) if attrs else None) or {}

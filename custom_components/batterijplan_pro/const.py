@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
 
 DOMAIN = "batterijplan_pro"
 NAME = "Batterijplan Pro"
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 TWOX_DOMAIN = "batterijplan"  # the previous version: read once to take over settings and learned data (read only); Pro needs nothing of 2.x to run
 FRONTEND_URL = "/batterijplan_pro_frontend"
 CARD_FILE = "batterijplanpro-card.js"
@@ -20,6 +20,7 @@ BACKUP_BUTTONS = ("backup_maken", "backup_terugzetten", "afstelling_standaard", 
 
 # ---- Pro settings (config entry options). Key names equal those of the previous version where the meaning is the same.
 CONF_SENSOR_NET = "sensor_net"
+CONF_SENSOR_NET_EXPORT = "sensor_net_terug"  # the second sensor of a meter that gives taking and feeding in apart ("" = Pro looks for it itself)
 CONF_SENSOR_SOLAR = "sensor_zon"
 CONF_SENSOR_HP = "sensor_warmtepomp"  # the power of the heat pump, optional: it is part of the house use (the batteries cover it), only shown apart
 CONF_SENSOR_EV = "sensor_ev"
@@ -250,6 +251,8 @@ CONF_STEER_MT1 = "stuur_mt1"  # steer unit MT1 when Pro steers
 CONF_STEER_MT2 = "stuur_mt2"  # steer unit MT2: on by default like MT1
 PHASE_UNIT_KEYS = {u: f"fase_{u.lower()}" for u in UNIT_KEYS}  # per battery the phase it is on: weet_niet (Pro finds out with a test) | 1 | 2 | 3
 STEER_UNIT_KEYS = {u: f"stuur_{u.lower()}" for u in UNIT_KEYS}  # one switch per battery, on by default (a battery Pro found itself also needs its confirmation)
+# A battery on pause is not steered and not counted in the plan; only the user switches it on again (pauze.py)
+PAUSE_UNIT_KEYS = {u: f"pauze_{u.lower()}" for u in UNIT_KEYS}
 # A battery Pro found by itself is only steered after the user confirmed it: the setting holds the device id of the battery that was confirmed for this unit
 # (empty = not confirmed = the battery stays in Shadow). A different battery behind the unit (another device) is not confirmed. The two units set up by hand are already confirmed.
 CONF_CONFIRMED_MT1 = "bevestigd_mt1"
@@ -326,7 +329,7 @@ def energy_tax_follows(value: object, country: str | None, fixed: object = "") -
 
 
 DEFAULTS: dict[str, object] = {
-    CONF_SENSOR_NET: "", CONF_SENSOR_SOLAR: "", CONF_SENSOR_EV: "", CONF_SENSOR_NET_OWN: "", CONF_SENSOR_SOLAR_OWN: "", CONF_SENSOR_EV_OWN: "", CONF_SENSOR_EV_ON: "", CONF_SENSOR_HP: "", CONF_SENSOR_PEAK: "", CONF_SOLAR_TODAY: "", CONF_SOLAR_TOMORROW: "",
+    CONF_SENSOR_NET: "", CONF_SENSOR_NET_EXPORT: "", CONF_SENSOR_SOLAR: "", CONF_SENSOR_EV: "", CONF_SENSOR_NET_OWN: "", CONF_SENSOR_SOLAR_OWN: "", CONF_SENSOR_EV_OWN: "", CONF_SENSOR_EV_ON: "", CONF_SENSOR_HP: "", CONF_SENSOR_PEAK: "", CONF_SOLAR_TODAY: "", CONF_SOLAR_TOMORROW: "",
     CONF_PRICE_SENSOR: "", CONF_PRICE_BASIS: BASIS_INCL, CONF_COUNTRY: COUNTRY_AUTO, CONF_DAL_FROM: DAL_AUTO, CONF_DAL_TO: DAL_AUTO, CONF_SUPPLIER: "",
     **{unit_opt(u, f): 0 for u in UNIT_KEYS for f in UNIT_FIELDS if f != "standby_w"},  # (rendement: 0 = automatic)
     **{k: "weet_niet" for k in PHASE_UNIT_KEYS.values()},
@@ -345,11 +348,12 @@ DEFAULTS: dict[str, object] = {
     CONF_NOM_REGELAAR: "meter", CONF_NOM_ON: True, CONF_NOM_TARGET: 0, CONF_NOM_HYST: 30, CONF_NOM_IDLE: 5, CONF_NOM_KP: 0.3, CONF_NOM_KI: 0.3, CONF_NOM_KD: 0.1,
     CONF_NOM_ERR_DAMP: 20, CONF_NOM_OUT_DAMP: 0, CONF_NOM_HIST: True, CONF_WEAR_ON: False, CONF_WEAR_COUNT: False, CONF_WEAR_CT: 0.0, CONF_WEAR_ROTATION: "dag", CONF_WARM_GRENS: 35, CONF_EXP_AUTO: False, CONF_AUTO_VAN: "23", CONF_AUTO_TOT: "07", CONF_EXP_WEAR: False, CONF_SETUP_DONE: True, CONF_STEER_MODE: STEER_SHADOW, **{k: True for k in STEER_UNIT_KEYS.values()},
     **{k: "" for k in CONFIRM_UNIT_KEYS.values()},
+    **{k: False for k in PAUSE_UNIT_KEYS.values()},
 }
 
 # Fields of every step of the settings flow (the flow builds its forms from this; a test checks every field has a label in NL, EN and DE)
 STEP_FIELDS: dict[str, list[str]] = {
-    "bronnen": [CONF_SENSOR_NET, CONF_SENSOR_SOLAR, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR_OWN, CONF_SENSOR_EV_OWN],
+    "bronnen": [CONF_SENSOR_NET, CONF_SENSOR_NET_EXPORT, CONF_SENSOR_SOLAR, CONF_SENSOR_EV, CONF_SENSOR_EV_ON, CONF_SOLAR_TODAY, CONF_SOLAR_TOMORROW, CONF_SENSOR_NET_OWN, CONF_SENSOR_SOLAR_OWN, CONF_SENSOR_EV_OWN],
     "batterij": [CONF_ROUND_TRIP, CONF_MIN_SPREAD, CONF_MARGIN, CONF_RESERVE_KWH, CONF_DEFAULT_POWER, *(unit_opt(u, f) for u in UNIT_KEYS for f in UNIT_FIELDS)],
     "contract": [CONF_CONTRACT, CONF_FLANDERS, CONF_CONTRACT_START],
     "vast": [CONF_TARIFF, CONF_FEED_IN_PRICE],

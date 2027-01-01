@@ -34,7 +34,11 @@ TEKST: dict[str, tuple[tuple[str, str, str] | None, str]] = {
     "batterij:ok": (("Uitlezen en sturen kan.", "Reading and steering are possible.", "Auslesen und Steuern sind möglich."), ""),
     "batterij:geen_batterij": (("Pro vindt geen batterij.", "Pro finds no battery.", "Pro findet keine Batterie."), "b_beheer"),
     "batterij:niet_leesbaar": (("De laadstand of het vermogen is niet te lezen.", "The level or the power cannot be read.", "Ladestand oder Leistung sind nicht lesbar."), "b_sturen"),
+    "batterij:zelfcontrole": (("Pro controleert deze batterij nog.", "Pro is still checking this battery.", "Pro prüft diese Batterie noch."), "b_sturen"),
+    "batterij:zelfcontrole_fout": (("Uitlezen kan. Pro stuurt deze batterij niet, want de controle ging niet goed.", "Reading works. Pro does not steer this battery, because the check failed.",
+                                    "Auslesen geht. Pro steuert diese Batterie nicht, denn die Prüfung ist fehlgeschlagen."), "b_sturen"),
     "batterij:niet_stuurbaar": (("Uitlezen kan, sturen niet.", "Reading works, steering does not.", "Auslesen geht, Steuern nicht."), "b_sturen"),
+    "batterij:op_pauze": (("Op pauze.", "Paused.", "Pausiert."), ""),  # the screens put the date in its place (the line carries ``sinds``)
     "batterij:zelf_toegevoegd": (None, "b_sturen"),  # the sentence of HERKEN: the card shows it with a button in more places
     "batterij:entiteiten_uit": (("Er staan benodigde entiteiten uit in de integratie.", "Required entities are switched off in the integration.",
                                  "Benötigte Entitäten sind in der Integration deaktiviert."), "b_sturen"),

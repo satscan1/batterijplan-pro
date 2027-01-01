@@ -21,7 +21,7 @@ Die Beträge und Werte in den Bildern sind Beispielwerte.
 11. **Diagramm**: links der Linie Jetzt die letzten 24 Stunden (gemessene Ladung durchgezogen, erwartete Ladung gepunktet, die gemessene Sonne orange, die erwartete Sonne violett), rechts der Plan. Zeigen oder tippen für Einzelheiten.
 12. **Balken je Viertelstunde**: farbig, wo Pro in dieser Viertelstunde etwas anderes macht als Null am Zähler.
 
-Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = entladen, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Das Diagramm färbt nur, wo Pro etwas anderes macht als Null am Zähler. Grün ist dann zusätzliches Entladen für dein Haus. Keine Farbe bedeutet: Pro folgt Null am Zähler.
+Die Farben der Aktionen: blau = aus dem Netz laden, lila = Laden mit Sonne, grün = Eigenverbrauch, orange = für später halten, pink = einspeisen, grau = nicht laden und nicht entladen. Das Diagramm färbt nur, wo Pro etwas anderes macht als Null am Zähler. Grün ist dann zusätzliches Entladen für dein Haus. Keine Farbe bedeutet: Pro folgt Null am Zähler.
 
 ## Die Statuskarte
 
@@ -131,6 +131,8 @@ Warst du die vorige Aufteilung mit drei Reitern gewohnt? Alle deine Einstellunge
 - **Niedrigster und höchster Ladestand.** Ein Balken je Batterie, mit der Untergrenze, der Reserve, der Marge und dem, was frei nutzbar ist. Verschiebe den niedrigsten und den höchsten Ladestand, dann siehst du sofort, was das bewirkt. Der niedrigste Ladestand ist nur der Wert der Batterie selbst. Was du einstellst, steht da. Eine Reserve und eine Sicherheitsmarge kommen einmal obendrauf. Hast du eine davon oder beide, sagt eine Zeile unter dem Balken, wie viel das jetzt ist, zum Beispiel „Darüber hält Pro noch 0,5 kWh Reserve und 0,1 kWh Sicherheitsmarge zurück, für alle Batterien zusammen.“ Bei einer dynamischen Reserve ist das die Reserve von diesem Moment. Wo Pro genau mit dem Entladen aufhört, steht unter Alle Zahlen. Eine Marstek Venus E meldet ab Werk 12 % als niedrigsten Ladestand. Pro rechnet bei ihr mit 11 % als niedrigstem Ladestand statt mit 12 %, auch wenn sie nichts meldet. Eine Sicherheitsmarge oder Reserve kommt noch obendrauf. Meldet die Batterie mehr als 12 %, dann gilt das. Trägst du selbst einen Wert ein, bleibt er gültig; bei einer Venus E, die 12 % meldet, darf er auch 11 % sein, nicht niedriger. Bleibt die Batterie doch bei 12 % stehen, ist das in Ordnung: Pro sieht sie als leer an, bis sie wieder geladen wurde, und eine andere Batterie übernimmt. Pro ändert nichts an der Batterie selbst.
 - **Reserve für alle Batterien zusammen.** Fest oder dynamisch, siehe unten.
 
+**Eine Batterie pausieren.** Nutzt du eine Batterie eine Zeit lang nicht oder willst du sie abklemmen, dann pausiere sie unten auf ihrer Karte mit **Pausieren**. Pro steuert sie dann nicht mehr, rechnet sie nicht in den Plan ein und meldet nichts über sie, auch nicht, wenn sie nicht erreichbar ist. Deine Einstellungen und Zahlen bleiben erhalten. Die Batterie folgt danach ihrem eigenen Modus; soll sie ganz aus sein, schalte sie selbst aus, sobald „pausiert“ dasteht. Abklemmen ist meist nicht nötig: Solange eine Batterie angeschlossen bleibt, kann sie sich oft selbst in gutem Zustand halten. Sieh in der Anleitung deiner Batterie nach, was dort gilt. Mit **Wieder einschalten** macht sie wieder mit, ohne dass Pro erneut um Erlaubnis fragt. Sind alle Batterien pausiert, macht Pro keinen Plan; das Lernen deines Verbrauchs läuft weiter.
+
 <p align="center"><img src="screenshots/de/17-reserve.webp" width="60%" alt="Reserve für alle Batterien zusammen"></p>
 
 **Die Reserve: fest oder dynamisch.** Fest (der Standard) behält die Zahl, die du einträgst, jeden Tag. Dynamisch: jeden Abend zu Beginn der Talzeit legt Pro die Reserve für diese Nacht und den nächsten Tag aus der morgen erwarteten Sonne fest. Genug Sonne, um die Batterie ganz zu füllen: 0,3-mal deine Zahl. Fast keine Sonne: 1,2-mal deine Zahl. Dazwischen folgt sie. Nie über 80 % der Batterie und nie unter ihrem eigenen Mindestniveau. Ist deine Reserve 0 kWh, tut Dynamisch nichts. Das Fenster Batterien und der Bericht sagen „Reserve heute Nacht x % (morgen y kWh Sonne erwartet)“. Ohne Spitzenregel geht Pro nicht unter die Reserve. Mit der Spitzenregel (Flandern) geht die Spitzenkappung immer vor und darf die Reserve nutzen: die Reserve ist dann für die Spitze da und für nichts anderes (nicht für das Haus, Null am Zähler, Einspeisen oder das Auto).
@@ -158,7 +160,7 @@ Unbekanntes steht als „unbekannt, eintragen“ da; so eine Zeile rückt von se
 
 <p align="center"><img src="screenshots/de/03-standaard.webp" width="95%" alt="Einstellungen, Vertrag und Preise"></p>
 
-Pro fragt nur, was es nicht wissen kann. Alles über Verträge steht in [06](06-contracts.de.md).
+Pro fragt nur, was es nicht wissen kann. Alles über Verträge steht in [08](08-contracts.de.md).
 
 - **Drei Fragen.** Dein Lieferant (wähle aus der Liste oder tippe selbst einen Namen), die Art des Vertrags mit drei Schaltflächen (**Dynamisch**, **Variabel** oder **Fest**) und das Startdatum. Weiß Pro nicht sicher, welche Art du hast, fragt es danach und trägt nichts ein.
 - **Was Pro weiß.** Darunter steht ein Feld mit dem, was du jetzt je kWh zahlst und zurückbekommst, und woraus das besteht. Hast du einen Bonus oder ändert sich etwas am 1. Januar, steht das auch dort. Ein grüner Haken bedeutet, dass alles ausgefüllt ist. Fehlt noch etwas, steht dort, was. Hast du Werte deines Lieferanten geändert, nennt das Feld sie.
@@ -189,7 +191,7 @@ Pro fragt nur, was es nicht wissen kann. Alles über Verträge steht in [06](06-
 
 **Macht Pro selbst.**
 
-- **Preisunterschied zum Entladen**: wie viel Preisunterschied nötig ist, bevor sich Laden oder Entladen nach Preis lohnt. Das ist der gemessene Verlust deiner Batterie plus 2 Cent je kWh, plus der Betrag für Verschleiß, wenn du ihn einrechnen lässt. Pro rechnet das selbst aus; du kannst es nur lesen. Siehe [03](03-how-it-works.de.md#der-preisunterschied-zum-entladen).
+- **Preisunterschied zum Entladen**: wie viel Preisunterschied nötig ist, bevor sich Laden oder Entladen nach Preis lohnt. Das ist der gemessene Umwandlungsverlust deiner Batterie plus 2 Cent je kWh Mindestvorteil, plus der Betrag für Verschleiß, wenn du ihn einrechnen lässt. Pro rechnet das selbst aus; du kannst es nur lesen. Siehe [03](03-how-it-works.de.md#der-preisunterschied-zum-entladen).
 - **Feineinstellung von Null am Zähler**: die sieben Werte der Regelung, mit dem, was Pro gelernt hat. Pro stellt sie selbst ein.
 
 ### E-Auto und Großverbraucher

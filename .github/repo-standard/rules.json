@@ -1,0 +1,44 @@
+{
+  "standard": "1.0.0",
+  "languages": {"app": ["en", "nl", "de"], "data": ["en"]},
+  "fields": {
+    "app": ["format", "standard", "type", "name", "repository", "version_source", "package", "required", "extra_docs", "deviations", "files"],
+    "data": ["format", "standard", "type", "name", "repository", "version_source", "required", "extra_docs", "deviations", "files"]
+  },
+  "required": {
+    "app": ["readme", "why", "01-installation", "02-screen", "03-how-it-works", "04-maintenance", "05-troubleshooting", "06-faq", "logo", "infographic", "overview-numbered", "screenshots", "changelog", "release-notes", "license", "license-icons", "contributing", "pull-request-template", "issue-forms", "marketplace"],
+    "data": ["readme", "changelog", "license", "contributing", "issue-forms"]
+  },
+  "parts": {
+    "readme": ["README{lang}.md"],
+    "why": ["docs/why-*{lang}.md"],
+    "01-installation": ["docs/01-installation{lang}.md"],
+    "02-screen": ["docs/02-screen{lang}.md"],
+    "03-how-it-works": ["docs/03-how-it-works{lang}.md"],
+    "04-maintenance": ["docs/04-maintenance{lang}.md"],
+    "05-troubleshooting": ["docs/05-troubleshooting{lang}.md"],
+    "06-faq": ["docs/06-faq{lang}.md"],
+    "logo": ["docs/images/logo.png"],
+    "infographic": ["docs/images/infographic-{code}.webp"],
+    "overview-numbered": ["docs/images/overview-numbered-{code}.webp"],
+    "screenshots": ["docs/screenshots/{code}/*.webp"],
+    "changelog": ["CHANGELOG.md|changelog.json"],
+    "release-notes": ["docs/release-notes-{version}.md"],
+    "license": ["LICENSE"],
+    "license-icons": ["LICENSE-ICONS.md"],
+    "contributing": ["CONTRIBUTING.md"],
+    "pull-request-template": [".github/PULL_REQUEST_TEMPLATE.md"],
+    "issue-forms": [".github/ISSUE_TEMPLATE/*.yml"],
+    "marketplace": ["hacs.json"]
+  },
+  "readme_headings": {
+    "en": ["What {name} does", "What you see", "New in {version}", "What you need", "Installation", "Documentation", "Questions and problems", "Support this project", "License"],
+    "nl": ["Wat {name} doet", "Wat je ziet", "Nieuw in {version}", "Wat je nodig hebt", "Installeren", "Documentatie", "Vragen en problemen", "Steun dit project", "Licentie"],
+    "de": ["Was {name} tut", "Was du siehst", "Neu in {version}", "Was du brauchst", "Installation", "Dokumentation", "Fragen und Probleme", "Unterstütze dieses Projekt", "Lizenz"]
+  },
+  "never_deviate": ["part:readme", "part:changelog", "part:license", "part:license-icons", "standard-file", "fixed-files", "versions", "license", "privacy", "links"],
+  "fixed_files": {
+    "app": [".github/repo-standard/rules.json", ".github/repo-standard/check.py", ".github/repo-standard/package.py", ".github/workflows/standard.yml", ".github/workflows/package.yml"],
+    "data": [".github/repo-standard/rules.json", ".github/repo-standard/check.py", ".github/workflows/standard.yml"]
+  }
+}

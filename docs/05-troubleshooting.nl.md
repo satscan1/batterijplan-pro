@@ -2,7 +2,7 @@
 
 *[Terug naar de README](../README.nl.md) · English: [05-troubleshooting.md](05-troubleshooting.md) · Deutsch: [05-troubleshooting.de.md](05-troubleshooting.de.md)*
 
-Gewone vragen over hoe Pro werkt staan in [08 · Veelgestelde vragen](08-faq.nl.md).
+Gewone vragen over hoe Pro werkt staan in [06 · Veelgestelde vragen](06-faq.nl.md).
 
 ## Sturen staat aan, maar de batterij doet niets
 
@@ -101,6 +101,10 @@ Pro zoekt de batterijen bij het starten. Herstart Home Assistant eerst.
 
 Pro stuurt hem als een batterij 5 minuten lang iets anders doet dan Pro vraagt: de verkeerde kant op, vermogen terwijl Pro om rust vraagt, veel meer dan gevraagd, of stilstaan terwijl hij kan werken. Pro heeft het dan al drie keer opnieuw geprobeerd. Is een batterij vol, leeg of te koud, dan krijg je deze melding niet. Meestal stuurt iets anders de batterij: een CT van de batterij zelf, de app van de fabrikant (zet hem niet op handmatig) of een andere regeling. Zet dat uit; Pro meldt het als de batterij weer volgt. Het rapport toont het moment bij Acties. Wil je deze melding uitzetten, open dan Instellingen, kies de tegel **Meldingen** en open daar **Meer**.
 
+## Wat gebeurt er als Home Assistant plotseling uitvalt?
+
+Sluit je Home Assistant gewoon af of herstart je hem, dan stopt Pro je batterij eerst en zet hij de oude stand terug. Valt Home Assistant plotseling uit, bijvoorbeeld door een storing, dan kan Pro dat niet meer doen. Een Indevolt gaat dan door met de laatste opdracht. Was hij aan het laden, dan laadt hij door tot je hoogste lading; dat kan met stroom van het net. Was hij aan het ontladen, dan ontlaadt hij door tot je laagste lading; wat je huis niet gebruikt, gaat dan naar het net. Verder dan jouw laagste en hoogste lading gaat hij niet. Start Home Assistant weer, dan neemt Pro het over. Duurt het lang, zet de batterij dan in de app van de fabrikant terug op zijn eigen stand.
+
 ## Melden
 
 Kom je er niet uit? Meld het vanuit Pro zelf: **Rapport**, **Iets melden**. Dan stuurt Pro de gegevens mee waarmee een probleem snel te vinden is.
@@ -122,4 +126,4 @@ Alleen een beheerder van Home Assistant kan de gegevens meesturen. Het rapport z
 
 Vragen of meepraten? Kom naar de [SatScan Discord](https://discord.gg/eASY4eu7rF).
 
-Verder: [06 · Contracten](06-contracts.nl.md)
+Verder: [06 · Veelgestelde vragen](06-faq.nl.md)

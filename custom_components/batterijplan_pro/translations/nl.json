@@ -811,6 +811,33 @@
       "stuur_mt9": {
         "name": "Batterij 9 sturen"
       },
+      "pauze_mt1": {
+        "name": "Batterij 1 op pauze"
+      },
+      "pauze_mt2": {
+        "name": "Batterij 2 op pauze"
+      },
+      "pauze_mt3": {
+        "name": "Batterij 3 op pauze"
+      },
+      "pauze_mt4": {
+        "name": "Batterij 4 op pauze"
+      },
+      "pauze_mt5": {
+        "name": "Batterij 5 op pauze"
+      },
+      "pauze_mt6": {
+        "name": "Batterij 6 op pauze"
+      },
+      "pauze_mt7": {
+        "name": "Batterij 7 op pauze"
+      },
+      "pauze_mt8": {
+        "name": "Batterij 8 op pauze"
+      },
+      "pauze_mt9": {
+        "name": "Batterij 9 op pauze"
+      },
       "ev_aan_gebruiken": {
         "name": "Auto laadt: aan/uit-sensor gebruiken"
       },
@@ -908,6 +935,9 @@
       },
       "sensor_net": {
         "name": "Sensor netvermogen (+ = afname)"
+      },
+      "sensor_net_terug": {
+        "name": "Sensor voor teruglevering"
       },
       "sensor_zon": {
         "name": "Sensor zonnevermogen (optioneel)"

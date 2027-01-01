@@ -1,0 +1,65 @@
+# Package: start by hand for a draft release. Builds the installation package from the main branch,
+# fixes the draft to that exact commit and attaches the package. Refuses a release that is already public.
+# After publishing: downloads the public package and compares it with the tag.
+name: Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of the draft release, e.g. v1.0.0"
+        required: true
+  release:
+    types: [published]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: The release is a draft and the tag is new
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a valid tag"; exit 1; }
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ] || { echo "There is no draft release $TAG"; exit 1; }
+          [ -z "$(git ls-remote --tags origin "refs/tags/$TAG")" ] || { echo "Tag $TAG already exists"; exit 1; }
+      - name: Build, check and attach
+        run: |
+          python3 .github/repo-standard/check.py
+          commit=$(git rev-parse HEAD)
+          file=$(python3 -c "import json;print(json.load(open('repo-standard.json'))['package']['file'])")
+          python3 .github/repo-standard/package.py build "$commit" "$TAG" "$RUNNER_TEMP/$file" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release edit "$TAG" --draft --target "$commit"
+          gh release upload "$TAG" "$RUNNER_TEMP/$file" --clobber
+
+  verify:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          fetch-depth: 0
+      - name: Compare the public package with the tag
+        run: |
+          file=$(python3 -c "import json;print(json.load(open('repo-standard.json'))['package']['file'])")
+          gh release download "$TAG" --pattern "$file" --dir "$RUNNER_TEMP"
+          python3 .github/repo-standard/package.py verify "$TAG" "$RUNNER_TEMP/$file" | tee -a "$GITHUB_STEP_SUMMARY"

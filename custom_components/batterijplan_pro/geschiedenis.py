@@ -1,7 +1,7 @@
 """Fill the gap after a restart or an update from the history of Home Assistant (no Home Assistant imports).
 
-Only what the recorder has: a value that cannot be found stays empty. Nothing here is settled or valued: the money comparison (the shadow book) is not touched. The result is only used to draw the lines
-of the charts: the points of the last 30 minutes (Meters, Batteries) and the stored energy and solar power per quarter of the last 24 hours (the big chart).
+Only what the recorder has: a value that cannot be found stays empty. The points of the last 30 minutes (Meters, Batteries) and the stored energy and solar power per quarter of the last 24 hours
+(the big chart) only draw lines. The quarters that fell in a restart are built by ``kwartier_uit_reeksen`` and are then settled like measured ones (the engine does that, and marks them).
 A series is a list of ``(timestamp, value)`` sorted by time, the value held from its moment until the next one. In the series of a state of charge a value can be None: from that moment on the
 history itself said it was not known.
 """
@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from typing import Any, Callable
+
+try:  # the integration, and the tests that load the module on its own
+    from . import peak
+except ImportError:  # pragma: no cover
+    import peak  # type: ignore[no-redef]
 
 QUARTER = 900
 BUCKET_S = 10
@@ -63,7 +68,7 @@ def _zonder_kort_weg(serie: list[tuple[float, float | None]]) -> list[tuple[floa
     return uit + weg
 
 
-def reeks(states: list[Any], factor_kw: bool = True) -> list[tuple[float, float | None]]:
+def reeks(states: list[Any], factor_kw: bool = True, gaten: bool = False) -> list[tuple[float, float | None]]:
     """From the states of the recorder (objects with ``state``, ``last_updated`` and ``attributes``) to a series in W (kW times 1000); unknown values are left out.
     ``factor_kw`` False is a state of charge (%): it holds until the history says something else, so there unavailable, unknown and what is no number stay in the series as None, except a short drop-out."""
     out: list[tuple[float, float | None]] = []
@@ -73,12 +78,37 @@ def reeks(states: list[Any], factor_kw: bool = True) -> list[tuple[float, float 
         except (TypeError, ValueError):
             v = float("nan")
         if v != v or v in (float("inf"), float("-inf")):
-            if not factor_kw:
+            if gaten or not factor_kw:
                 out.append((float(s.last_updated.timestamp()), None))
             continue
         unit = str((getattr(s, "attributes", None) or {}).get("unit_of_measurement") or "").lower()
         out.append((float(s.last_updated.timestamp()), v * 1000.0 if factor_kw and unit == "kw" else v))
-    return sorted(out) if factor_kw else _zonder_kort_weg(sorted(out, key=lambda x: x[0]))
+    out.sort(key=lambda x: x[0])
+    return out if factor_kw else _zonder_kort_weg(out)
+
+
+def verschil(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """``a`` minus ``b`` as one series: a point at every change of either, once both have a value (each holds until its next point)."""
+    wijzigingen = sorted([(t, 0, v) for t, v in a] + [(t, 1, v) for t, v in b], key=lambda x: x[0])
+    nu: list[float | None] = [None, None]
+    uit: dict[float, float] = {}
+    for t, welke, v in wijzigingen:
+        nu[welke] = v
+        if nu[0] is not None and nu[1] is not None:
+            uit[t] = nu[0] - nu[1]
+    return list(uit.items())
+
+
+def som(reeksen: list[list[tuple[float, float]]]) -> list[tuple[float, float]]:
+    """The series added up: a point at every change of any, once all have a value (each holds until its next point)."""
+    wijzigingen = sorted([(t, i, v) for i, r in enumerate(reeksen) for t, v in r], key=lambda x: x[0])
+    nu: dict[int, float] = {}
+    uit: dict[float, float] = {}
+    for t, i, v in wijzigingen:
+        nu[i] = v
+        if len(nu) == len(reeksen):
+            uit[t] = sum(nu.values())
+    return list(uit.items())
 
 
 def _stand(p: float | None) -> str | None:
@@ -132,3 +162,15 @@ def kwartieren(zon: list | None, soc: dict[str, list], cap: dict[str, float], t0
                 out[t] = {"rl": rl, "kw": kw, "ra": ra}
         t += QUARTER
     return out
+
+
+METER_STIL_S = 300  # a grid meter changes all the time: when the history has nothing new for this long, Home Assistant did not record (it was down), and the held value says nothing about that time
+
+
+def kwartier_uit_reeksen(t: int, meet: Callable[[float], "dict[str, float | None]"]) -> dict[str, Any]:
+    """One quarter in the form of ``peak.QuarterSet``, from ``meet(moment)`` (the values of net, sol, use, bat and ev at that moment, None = not known), asked in steps of ``BUCKET_S``.
+    What is not known does not count as measured, so the same minimum of measured time decides as for a live quarter."""
+    qs = peak.QuarterSet(("net", "sol", "use", "bat", "ev"))
+    for s in range(t, t + QUARTER, BUCKET_S):
+        qs.observe(float(s), meet(s + BUCKET_S / 2))
+    return qs.observe(float(t + QUARTER), {})[0]

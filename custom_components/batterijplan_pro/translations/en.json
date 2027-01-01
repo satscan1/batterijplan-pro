@@ -811,6 +811,33 @@
       "stuur_mt9": {
         "name": "Steer Battery 9"
       },
+      "pauze_mt1": {
+        "name": "Battery 1 paused"
+      },
+      "pauze_mt2": {
+        "name": "Battery 2 paused"
+      },
+      "pauze_mt3": {
+        "name": "Battery 3 paused"
+      },
+      "pauze_mt4": {
+        "name": "Battery 4 paused"
+      },
+      "pauze_mt5": {
+        "name": "Battery 5 paused"
+      },
+      "pauze_mt6": {
+        "name": "Battery 6 paused"
+      },
+      "pauze_mt7": {
+        "name": "Battery 7 paused"
+      },
+      "pauze_mt8": {
+        "name": "Battery 8 paused"
+      },
+      "pauze_mt9": {
+        "name": "Battery 9 paused"
+      },
       "ev_aan_gebruiken": {
         "name": "Car charges: use the on/off sensor"
       },
@@ -908,6 +935,9 @@
       },
       "sensor_net": {
         "name": "Grid power sensor (+ = import)"
+      },
+      "sensor_net_terug": {
+        "name": "Sensor for feed-in"
       },
       "sensor_zon": {
         "name": "Solar power sensor (optional)"

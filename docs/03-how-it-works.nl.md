@@ -13,11 +13,11 @@ Pro maakt een plan zo ver vooruit als de energieprijzen bekend zijn, houdt reken
 Pro kijkt zo ver vooruit als de prijzen bekend zijn, met per kwartier je verwachte huisverbruik en de zonverwachting, en stuurt per kwartier bij. Voor elke kWh stelt hij vier vragen:
 
 1. **Hoeveel zon komt er?** Wat de zon over heeft gaat de batterij in en dekt later je huis. Dat is Nul op de Meter, het vertrekpunt. In een kwartier met zonoverschot ontlaadt Pro nooit.
-2. **Loont goedkoop bijladen voor eigen verbruik?** Alleen als het prijsverschil groter is dan wat bij laden en ontladen verloren gaat (het gemeten rendement van je eigen batterijen) plus 2 cent per kWh. Laat je slijtage meerekenen, dan komt die er nog bij. Wat de zon later nog aanvult, laadt Pro niet van het net.
-3. **Loont terugleveren?** Je huis gaat voor. Pro verkoopt alleen de kWh die meer opleveren dan bewaren, na het verlies, de 2 cent en de slijtage als je die laat meerekenen.
+2. **Loont goedkoop bijladen voor eigen gebruik?** Alleen als het prijsverschil groter is dan het omzettingsverlies (volgens het gemeten rendement van je eigen batterijen) plus 2 cent per kWh minimaal voordeel. Gebruik je de stroom zelf, dan telt de prijs die je anders voor stroom van het net betaalt. Laat je slijtage meerekenen, dan komt die er nog bij. Wat de zon later nog aanvult, laadt Pro niet van het net.
+3. **Loont terugleveren?** Je huis gaat voor. Pro verkoopt alleen de kWh die meer opleveren dan bewaren, na het omzettingsverlies, de 2 cent minimaal voordeel en de slijtage als je die laat meerekenen. Lever je terug, dan telt wat je leverancier je ervoor betaalt.
 4. **Levert het plan meer op dan alleen Nul op de Meter?** Zo niet, dan doet Pro Nul op de Meter. Het verschil in euro staat in de briefing.
 
-In de grafiek heeft elke actie een kleur: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen. De grafiek kleurt alleen waar Pro iets anders doet dan Nul op de Meter. Groen is dan extra ontladen voor je huis. Geen kleur betekent: Pro volgt Nul op de Meter. Wil je iets niet, dan zet je het uit in Instellingen, bij de tegel **Sturen en regels**.
+In de grafiek heeft elke actie een kleur: blauw = laden van het net, paars = laden met zon, groen = eigen gebruik, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen. De grafiek kleurt alleen waar Pro iets anders doet dan Nul op de Meter. Groen is dan extra ontladen voor je huis. Geen kleur betekent: Pro volgt Nul op de Meter. Wil je iets niet, dan zet je het uit in Instellingen, bij de tegel **Sturen en regels**.
 
 ## Waarom verkoopt Pro soms bijna de hele batterij?
 
@@ -38,8 +38,8 @@ Pro rekent zo ver vooruit als de prijzen bekend zijn en maakt deze afweging per 
 
 Laden of ontladen op prijs loont alleen als er iets overblijft. Pro bepaalt zelf hoeveel prijsverschil daarvoor nodig is; je hoeft niets in te stellen. Hij telt drie dingen op:
 
-- het verlies bij laden en ontladen, zoals Pro dat bij je eigen batterijen meet;
-- vast 2 cent per kWh;
+- het omzettingsverlies bij laden en ontladen, zoals Pro dat bij je eigen batterijen meet;
+- 2 cent per kWh minimaal voordeel;
 - het bedrag voor slijtage dat je zelf invult, als je slijtage laat meerekenen. Rekent Pro met de gemeten waarden van Battery Capacity Pro, dan telt de slijtage op een andere manier mee (zie [hieronder](#slijtage-meerekenen)).
 
 Wil je de waarden van nu zien? Open Instellingen, kies de tegel **Sturen en regels** en open daar **Doet Pro zelf**. Ze staan bij **Prijsverschil om te ontladen**. Die regel is alleen om te lezen.
@@ -48,7 +48,7 @@ In oudere versies kon je zelf een prijsverschil invullen, of Pro het laten leren
 
 ## Slijtage meerekenen
 
-Standaard uit: alleen het rendement en de 2 cent tellen. Zet je **Slijtage meerekenen** aan (open Instellingen, kies de tegel **Batterijen** en open daar **Meer**), dan zijn er twee manieren:
+Standaard uit: alleen het omzettingsverlies en de 2 cent minimaal voordeel tellen. Zet je **Slijtage meerekenen** aan (open Instellingen, kies de tegel **Batterijen** en open daar **Meer**), dan zijn er twee manieren:
 
 - **Met Battery Capacity Pro en Aansluiten op EMS aan** gebruikt Pro de gemeten waarden van die app: de cycli en de leeftijd van elke batterij. Pro houdt het plan dan binnen het cyclusbudget van de garantie. De kleinste winsten vallen het eerst af; stroom voor je huis wordt nooit beperkt. Vul in die app de aankoopdatum van elke batterij in.
 - **Zonder die waarden** vul je zelf het **bedrag per kWh** in, in cent. Standaard 0. Pro telt dat bedrag op bij de 2 cent.
@@ -71,7 +71,17 @@ De som voor dat bedrag: aankoopbedrag / gegarandeerde cycli / capaciteit in kWh.
 
 ## Welke batterijen
 
-Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Huawei LUNA2000, Sungrow, Fox ESS als je integratie de keuze “Force Charge Mode” heeft (ook bij de merken die dezelfde omvormer onder eigen naam verkopen), Sigenergy SigenStor en Victron GX. EcoFlow PowerOcean leest Pro alleen uit. Een Solis herkent Pro niet zelf: die voeg je zelf toe, en dan kan Pro hem sturen. Bij Homevolt staat de sensor voor het vermogen eerst uit; Pro vraagt je om hem aan te zetten. Bij GoodWe hangt het van je integratie af. Kan de integratie het vermogen instellen, dan stuurt Pro in watt. Kan ze alleen laden en ontladen op vaste snelheid, dan stuurt Pro beperkt. Kan ze geen van beide, dan leest Pro de batterij alleen uit. Schijnt de zon volop terwijl de batterij ontlaadt, dan kan de omvormer je zonnepanelen tijdelijk begrenzen. Ook batterijen van de integratie die veel merken bedient (bijvoorbeeld Voltdeer, Sunpura, Lunergy, AEG Solarcube en TSUN) worden herkend, elk apparaat als een eigen batterij. Pro stuurt elke batterij pas na jouw bevestiging.
+Pro stuurt elke batterij waarvan de integratie stuur-entiteiten heeft: Marstek, Zendure SolarFlow, Anker SOLIX (officiële integratie), Sessy, EcoFlow STREAM, MyGrid ModuleTwo, Homevolt, Indevolt (officiële integratie), Huawei LUNA2000, Sungrow, Fox ESS als je integratie de keuze “Force Charge Mode” heeft (ook bij de merken die dezelfde omvormer onder eigen naam verkopen), Sigenergy SigenStor en Victron GX. Een Solis herkent Pro niet zelf: die voeg je zelf toe, en dan kan Pro hem sturen. Bij Homevolt staat de sensor voor het vermogen eerst uit; Pro vraagt je om hem aan te zetten. Bij GoodWe hangt het van je integratie af. Kan de integratie het vermogen instellen, dan stuurt Pro in watt. Kan ze alleen laden en ontladen op vaste snelheid, dan stuurt Pro beperkt. Kan ze geen van beide, dan leest Pro de batterij alleen uit. Schijnt de zon volop terwijl de batterij ontlaadt, dan kan de omvormer je zonnepanelen tijdelijk begrenzen. Ook batterijen van de integratie die veel merken bedient (bijvoorbeeld Voltdeer, Sunpura, Lunergy, AEG Solarcube en TSUN) worden herkend, elk apparaat als een eigen batterij. Pro stuurt elke batterij pas na jouw bevestiging.
+
+Een Indevolt geeft zijn waarden elke 30 seconden door. Pro stuurt hem daarom rustiger bij dan een batterij die elke seconde meldt, en controleert hem eerst.
+
+**EcoFlow PowerOcean.** Pro kan hem laden, ontladen en vasthouden via de integratie van EcoFlow op je eigen netwerk.
+- Zet in de app van EcoFlow de regelwijze op Modbus.
+- Pro stuurt hem alleen als hij de enige batterij is die meedoet; naast een andere batterij leest Pro hem alleen uit.
+- Voor het eerst sturen controleert Pro kort of laden, ontladen en vasthouden werken. Gaat dat niet goed, dan geeft Pro hem terug en stuurt hem niet.
+- Vraagt je plan niets bijzonders, dan staat de batterij in zijn eigen stand. Bij vasthouden geeft Pro een instelpunt van 1 W; komt er dan zon over, dan gaat hij terug naar zijn eigen stand om die op te slaan.
+- Je noodstroomreserve leest Pro alleen; daaronder plant Pro niet.
+- We hebben zelf geen PowerOcean. Kijk de eerste dagen mee. De PowerOcean Plus kan bij grote sprongen in het verbruik schommelen.
 
 **Een Marstek stuurt Pro langs drie routes:**
 
@@ -88,6 +98,14 @@ Sturen via de **API van Marstek** raden we af: die is niet stabiel en de batteri
 **Een batterij die Pro niet kent:** Pro leest alle entiteiten van hetzelfde apparaat anoniem uit (geen namen, geen ids) en doet een voorstel voor het instelpunt en de werkmodus. Jij bevestigt alleen; Pro stuurt nooit zonder jouw bevestiging. De lijst gaat ook mee in "Nieuw apparaat melden" en in het rapport.
 
 Staan stuur-entiteiten in de integratie uit, dan noemt Pro welke je aan moet zetten, met de knop **Aanzetten** in Instellingen, bij de tegel **Batterijen**. Bij Sigenergy mag de integratie niet op alleen-lezen staan.
+
+## Een nieuw merk: Pro controleert eerst
+
+Kent Pro een merk nog maar kort, dan controleert hij je batterij één keer voordat hij gaat sturen. Dat gebeurt nadat jij hebt bevestigd dat Pro mag sturen. Pro laat de batterij kort laden, kort ontladen en stoppen, en kijkt of hij dat ook echt doet. Pro wacht op een rustig moment: het huis vraagt weinig, de batterij is tussen 20 en 80 % vol en je auto laadt niet. Tot de uitslag goed is, rekent Pro alleen mee; je andere batterijen stuurt hij gewoon. Is de uitslag niet duidelijk, dan probeert Pro het later nog eens. Gaat het niet goed, dan zet Pro de batterij terug op zijn eigen stand en lees je bij de tegel **Batterijen** wat er misging. Daar vind je ook de knoppen **Opnieuw proberen** en **Dit melden**.
+
+## Het vermogen dat in je batterij is ingesteld
+
+Veel batterijen kunnen meer dan je in de app van de fabrikant hebt ingesteld, bijvoorbeeld 800 W in plaats van 2.500 W. Niet elke batterij geeft die instelling door. Dan meet Pro hem zelf. Bij een nieuwe batterij vraagt Pro na de controle kort het hoogste vermogen en kijkt wat eruit komt. Dat doet Pro alleen als je mag terugleveren. Batterijen die Pro al stuurde, leert hij kennen tijdens het gewone gebruik. Laden leert Pro altijd tijdens het gewone gebruik. Heb je in Pro zelf een lager vermogen ingesteld, dan gaat Pro daar nooit boven, ook niet om te meten. Open Instellingen, kies de tegel **Batterijen** en kijk bij **Hoe Pro hem aanstuurt**: daar staat het gemeten vermogen. Verander je het in de app van de fabrikant, dan merkt Pro dat vanzelf, meestal binnen een week.
 
 ## Waarom staat Pro op Schaduw?
 

@@ -175,6 +175,8 @@ class PowerBook:
             want, got, soc = a.want / a.t, a.got / a.t, a.soc / a.t
             if got < MIN_RESPONSE * top:
                 continue  # no response: offline or in a fault, says nothing about what the battery can do
+            if direction in (u.get("gemeten") or ()) and got >= FOLLOW * top:
+                continue  # it gives the power that is set in it: a lasting limit (eigengrens.py), nothing to learn about what it can do
             if not (want >= FULL_SHARE * top or got < FOLLOW * want):
                 continue  # a small request that was followed
             temp = temp_band(a.temp / a.t_temp if a.t_temp >= a.t / 2 else None)
@@ -186,6 +188,13 @@ class PowerBook:
                 for f in ("n", "m", "w"):
                     c[f] /= 2
             self.settled += 1
+
+    def grens_anders(self, unit: str, direction: str, *grenzen: float | None) -> None:
+        """The lasting limit of this unit became known or changed: what was learned while it stood against that limit says nothing about the battery."""
+        for k in [k for k, c in self.cells.items() if k.startswith(f"{unit}|{direction}|") and c["n"] > 0 and any(g and 0.85 * g <= c["m"] / c["n"] <= 1.1 * g for g in grenzen)]:
+            self.cells.pop(k)
+        for k in [k for k, v in self.volg.items() if k.startswith(f"{unit}|{direction}|") and v["r"] < 0.85]:
+            self.volg.pop(k)
 
     # ---- asking
     def expected_w(self, unit: str, direction: str, soc: float | None, temp_c: float | None, top_w: float) -> float:

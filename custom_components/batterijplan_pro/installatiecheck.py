@@ -20,6 +20,9 @@ def controle(*, net: str | None, prijzen: bool, prijs_mist: bool, zon: bool, zon
         out.append(_rij("batterij", ROOD, "geen_batterij"))
     for b in batterijen:
         wie = {"naam": b.get("naam") or "", "apparaat": b.get("apparaat") or "", "aanzetten": bool(b.get("aanzetten")), "bezig": bool(b.get("bezig"))}
+        if b.get("pauze"):
+            out.append(_rij("batterij", GRIJS, "op_pauze", **wie, **({} if b["pauze"] is True else {"sinds": b["pauze"]})))
+            continue
         if not b.get("lezen"):
             out.append(_rij("batterij", ROOD, "niet_leesbaar", **wie))
         elif not b.get("sturen") and b.get("herken"):
@@ -28,6 +31,10 @@ def controle(*, net: str | None, prijzen: bool, prijs_mist: bool, zon: bool, zon
             out.append(_rij("batterij", ORANJE, "niet_stuurbaar", **wie))
         elif wie["aanzetten"]:
             out.append(_rij("batterij", ORANJE, "entiteiten_uit", **wie))
+        elif b.get("zelf") == "fout":  # the check of a battery of a new make
+            out.append(_rij("batterij", ORANJE, "zelfcontrole_fout", **wie))
+        elif b.get("zelf") not in (None, "", "goed", "straks"):
+            out.append(_rij("batterij", ORANJE, "zelfcontrole", **wie))
         else:
             out.append(_rij("batterij", GROEN, "ok", **wie))
         if b.get("fase") is not None:  # None = the phase is of no use here (no three phase sensors)

@@ -57,11 +57,12 @@ class DeviceBook:
         self.plek: list[tuple[int, str]] = []  # where a device the user added stood before Pro recognised that battery itself: (place in the list, device id). "" = a place that stays empty.
         # So every battery keeps its number (MT1 ...) and with it its settings and what Pro learned of it
         self.niet_zelfde: list[list[str]] = []  # pairs [battery through the API, battery over Modbus TCP] the user said are not the same one
+        self.vragen: dict[str, dict[str, Any]] = {}  # per type of battery what was answered to "share your profile": {"tot": time} (later) or {"nooit": True}
         self.sim: dict[str, Any] = {"aan": False, "lijst": [], "scenario": "wisselend"}  # the simulation: on or off, the profile keys of the imitation batteries, the scenario
 
     # ---- storage
     def to_dict(self) -> dict[str, Any]:
-        return {"eigen": self.eigen, "teken": self.teken, "sim": self.sim, "eenheden": self.eenheden, "weg": self.weg, "versie": self.versie, "marstek": self.marstek, "niet_zelfde": self.niet_zelfde, "plek": [{"n": n, "apparaat": a} for n, a in self.plek]}
+        return {"eigen": self.eigen, "teken": self.teken, "sim": self.sim, "eenheden": self.eenheden, "weg": self.weg, "versie": self.versie, "marstek": self.marstek, "niet_zelfde": self.niet_zelfde, "vragen": self.vragen, "plek": [{"n": n, "apparaat": a} for n, a in self.plek]}
 
     @classmethod
     def from_dict(cls, d: Any) -> "DeviceBook":
@@ -89,6 +90,8 @@ class DeviceBook:
         b.weg = {str(k): str(v)[:60] for k, v in (d.get("weg") if isinstance(d.get("weg"), dict) else {}).items() if str(k)}
         b.plek = sorted((int(p["n"]), str(p.get("apparaat") or "")) for p in (d.get("plek") if isinstance(d.get("plek"), list) else []) if isinstance(p, dict) and isinstance(p.get("n"), int) and p["n"] >= 0)
         b.niet_zelfde = [[str(x), str(y)] for x, y in (p for p in (d.get("niet_zelfde") if isinstance(d.get("niet_zelfde"), list) else []) if isinstance(p, list) and len(p) == 2)]
+        b.vragen = {str(k)[:100]: ({"nooit": True} if v.get("nooit") else {"tot": float(v["tot"])}) for k, v in (d.get("vragen") if isinstance(d.get("vragen"), dict) else {}).items()
+                    if isinstance(v, dict) and (v.get("nooit") or isinstance(v.get("tot"), (int, float)))}
         s = d.get("sim") if isinstance(d.get("sim"), dict) else {}
         b.sim = {"aan": bool(s.get("aan")), "lijst": [str(x) for x in (s.get("lijst") or []) if profielen.by_key(str(x)) is not None][:MAX_SIM],
                  "scenario": str(s.get("scenario")) if s.get("scenario") in ("ontladen", "laden", "wisselend") else "wisselend"}

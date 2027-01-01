@@ -82,6 +82,8 @@ class ShadowBook:
         self.last_t: int | None = None  # start of the last quarter that was settled (to see a gap in the measurements)
         self.gaps: dict[str, list[list[int]]] = {}  # day -> [[first quarter without a comparison, number of quarters]]: where the reference could not follow the measurements
         self._price_keep: dict[str, float] | None = None  # only during a replay: the price each day was valued at
+        self.bereik: list[Any] = []  # [lowest kWh, highest kWh, keys of the paused batteries] the two levels belong to
+        self.sprong: dict[str, list[list[float]]] = {}  # day -> [[time, kWh]]: how much a pause or a return moved the difference between the two levels, so that it is no gain or loss
         self.stock_price: float | None = None  # EUR per stored kWh: the lowest purchase price of the plan (set by the engine from the plan; None = the lowest price of the day itself)
 
     # ---- 1. freeze
@@ -92,6 +94,22 @@ class ShadowBook:
             return True
         self.frozen = None
         return False
+
+    def volg_bereik(self, spec: BatterySpec, pauze: "list[str]", now: float, tz: str) -> None:
+        """A battery is paused or back: both levels go to the same share of the new range. The energy that leaves with a battery is not lost and not won, so the
+        difference between the two levels may jump without counting (see ``_book_stock``). Any other change of the size is left as it was."""
+        oud = self.bereik
+        self.bereik = [spec.low, spec.high, sorted(pauze)]
+        if not oud or oud[2] == self.bereik[2] or oud[1] <= oud[0]:
+            return
+        naar = lambda v: None if v is None else spec.low + min(max((v - oud[0]) / (oud[1] - oud[0]), 0.0), 1.0) * (spec.high - spec.low)  # noqa: E731
+        voor = None if self.sim_level is None or self.ref_level is None else self.sim_level - self.ref_level
+        self.sim_level, self.ref_level = naar(self.sim_level), naar(self.ref_level)
+        if voor is not None:
+            day = datetime.fromtimestamp(now, tijd.zone(tz)).date().isoformat()
+            self.sprong.setdefault(day, []).append([float(now), self.sim_level - self.ref_level - voor])
+            for d in sorted(self.sprong)[:-KEEP_DAYS]:
+                del self.sprong[d]
 
     # ---- 2. settle
     def settle(self, q: dict[str, Any], spec: BatterySpec, tz: str, real_level_start: float | None) -> dict[str, Any] | None:
@@ -185,6 +203,7 @@ class ShadowBook:
         if not isinstance(ps, (int, float)):
             ps = first.get("rl")  # a row from before Pro's battery kept its own level: that level was the real one (the replay writes "ps" for every stored row)
         start = float(ps) - float(gs) if isinstance(ps, (int, float)) and isinstance(gs, (int, float)) else 0.0
+        start += sum(d for t, d in self.sprong.get(day, []) if first["t"] + QSEC <= t)  # a jump of a pause or a return during the day is not a change Pro made
         end = float(last["pl"]) - float(last["gl"])
         self.stock[day] = [round((end - start) * price, 4), round(end - start, 3), round(price, 4), float(len(rows)), round(start, 3)]
 
@@ -277,6 +296,12 @@ class ShadowBook:
         g = self.gaps.get(day, [])
         return {"auto": cnt("auto"), "bat_onbekend": cnt("bat_onbekend"), "geschat": cnt("schatting"), "gaten": sum(x[1] for x in g), "gat_start": [x[0] for x in g]}
 
+    def niet_vergeleken(self, day: str, tz: str) -> int:
+        """Quarters of this day that are not in the comparison: missing from the book, or booked without a decision of Pro. Each counted once; a gap that began before midnight only counts from midnight."""
+        begin = int(datetime.fromisoformat(day).replace(tzinfo=tijd.zone(tz)).timestamp())
+        gaten = sum(max(0, n - max(0, (begin - first) // QSEC)) for first, n in self.gaps.get(day, []))
+        return gaten + sum(1 for r in self.days.get(day, []) if r.get("cp") is None or r.get("cg") is None)
+
     def replay(self, spec: BatterySpec, nom: bool = True) -> int:
         """Calculate Nul on the Meter again over ALL stored quarters in one go, from the first stored quarter on, with one imaginary battery that keeps its own level
         (it starts at the real level of that first quarter), and Pro's simulated battery the same way: it starts at the real level of the first quarter and then applies
@@ -354,7 +379,7 @@ class ShadowBook:
 
     # ---- storage
     def to_dict(self) -> dict[str, Any]:
-        return {"sim_level": self.sim_level, "sim_day": self.sim_day, "ref_level": self.ref_level, "ref_day": self.ref_day, "days": self.days, "ledger": self.ledger, "voorraad": self.stock, "ref_versie": self.ref_versie, "last_t": self.last_t, "gaten": self.gaps}
+        return {"sim_level": self.sim_level, "sim_day": self.sim_day, "ref_level": self.ref_level, "ref_day": self.ref_day, "days": self.days, "ledger": self.ledger, "voorraad": self.stock, "ref_versie": self.ref_versie, "last_t": self.last_t, "gaten": self.gaps, "bereik": self.bereik, "sprong": self.sprong}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> "ShadowBook":
@@ -375,6 +400,12 @@ class ShadowBook:
         b.ledger = {str(k): [float(x) for x in v] for k, v in (d.get("ledger") or {}).items() if isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)}
         b.stock = {str(k): [float(x) for x in v] for k, v in (d.get("voorraad") or {}).items() if isinstance(v, list) and len(v) in (4, 5) and all(isinstance(x, (int, float)) for x in v)}
         b.stock = {k: v + [0.0] * (5 - len(v)) for k, v in b.stock.items()}
+        try:
+            r = d.get("bereik") or []
+            b.bereik = [float(r[0]), float(r[1]), [str(x) for x in r[2]]] if r else []
+            b.sprong = {str(k): [[float(t), float(w)] for t, w in v] for k, v in (d.get("sprong") or {}).items()}
+        except (TypeError, ValueError, IndexError, AttributeError):
+            b.bereik, b.sprong = [], {}
         for day in b.days:  # a stored book without ledger (or with a day that grew since): the days that are still there count
             b._book(day)
         return b

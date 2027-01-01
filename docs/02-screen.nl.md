@@ -21,7 +21,7 @@ De bedragen en waarden in de plaatjes zijn voorbeeldcijfers.
 11. **Grafiek**: links van de lijn Nu de afgelopen 24 uur (gemeten lading doorgetrokken, verwachte lading gestippeld, de gemeten zon oranje, de verwachte zon paars), rechts het plan. Wijs of tik voor de details.
 12. **Balk per kwartier**: gekleurd waar Pro in dat kwartier iets anders doet dan Nul op de Meter.
 
-De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groen = ontladen, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen. De grafiek kleurt alleen waar Pro iets anders doet dan Nul op de Meter. Groen is dan extra ontladen voor je huis. Geen kleur betekent: Pro volgt Nul op de Meter.
+De kleuren van de acties: blauw = laden van het net, paars = laden met zon, groen = eigen gebruik, oranje = vasthouden voor later, roze = terugleveren, grijs = niet laden en niet ontladen. De grafiek kleurt alleen waar Pro iets anders doet dan Nul op de Meter. Groen is dan extra ontladen voor je huis. Geen kleur betekent: Pro volgt Nul op de Meter.
 
 ## De statuskaart
 
@@ -131,6 +131,8 @@ Was je de vorige indeling met drie tabbladen gewend? Al je instellingen staan er
 - **Laagste en hoogste lading.** Een balk per batterij, met de ondergrens, de reserve, de marge en wat vrij te gebruiken is. Verschuif de laagste en de hoogste lading en je ziet meteen wat dat doet. De laagste lading is alleen de waarde van de batterij zelf. Wat je instelt, staat er. Een reserve en een veiligheidsmarge komen daar een keer bovenop. Heb je er een van of allebei, dan zegt een regel onder de balk hoeveel dat nu is, bijvoorbeeld “Pro houdt daarboven nog 0,5 kWh reserve en 0,1 kWh veiligheidsmarge over, voor alle batterijen samen.” Bij een dynamische reserve is dat de reserve van dit moment. Waar Pro precies stopt met ontladen, staat bij Alle cijfers. Een Marstek Venus E meldt vanaf de fabriek 12 % als laagste lading. Pro rekent bij hem met 11 % als laagste lading in plaats van 12 %, ook als hij niets doorgeeft. Een veiligheidsmarge of reserve komt daar nog bovenop. Meldt de batterij meer dan 12 %, dan geldt dat. Vul je zelf een waarde in, dan blijft die gelden; bij een Venus E die 12 % meldt mag dat ook 11 % zijn, niet lager. Blijft de batterij toch op 12 % staan, dan is dat goed: Pro ziet hem als leeg tot hij weer is bijgeladen, en een andere batterij neemt het over. Pro verandert niets in de batterij zelf.
 - **Reserve voor alle batterijen samen.** Vast of dynamisch, zie hieronder.
 
+**Op pauze zetten.** Gebruik je een batterij een tijd niet, of wil je hem loskoppelen, dan zet je hem onderaan zijn kaart **Op pauze**. Pro stuurt hem dan niet meer, rekent er niet mee in het plan en geeft er geen meldingen over, ook niet als hij niet bereikbaar is. Je instellingen en cijfers blijven bewaard. De batterij volgt daarna zijn eigen stand; wil je hem helemaal uit hebben, zet hem dan zelf uit zodra er "op pauze" staat. Loskoppelen hoeft meestal niet: zolang een batterij aangesloten blijft, kan hij zichzelf vaak in conditie houden. Kijk in de handleiding van je batterij wat daar geldt. Met **Weer aanzetten** doet hij weer mee, zonder opnieuw toestemming te vragen. Staan alle batterijen op pauze, dan maakt Pro geen plan; het leren van je verbruik gaat door.
+
 <p align="center"><img src="screenshots/nl/17-reserve.webp" width="60%" alt="Reserve voor alle batterijen samen"></p>
 
 **De reserve: vast of dynamisch.** Vast (de standaard) houdt het getal dat je invult, elke dag. Dynamisch: elke avond aan het begin van de daltijd zet Pro de reserve voor die nacht en de volgende dag, uit de zon die morgen wordt verwacht. Genoeg zon om de batterij helemaal te vullen: 0,3 keer je getal. Bijna geen zon: 1,2 keer je getal. Daartussen loopt het mee. Nooit boven 80 % van de batterij en nooit onder haar eigen ondergrens. Is je reserve 0 kWh, dan doet Dynamisch niets. Het venster Batterijen en het rapport zeggen "Reserve vannacht x % (morgen y kWh zon verwacht)". Zonder piekregel gaat Pro niet onder de reserve. Met de piekregel (Vlaanderen) gaat de piekafvlakking altijd voor en mag zij de reserve gebruiken: de reserve is dan er voor de piek en voor niets anders (niet voor het huis, Nul op de Meter, terugleveren of de auto).
@@ -158,7 +160,7 @@ Wat niet bekend is, staat er als "onbekend, vul in"; zo'n regel staat vanzelf bo
 
 <p align="center"><img src="screenshots/nl/03-standaard.webp" width="95%" alt="Instellingen, Contract en prijzen"></p>
 
-Pro vraagt alleen wat het niet kan weten. Alle uitleg over contracten staat in [06](06-contracts.nl.md).
+Pro vraagt alleen wat het niet kan weten. Alle uitleg over contracten staat in [08](08-contracts.nl.md).
 
 - **Drie vragen.** Je leverancier (kies uit de lijst of typ zelf een naam), het soort contract met drie knoppen (**Dynamisch**, **Variabel** of **Vast**) en de ingangsdatum. Weet Pro niet zeker welke soort je hebt, dan vraagt het dat en vult het niets in.
 - **Wat Pro weet.** Daaronder staat een vak met wat je nu per kWh betaalt en terugkrijgt, en waaruit dat bestaat. Heb je een bonus of verandert er iets op 1 januari, dan staat dat er ook. Een groen vinkje betekent dat alles is ingevuld. Mist er nog iets, dan staat er wat. Heb je zelf waarden van je leverancier gewijzigd, dan noemt het vak welke.
@@ -189,7 +191,7 @@ Pro vraagt alleen wat het niet kan weten. Alle uitleg over contracten staat in [
 
 **Doet Pro zelf.**
 
-- **Prijsverschil om te ontladen**: hoeveel prijsverschil er nodig is voordat laden of ontladen op prijs loont. Dat is het gemeten verlies van je batterij plus 2 cent per kWh, plus het bedrag voor slijtage als je dat laat meerekenen. Pro rekent dit zelf uit; je kunt het alleen lezen. Zie [03](03-how-it-works.nl.md#het-prijsverschil-om-te-ontladen).
+- **Prijsverschil om te ontladen**: hoeveel prijsverschil er nodig is voordat laden of ontladen op prijs loont. Dat is het gemeten omzettingsverlies van je batterij plus 2 cent per kWh minimaal voordeel, plus het bedrag voor slijtage als je dat laat meerekenen. Pro rekent dit zelf uit; je kunt het alleen lezen. Zie [03](03-how-it-works.nl.md#het-prijsverschil-om-te-ontladen).
 - **Fijnafstelling van Nul op de Meter**: de zeven waarden van de regeling, met wat Pro heeft geleerd. Pro stelt ze zelf af.
 
 ### EV en grootverbruikers

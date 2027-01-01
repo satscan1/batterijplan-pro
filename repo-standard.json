@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "standard": "1.0.0",
+  "type": "app",
+  "name": "Batterijplan Pro",
+  "repository": "batterijplan-pro",
+  "version_source": {
+    "file": "custom_components/batterijplan_pro/manifest.json",
+    "key": "version"
+  },
+  "package": {
+    "folder": "custom_components/batterijplan_pro",
+    "file": "batterijplan_pro.zip"
+  },
+  "required": [
+    "readme",
+    "why",
+    "01-installation",
+    "02-screen",
+    "03-how-it-works",
+    "04-maintenance",
+    "05-troubleshooting",
+    "06-faq",
+    "logo",
+    "infographic",
+    "overview-numbered",
+    "screenshots",
+    "changelog",
+    "release-notes",
+    "license",
+    "license-icons",
+    "contributing",
+    "pull-request-template",
+    "issue-forms",
+    "marketplace"
+  ],
+  "extra_docs": [
+    "07-ems",
+    "08-contracts",
+    "09-marstek-venus"
+  ],
+  "deviations": [],
+  "files": {
+    ".github/repo-standard/rules.json": "9ef1e987bcdb52ff8d30f1c13699c40967802edf3c37d2087bcb1007e399bb74",
+    ".github/repo-standard/check.py": "d4e1dc8cfaf9c6975941e75d21e601f5b5ac8e46c975c7e4da02586bc1cf5839",
+    ".github/repo-standard/package.py": "345e1176be5672a578b319402bff8ccaf5edc5ce10cd6dd628853ee770fd9dc0",
+    ".github/workflows/standard.yml": "82d4f564849e35eee2a53c00473142e78573c8c26af64ca3ce1e8f9d7847c673",
+    ".github/workflows/package.yml": "67f5099de753863145da8f68e71017bbbf9682ab94049f7c688a1e0d2e86a63d"
+  }
+}
